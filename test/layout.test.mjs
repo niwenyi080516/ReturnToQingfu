@@ -1,0 +1,48 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  buildings,
+  campuses,
+  courts,
+  fields,
+  gym,
+  inBounds,
+  landmarks,
+  locationName,
+  surface,
+} from '../src/layout.ts'
+
+function intersects(a, b) {
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2
+}
+test('the two fields, six basketball courts and single tennis court have distinct play areas', () => {
+  assert.equal(fields.length, 2)
+  assert.equal(courts.filter((c) => !c.tennis).length, 6)
+  assert.equal(courts.filter((c) => c.tennis).length, 1)
+  for (const c of courts) {
+    assert.equal(surface(c.x, c.z), '跑道')
+    assert.ok(locationName(c.x, c.z).endsWith(c.tennis ? '网球场' : '篮球场'))
+  }
+  const sites = [...fields, ...courts, gym, ...buildings.filter((b) => b.x < 125)]
+  for (const [i, a] of sites.entries())
+    for (const b of sites.slice(i + 1)) assert(!intersects(a, b), JSON.stringify([a, b]))
+})
+test('main teaching wings meet the bridge and leave the centre clear', () => {
+  for (const { front, gap, span, floors } of campuses) {
+    const wings = buildings.filter((b) => b.z === front)
+    assert.equal(wings.length, 2)
+    for (const b of wings) {
+      assert.equal(b.floors, floors)
+      assert.equal(Math.abs(b.x) - b.w / 2, gap)
+      assert.equal(Math.abs(b.x) + b.w / 2, span)
+    }
+  }
+})
+test('landmarks are unique and in the playable area', () => {
+  assert.equal(new Set(landmarks.map((l) => l.name)).size, landmarks.length)
+  for (const point of landmarks) assert(inBounds(point.x, point.z), point.name)
+  for (const name of ['南梁古树', '南区网球场']) {
+    const p = landmarks.find((l) => l.name === name)
+    assert.equal(locationName(p.x, p.z), name)
+  }
+})

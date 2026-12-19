@@ -6,7 +6,7 @@ export function student(scene: T.Scene) {
   const root = new T.Group()
   scene.add(root)
   const navy = '#162a50',
-    blue = '#2e5dab',
+    maroon = '#93243c',
     white = '#fff8eb',
     hair = '#271d23',
     skin = '#eda87d',
@@ -47,11 +47,11 @@ export function student(scene: T.Scene) {
     chest = joint(hips, 0, 0.04, 0)
   soft(hips, navy, 0, 0, 0, 0.355, 0.21, 0.23, 0.089)
   soft(chest, white, 0, 0.26, 0, 0.396, 0.58, 0.251, 0.09)
-  soft(chest, blue, 0, 0.43, 0, 0.445, 0.166, 0.265, 0.06)
+  soft(chest, maroon, 0, 0.43, 0, 0.445, 0.166, 0.265, 0.06)
   soft(chest, navy, 0, 0.022, 0, 0.38, 0.081, 0.24)
-  soft(chest, blue, 0, 0.286, -0.13, 0.013, 0.47, 0.014)
+  soft(chest, maroon, 0, 0.286, -0.13, 0.013, 0.47, 0.014)
   oval(chest, skin, 0, 0.59, 0, 0.079, 0.123, 0.086)
-  oval(chest, navy, 0, 0.545, 0, 0.139, 0.065, 0.129)
+  oval(chest, maroon, 0, 0.545, 0, 0.139, 0.065, 0.129)
   const head = joint(chest, 0, 0.64, 0)
   oval(head, skin, 0, 0.076, -0.013, 0.125, 0.157, 0.129)
   oval(head, hair, 0, 0.139, 0.021, 0.142, 0.142, 0.15)
@@ -99,13 +99,17 @@ export function student(scene: T.Scene) {
     const shoe = joint(calf, 0, -0.394, 0)
     soft(shoe, white, 0, -0.007, -0.049, 0.156, 0.125, 0.269, 0.051)
     soft(shoe, edge, 0, -0.064, -0.05, 0.161, 0.038, 0.276, 0.016)
-    soft(shoe, blue, 0, 0.005, 0.077, 0.092, 0.036, 0.016)
+    soft(shoe, maroon, 0, 0.005, 0.077, 0.092, 0.036, 0.016)
     soft(arm, white, 0, -0.104, 0, 0.151, 0.396, 0.177, 0.072)
-    soft(arm, blue, 0, 0.012, 0, 0.16, 0.195, 0.188, 0.069)
-    soft(arm, blue, s * 0.071, -0.161, 0, 0.015, 0.255, 0.042)
+    soft(arm, maroon, 0, 0.012, 0, 0.16, 0.195, 0.188, 0.069)
+    soft(arm, maroon, s * 0.071, -0.161, 0, 0.015, 0.255, 0.012)
     soft(forearm, white, 0, -0.108, 0, 0.13, 0.33, 0.141, 0.061)
-    soft(forearm, blue, s * 0.062, -0.116, 0, 0.012, 0.24, 0.04)
-    soft(forearm, navy, 0, -0.247, 0, 0.124, 0.056, 0.13)
+    soft(forearm, maroon, s * 0.062, -0.116, 0, 0.012, 0.24, 0.012)
+    for (const stripe of [-0.028, 0.028]) {
+      soft(arm, maroon, s * 0.071, -0.159, stripe, 0.012, 0.258, 0.014)
+      soft(forearm, maroon, s * 0.061, -0.116, stripe, 0.012, 0.24, 0.014)
+    }
+    soft(forearm, maroon, 0, -0.247, 0, 0.124, 0.056, 0.13)
     oval(forearm, skin, 0, -0.313, 0, 0.05, 0.083, 0.055)
     return { s, thigh, calf, shoe, arm, forearm }
   })
@@ -158,5 +162,5 @@ export function student(scene: T.Scene) {
       forearm.rotation.x = sit ? 1.21 : 0.23 + (0.31 + 0.77 * jog) * pace + low * 0.63
     }
   }
-  return { root, pose }
+  return { root, pose, shadow }
 }

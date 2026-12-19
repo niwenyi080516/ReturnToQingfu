@@ -35,8 +35,17 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
+  await click('光影漫游')
+  await page.locator('#shotName').getByText('双区晨光').waitFor()
+  await key('Space')
+  await key('ArrowLeft')
+  await page.locator('#shotName').getByText('华灯初上').waitFor()
+  await key('ArrowRight')
+  await key('Escape')
+  assert.equal(await page.evaluate(() => localStorage.getItem('qingfu-v1-position-layout')), null)
   await click('游戏设置')
-  await page.selectOption('select', '0')
+  await page.selectOption('[data-pref="quality"]', '0')
+  await page.selectOption('[data-pref="light"]', '2')
   await click('操作与按键')
   await page.locator('.bind').first().click()
   await key('i')
@@ -62,6 +71,22 @@ try {
   await key('b')
   await wait('自由航拍')
   await key('f')
+  await key('m')
+  const markers = await page.locator('.map button').evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const a = n.getBoundingClientRect()
+      return { x: a.left, y: a.top, width: a.width, height: a.height }
+    }),
+  )
+  assert.equal(markers.length, 16)
+  for (const [i, a] of markers.entries())
+    for (const b of markers.slice(i + 1))
+      assert(
+        Math.abs(a.x - b.x) >= a.width || Math.abs(a.y - b.y) >= a.height,
+        'Map marker overlap at ' + (i + 1),
+      )
+  await click('南区网球场')
+  await page.locator('#loc').getByText('南区网球场').waitFor()
   await key('m')
   await click('北区长椅')
   await key('e')
@@ -98,6 +123,10 @@ try {
   const m = await launch(true)
   await m.waitForTimeout(800)
   if (process.env.SHOTS) await m.screenshot({ path: '../mobile.jpg' })
+  await m.tap('#tour')
+  await m.tap('#next')
+  await m.getByText('守正出新', { exact: false }).waitFor()
+  await m.tap('#endTour')
   await m.tap('#start')
   await m.waitForSelector('#stick')
   await m.tap('#camBtn')

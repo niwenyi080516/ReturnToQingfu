@@ -194,6 +194,63 @@ footer b {
   width: 28px;
   background: #fff9;
 }
+.tourStart,
+#tourBar {
+  position: fixed;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  right: 3.5vw;
+  background: #14242da8;
+  backdrop-filter: blur(10px);
+  color: #fff8e9;
+  border: 1px solid #fff4;
+  border-radius: 32px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.tourStart:hover,
+#tourBar button:hover {
+  color: var(--gold);
+  background: #14242dd6;
+}
+.tourStart svg {
+  width: 15px;
+  color: var(--gold);
+}
+#tourBar {
+  display: flex;
+  align-items: center;
+  right: 50%;
+  transform: translateX(50%);
+  max-width: 98vw;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#tourBar button {
+  border-radius: 32px;
+  min-width: 40px;
+  padding: 0 10px;
+}
+#tourBar svg {
+  width: 16px;
+}
+#previous,
+#next {
+  font-size: 23px;
+}
+#shotName {
+  min-width: 7em;
+  text-align: center;
+}
+@media (max-width: 490px) {
+  .tourStart {
+    bottom: 8vh;
+    right: 6vw;
+  }
+  #home footer {
+    font-size: 11px;
+    bottom: 2.5vh;
+  }
+}
 #tools,
 #gameTools,
 #place {
@@ -456,7 +513,7 @@ kbd {
 
 #body .map {
   position: relative;
-  width: min(100%, 42vh);
+  width: min(100%, max(328px, 46vh));
   margin: auto;
 }
 .map canvas {

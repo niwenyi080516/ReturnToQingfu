@@ -19,6 +19,10 @@ const program = await build({
     for(const site of landmarks){
       if(!player.restore({...site,y:0,pitch:0}))throw Error('Blocked landmark: '+site.name)
     }
+    const tennis = landmarks.find(s=>s.name==='南区网球场')
+    player.reset(tennis)
+    for(let i=0;i<520;i++)player.step(1/120,{forward:1,right:0,run:true,up:false,low:false})
+    if(player.z<41.3||player.z>41.45)throw Error('Tennis net collision at '+player.z)
     // Cross the shared road on both the central pedestrian axis (x = 0) and west campus gate (x = -204).
     const input={forward:1,right:0,run:true,up:false,low:false}
     for(const cx of [0,-204]){
@@ -29,6 +33,8 @@ const program = await build({
     console.log('All destinations and north-south crossings passed')
     // Full-map walkability routes across west dorms, sports fields, bleachers, gym forecourt, corridors, and rear yards.
     const routes=[
+      {name:'North central arch',from:{x:0,z:-66,heading:0},steps:710,ok:p=>p.z<-100&&p.y===0},
+      {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
       {name:'North bleacher walk-up',from:{x:-192,z:-92,heading:-Math.PI/2},steps:360,ok:p=>Math.abs(p.y-0.6)<0.01&&p.x<-196},
@@ -51,21 +57,31 @@ const program = await build({
     }
     console.log('Both staircases and doors passed')
     const root=new T.Group()
-    root.name='庆附 · 双校区布局草模'
+    root.name='庆附 · 双校区外景'
     for(const obj of scene.children.slice()){
       if(obj.isGroup||obj.name)root.add(obj)
     }
+    const materials=new Map()
     root.traverse(o=>{
       if(!o.isMesh)return
       const m=o.material
+      if(materials.has(m)){
+        o.material=materials.get(m)
+        return
+      }
       o.material=new T.MeshStandardMaterial({
         map:m.map,
         color:m.color,
         side:m.side,
         roughness:m.roughness??.85,
+        roughnessMap:m.roughnessMap??null,
+        metalnessMap:m.metalnessMap??null,
+        alphaTest:m.alphaTest,
+        opacity:m.opacity,
         metalness:m.metalness??0,
         transparent:m.transparent,
       })
+      materials.set(m,o.material)
     })
     const out=await new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true})
     const reloaded=await new GLTFLoader().parseAsync(out,'')
@@ -102,6 +118,10 @@ try {
     '南区红色雕塑',
     '北区校训石',
     '北区铜钟',
+    '南区网球场',
+    '南梁古树',
+    '北区连廊',
+    '南区连廊',
     '南区运动场',
     '北区运动场',
     '体育馆',
@@ -117,6 +137,10 @@ try {
       name,
     )
   }
+  assert(
+    json.materials.some((m) => m.pbrMetallicRoughness?.metallicRoughnessTexture),
+    'PBR facade maps',
+  )
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {
   await browser.close()

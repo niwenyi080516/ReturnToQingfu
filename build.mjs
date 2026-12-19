@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
-const read = (path) => readFileSync(path, 'utf8')
+const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 const { outputFiles } = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,

@@ -1,4 +1,8 @@
-import { bleachers, buildings, courts, fields, gym } from './layout.ts'
+import { backdrop } from './backdrop.ts'
+import { daylight } from './light.ts'
+import { shots, seconds, compose } from './tour.ts'
+import { film } from './film.ts'
+import { bleachers, buildings, courts, fields, gym, campuses, westCourts } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
@@ -24,52 +28,12 @@ renderer.toneMappingExposure = 1.04
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
-// Procedural sunlit sky & warm ground bounce environment map for PBR glass, bronze, and metallic reflections.
-{
-  const envCanvas = document.createElement('canvas')
-  envCanvas.width = 256
-  envCanvas.height = 128
-  const ec = envCanvas.getContext('2d')!
-  const skyGrad = ec.createLinearGradient(0, 0, 0, 128)
-  skyGrad.addColorStop(0, '#2a6fb3')
-  skyGrad.addColorStop(0.28, '#6ca9da')
-  skyGrad.addColorStop(0.47, '#dbe9ef')
-  skyGrad.addColorStop(0.51, '#f4dfc2')
-  skyGrad.addColorStop(0.68, '#b8a88d')
-  skyGrad.addColorStop(1, '#7a7564')
-  ec.fillStyle = skyGrad
-  ec.fillRect(0, 0, 256, 128)
-  // Soft sunlit cloud bands and solar hotspot for realistic specular glints on glass and metal.
-  ec.fillStyle = 'rgba(255, 250, 236, 0.42)'
-  for (const [cx, cy, rx, ry] of [
-    [42, 34, 34, 7],
-    [130, 26, 42, 8],
-    [212, 38, 36, 6],
-    [88, 46, 28, 5],
-  ]) {
-    ec.beginPath()
-    ec.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    ec.fill()
-  }
-  const sunGlow = ec.createRadialGradient(178, 32, 2, 178, 32, 28)
-  sunGlow.addColorStop(0, 'rgba(255, 248, 220, 1)')
-  sunGlow.addColorStop(0.35, 'rgba(255, 224, 165, 0.7)')
-  sunGlow.addColorStop(1, 'rgba(255, 224, 165, 0)')
-  ec.fillStyle = sunGlow
-  ec.fillRect(145, 0, 66, 64)
-  const envTex = new T.CanvasTexture(envCanvas)
-  envTex.colorSpace = T.SRGBColorSpace
-  envTex.mapping = T.EquirectangularReflectionMapping
-  const pmrem = new T.PMREMGenerator(renderer)
-  pmrem.compileEquirectangularShader()
-  scene.environment = pmrem.fromEquirectangular(envTex).texture
-  scene.environmentIntensity = 0.72
-  envTex.dispose()
-  pmrem.dispose()
-}
+const lighting = daylight(scene)
+const picture = film(renderer, scene, camera)
 const world = campus(scene),
   hero = student(scene),
   player = new Walker(world.blocks, world.seats)
+backdrop(scene)
 const audio = new Footsteps()
 const mobile = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1050)
 document.body.classList.toggle('mobile', mobile)
@@ -79,10 +43,15 @@ const prefs = {
   volume: 55,
   fov: 62,
   bob: !reduced,
+  light: 1,
   quality: mobile ? 1 : 2,
   third: true,
   ...load('settings'),
 }
+function relight() {
+  world.illuminate(lighting.select(renderer, prefs.light))
+}
+relight()
 const validCode = /^(Key[A-Z]|Digit\d|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left))$/
 const binds = { ...defaults }
 const custom = load('keys')
@@ -113,8 +82,10 @@ const hud = el('hud'),
   menu = el('modal')
 function resize() {
   camera.aspect = innerWidth / innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.78, 1.15, 1.75][prefs.quality]))
+  const pixelBudget = Math.sqrt(3300000 / Math.max(1, innerWidth * innerHeight))
+  renderer.setPixelRatio(Math.min(pixelBudget, devicePixelRatio, [0.78, 1.15, 1.75][prefs.quality]))
   renderer.setSize(innerWidth, innerHeight, false)
+  picture.resize(prefs.quality)
   renderer.shadowMap.enabled = prefs.quality !== 0
   renderer.shadowMap.needsUpdate = true
   camera.updateProjectionMatrix()
@@ -194,8 +165,7 @@ document.addEventListener('pointerlockerror', () => {
   if (playing) toast('按住鼠标拖动可转动视角')
 })
 document.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && performance.now() > pointerReady)
-    look(e.movementX, e.movementY)
+  if (document.pointerLockElement === canvas && performance.now() > pointerReady) look(e.movementX, e.movementY)
 })
 canvas.addEventListener('click', lock)
 canvas.onwheel = (e) => {
@@ -238,7 +208,7 @@ function switchView() {
   toast(prefs.third ? '第三人称' : '第一人称')
 }
 function shot() {
-  renderer.render(scene, camera)
+  picture.render()
   canvas.toBlob((blob) => {
     if (!blob) return toast('截取画面失败')
     const a = document.createElement('a')
@@ -248,6 +218,63 @@ function shot() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
     toast('已截取无界面画面')
   })
+}
+// A tour owns only the camera and light, never the player's save.
+let touring = false,
+  paused = false,
+  shotIndex = 0,
+  elapsed = 0,
+  tourLight = -1
+function setShot(i: number) {
+  shotIndex = (i + shots.length) % shots.length
+  elapsed = reduced ? seconds * 0.5 : 0
+  const shot = shots[shotIndex]
+  if (shot.light !== tourLight) {
+    tourLight = shot.light
+    world.illuminate(lighting.select(renderer, tourLight))
+  }
+  renderer.shadowMap.needsUpdate = true
+  el('shotName').textContent = shotIndex + 1 + ' / ' + shots.length + '  ' + shot.name
+}
+function pauseTour(value: boolean) {
+  if (!value && elapsed >= seconds) setShot(0)
+  paused = value
+  el('tourPause').innerHTML = icon(paused ? 'play' : 'pause')
+}
+el('tour').onclick = () => {
+  touring = true
+  el('home').hidden = el('tools').hidden = true
+  el('tourBar').hidden = false
+  pauseTour(reduced)
+  setShot(0)
+}
+el('tourPause').onclick = () => pauseTour(!paused)
+el('next').onclick = () => setShot(shotIndex + 1)
+el('previous').onclick = () => setShot(shotIndex - 1)
+el('still').onclick = shot
+function endTour() {
+  touring = false
+  tourLight = -1
+  el('tourBar').hidden = true
+  picture.focus(0)
+  relight()
+  showHome()
+}
+el('endTour').onclick = endTour
+function tourFrame(dt: number) {
+  if (!paused) {
+    elapsed += dt
+    if (elapsed >= seconds) {
+      if (shotIndex === shots.length - 1) {
+        pauseTour(true)
+        elapsed = seconds
+      } else setShot(shotIndex + 1)
+    }
+  }
+  hero.root.visible = hero.shadow.visible = false
+  picture.focus(compose(camera, shots[shotIndex], elapsed / seconds))
+  if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
+  world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position.y)
 }
 function button(name: string, fn: () => void, primary = false) {
   const b = document.createElement('button')
@@ -276,8 +303,7 @@ function guide() {
     body.append(row)
   }
   const note = document.createElement('p')
-  note.textContent =
-    '航拍模式下，跳跃键上升，蹲下键下降。再次按航拍键可返回人物原位。拍照会保存无界面的 PNG。'
+  note.textContent = '航拍模式下，跳跃键上升，蹲下键下降。再次按航拍键可返回人物原位。拍照会保存无界面的 PNG。'
   body.append(note)
   button('恢复默认按键', () => {
     binding = ''
@@ -297,8 +323,11 @@ function settings() {
     '<label class="row">第一人称走路晃动<input data-pref="bob" type="checkbox" ' +
     (prefs.bob ? 'checked' : '') +
     '></label>' +
-    '<label class="row">画质<select data-pref="quality"><option value="0">流畅</option><option value="1">均衡</option><option value="2">高清</option></select></label>'
-  body.querySelector('select')!.value = String(prefs.quality)
+    '<label class="row">画质<select data-pref="quality"><option value="0">流畅</option><option value="1">均衡</option><option value="2">电影</option></select></label>' +
+    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option></select></label>'
+  body.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
+    select.value = String(prefs[select.dataset.pref!])
+  })
   body.querySelectorAll<HTMLInputElement>('[data-pref]').forEach((input) => {
     input.oninput = () => {
       const name = input.dataset.pref!
@@ -307,6 +336,7 @@ function settings() {
         input.nextElementSibling!.textContent = input.value + (name === 'fov' ? '°' : '%')
       setVolume()
       if (name === 'quality') resize()
+      if (name === 'light') relight()
       store('settings', prefs)
     }
   })
@@ -322,9 +352,10 @@ function overview() {
   player.heading = 0
   player.pitch = -1.46
   if (angled) {
-    player.fly = { x: -351, y: 118, z: 320 }
-    player.heading = 0.66
-    player.pitch = -0.455
+    // Looking along the separating street, as in the west-side panorama.
+    player.fly = { x: -455, y: 135, z: 0 }
+    player.heading = Math.PI / 2
+    player.pitch = -0.36
   }
   showHints = 8
 }
@@ -348,7 +379,15 @@ function map() {
     rect(0, s * 20, 73, 9, '#718da1')
     rect(0, s * 54, 8, 15, '#d97639')
   }
-  for (const x of [-290, 136, -77, -204]) rect(x, 0, 9, 520, '#f9f0dc')
+  for (const { sign, front, rear } of campuses) {
+    rect(0, front, 30, 8, '#ab977c')
+    for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
+    for (const side of [-1, 1]) {
+      rect(side * 36, rear - 6 * sign, 22, 5, '#ab977c')
+      for (const offset of [13, 26]) rect(side * 21, front + offset * sign, 25, 9, '#7d995a')
+    }
+  }
+  for (const x of [-290, 79, -78, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
   rect(-138, -158, 100, 10, '#f5e6ce')
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
@@ -362,7 +401,7 @@ function map() {
     c.fill()
     rect(f.x, f.z, f.fw, f.fd, '#579163')
   }
-  for (const p of courts) rect(p.x, p.z, 15, 29, '#c78360')
+  for (const p of courts) rect(p.x, p.z, p.w, p.d, p.tennis ? '#3489b2' : '#c78360')
   chart.append(plan)
   body.append(chart)
   const list = document.createElement('div')
@@ -372,6 +411,18 @@ function map() {
     node.style.left = (x + 320) / 5 + '%'
     node.style.top = (z + 260) / 5.2 + '%'
     chart.append(node)
+  }
+  // Separate crowded labels while keeping the actual destination on the map.
+  const anchors: Record<string, number[]> = {
+    北区长椅: [-46, -39],
+    南区连廊: [13, 94],
+    南梁古树: [-83, -79],
+    北区拱廊: [14, -88],
+    北区看台: [-182, -101],
+    西侧楼群: [-232, 90],
+    南区网球场: [-108, 41],
+    北区广场: [3, -46],
+    南区广场: [3, 46],
   }
   landmarks.forEach((site, i) => {
     const go = () => {
@@ -384,7 +435,14 @@ function map() {
     list.append(b)
     const dot = button(String(i + 1), go)
     dot.title = site.name
-    place(dot, i === 5 ? -48 : site.x, i === 7 ? 90 : site.z)
+    const [x, z] = anchors[site.name] ?? [site.x, site.z]
+    c.strokeStyle = '#193547'
+    c.lineWidth = 2.5
+    c.beginPath()
+    c.moveTo(site.x, site.z)
+    c.lineTo(x, z)
+    c.stroke()
+    place(dot, x, z)
   })
   const pin = document.createElement('b')
   place(pin, player.x, player.z)
@@ -491,6 +549,18 @@ el('lowBtn').onlostpointercapture = () => {
 const normalize = (code: string) => code.replace(/^(Shift|Control)Right$/, '$1Left')
 window.addEventListener('keydown', (e) => {
   const code = normalize(e.code)
+  if (touring) {
+    if (e.metaKey || e.altKey || e.repeat) return
+    if (code === 'Escape') endTour()
+    else if (code === 'ArrowLeft') setShot(shotIndex - 1)
+    else if (code === 'ArrowRight') setShot(shotIndex + 1)
+    else if (code === 'Space') pauseTour(!paused)
+    else if (code === binds.拍照) shot()
+    else if (code === binds.隐藏界面) el('tourBar').hidden = !el('tourBar').hidden
+    else return
+    e.preventDefault()
+    return
+  }
   if (code === 'Escape') {
     if (!e.repeat) {
       if (dialog) back()
@@ -538,6 +608,7 @@ window.addEventListener('blur', () => {
   if (playing) openMenu('pause')
 })
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && touring) pauseTour(true)
   if (document.hidden && playing) openMenu('pause')
 })
 window.addEventListener('pagehide', save)
@@ -638,8 +709,7 @@ function view(dt: number) {
     else if (!third) {
       hero.root.visible = false
       camera.position.copy(anchor)
-      if (prefs.bob && p.grounded)
-        camera.position.y += 0.025 * Math.sin(p.stride * 2) * Math.min(1, p.speed / 2)
+      if (prefs.bob && p.grounded) camera.position.y += 0.025 * Math.sin(p.stride * 2) * Math.min(1, p.speed / 2)
     } else {
       anchor.y -= 0.16
       end.copy(anchor).addScaledVector(forward, -zoom)
@@ -652,14 +722,15 @@ function view(dt: number) {
   }
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   camera.updateProjectionMatrix()
-  world.animate(reduced ? 0 : clock, camera)
+  if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
+  world.animate(reduced ? 0 : clock, camera.position.y)
 }
 let last = 0,
   accumulator = 0,
   lastShadow = -1
 function frame(now: number) {
   requestAnimationFrame(frame)
-  if (!playing && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
+  if (!playing && !touring && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
   const dt = clamp((now - last) * 0.001, 0, 0.1)
   last = now
   if (playing || (home && !dialog)) clock += dt
@@ -671,12 +742,13 @@ function frame(now: number) {
     }
     updateHUD()
   }
-  view(dt)
-  if (playing && clock - lastShadow > 0.05) {
+  if (touring) tourFrame(dt)
+  else view(dt)
+  if (playing && !player.fly && clock - lastShadow > (player.speed || !player.grounded ? 0.05 : 0.4)) {
     renderer.shadowMap.needsUpdate = true
     lastShadow = clock
   }
-  renderer.render(scene, camera)
+  picture.render()
   el('loading').hidden = true
 }
 showHome()

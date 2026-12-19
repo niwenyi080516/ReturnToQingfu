@@ -1,14 +1,23 @@
-# 重返庆附 · 0.2 双校区布局与 PBR 渲染升级
+# 重返庆附 · 0.3 双校区与光影漫游
 
-[在线试玩《重返庆附》](https://niwenyi080516.github.io/ReturnToQingfu/)
+在 Chrome 或 Edge 中打开 [dist/index.html](./dist/index.html) 即可离线探索。需要 WebGL 2，渲染库、程序化材质和环境音效随页面一起加载。也可访问 [GitHub Pages 上的已发布版本](https://niwenyi080516.github.io/ReturnToQingfu/)，线上版本随 gh-pages 分支单独更新。
 
-也可离线用 Chrome 或 Edge 打开 dist/index.html，点击「进入校园」或「俯瞰校园」。游戏使用 WebGL 2，Three.js、纹理和声音均可离线运行。若画面卡顿，可在游戏设置中选择流畅。
+![从西侧看向校区，北区在左，南区在右](./docs/campus.jpg)
 
-建模依据与误差说明见 [REFERENCES.md](./REFERENCES.md)。当前可在南北两片主要校园步行，建筑为外部体块。东侧独立院落仅作远景，未标注功能。内部空间、周边街区和其他校舍仍待补全。
+## 看看这次改了什么
+
+- 从西侧看，六座开口朝运动区的院落与两片操场相邻。调整教学楼转角、后院楼栋与拱廊，球场改为六块篮球场和一块网球场。
+- 走近北区的校训石、悬钟和南梁古树，沿跑道看起伏的看台顶棚、绿色座席与体育馆折面屋顶。教学楼增加分层窗带、遮阳格栅和暮色窗光。
+- 「游戏设置」可选晴昼、斜阳或暮蓝。「电影」画质在支持浮点渲染的设备上加入 HDR、接触阴影和高光泛光，漫游镜头另有景深。若帧率偏低可选均衡或流畅。
+- 这是根据公开影像制作的校园外景。楼间距离、楼高和部分设施位置为估计值，室内未建模。资料、取舍和替换方法见 [建模依据](./REFERENCES.md)。
 
 ## 试走路线
 
-从北区广场看校训石与铜钟。按 M 选择南区广场，看红色雕塑和连廊。按 B 俯瞰全校，再按 B 切到西南斜视角，用 F 回人物原位。按 M 传送到北区长椅，按 E 坐下，再次按 E 起身。按 R 回北区广场。
+点击「光影漫游」播放六个镜头，每个五秒。左右方向键切换镜头，空格暂停或继续，H 隐藏控件，P 截图，Esc 返回。开启系统减少动画时可手动开始播放。漫游不会改写步行存档。
+
+![暮蓝时分的北区广场](./docs/dusk.jpg)
+
+点击「进入校园」，从北区广场看校训石与悬钟。按 M 在 16 个地点中选南区广场，看红色雕塑和连廊。按 B 俯瞰全校，再按 B 从西向东看双校区，按 F 回人物原位。按 M 前往北区长椅，按 E 坐下或起身。按 R 回北区广场。
 
 | 默认操作 | 按键 |
 | --- | --- |
@@ -28,7 +37,7 @@
 
 ## 开发
 
-使用 Node.js 22.18+ 和 npm。构建在 Node.js 26.13.1 验证过。
+使用 Node.js 22.18+ 和 npm。本次在 Node.js 24.22.3 上验证构建。
 
 ```sh
 npm ci
@@ -36,16 +45,21 @@ npm run build
 npm test
 npm run test:browser
 npm run model
+npm run render
 ```
 
-浏览器测试需要本机已安装 Chrome。运行 npm start 可构建并在 http://127.0.0.1:5173 预览。修改后重新运行。GitHub Pages 使用 gh-pages 分支根目录，发布时将 dist 目录同步推送到 origin gh-pages。npm run model 生成 dist/campus.glb，使用本机 Chrome 完成导出并重载验证。该文件为独立静态模型，树冠已简化，没有角色和碰撞体。游戏直接用源码创建场景，不加载 GLB。建议在 Blender 中导入 glTF 2.0，单位为米，移动每个楼栋的父节点可保持墙体和屋顶对齐。
+浏览器测试、模型导出和镜头渲染均需要本机已安装 Chrome。运行 npm start 可构建并在 http://127.0.0.1:5173 预览。修改后重新运行。GitHub Pages 使用 gh-pages 分支根目录，发布时将 dist 目录同步推送到 origin gh-pages。npm run model 生成 dist/campus.glb，使用本机 Chrome 完成导出并重载验证。该文件为独立静态模型，树冠已简化，没有角色和碰撞体。游戏直接用源码创建场景，不加载 GLB。建议在 Blender 中导入 glTF 2.0，单位为米，移动每个楼栋的父节点可保持墙体和屋顶对齐。
 
+运行 `npm run render` 会将六张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、30 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。仅预览构图可用 `node render.mjs renders --preview`。
+
+- src/light.ts、src/film.ts 和 src/backdrop.ts 管理天空、太阳、后期效果和校外远景。
+- src/tour.ts 定义游戏与离线渲染共用的机位、目标点和时间。
 - src/layout.ts 定义双校区主楼、球场、传送点和活动边界。游戏平面坐标 X 向校区右侧，Z 向南区。保持中间道路水平，与正北存在约 8.5° 夹角。
 - src/motion.ts 管理以米为单位的运动、台阶、障碍物和相机碰撞。模拟固定为每秒 120 步。
 - src/world.ts 创建场景，返回碰撞盒及座椅坐标。更换真实模型时要同步更新碰撞数据、座椅、传送点和地图。
 - src/student.ts 控制角色骨架、步态和姿势。
 - src/main.ts 连接帧循环、输入、相机、菜单和存档。
 - src/ui.ts 和 src/audio.ts 处理触屏、按键与合成脚步声。
-- test/ 包含运动单元测试和 Chrome 交互测试。
+- test/ 包含布局、运动单元测试和 Chrome 交互测试。
 
 Three.js 许可已嵌入生成的 HTML 文件。

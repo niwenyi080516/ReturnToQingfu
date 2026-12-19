@@ -1,6 +1,7 @@
 // Local metres. The median is z = 0. The street runs about 8.5° north of east.
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 export const limits = { left: -279, right: 125, north: -245, south: 245 }
+export const ancientTree = { x: -69.5, z: -69 }
 export const landmarks = [
   { name: '北区广场', x: 2.6, z: -33, heading: 0 },
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
@@ -14,6 +15,10 @@ export const landmarks = [
   { name: '西侧便门', x: -204, z: 0, heading: 0 },
   { name: '南区看台', x: -187.2, z: 150, heading: -Math.PI / 2 },
   { name: '北区后院', x: 0, z: -162, heading: 0 },
+  { name: '南梁古树', x: -68, z: -59, heading: -0.15 },
+  { name: '南区网球场', x: -113, z: 60, heading: 0 },
+  { name: '北区看台', x: -167, z: -92, heading: -Math.PI / 2 },
+  { name: '北区拱廊', x: 0, z: -66, heading: 0 },
 ]
 export const bleachers = [
   { name: '北区操场看台', x: -195.8, z: -92, w: 5.2, d: 44, tiers: 3 },
@@ -23,40 +28,59 @@ export const fields = [
   { x: -155, z: -92, w: 73, d: 132, fw: 49, fd: 92, lanes: 6 },
   { x: -140, z: 150, w: 91, d: 174, fw: 65, fd: 106, lanes: 8 },
 ]
+// The school's sports centre lists six basketball courts and one tennis court.
+// Their allocation between the two visible banks is an estimate.
 export const courts = [
-  ...[-188, -170, -152, -134, -116].map((x) => ({ x, z: 40 })),
-  ...[-133, -101, -69].map((z) => ({ x: -101, z })),
+  ...[-187, -166, -145].map((x) => ({ x, z: 41, w: 17, d: 31, tennis: false })),
+  ...[-133, -101, -69].map((z) => ({ x: -101, z, w: 17, d: 31, tennis: false })),
+  { x: -113, z: 41, w: 18, d: 36, tennis: true },
+]
+export const campuses = [
+  { sign: -1, front: -82, rear: -129, floors: 5, gap: 11.5, span: 64, returnDepth: 25 },
+  { sign: 1, front: 91, rear: 143, floors: 4, gap: 14, span: 66, returnDepth: 29 },
+]
+export const westCourts = [
+  { z: 44, half: 21, near: -220, far: -211 },
+  { z: 119, half: 15, near: -212, far: -212 },
+  { z: 195, half: 21, near: -211, far: -221 },
 ]
 export type Footprint = { x: number; z: number; w: number; d: number; floors: number }
 export const buildings: Footprint[] = []
 function add(x: number, z: number, w: number, d: number, floors: number) {
   buildings.push({ x, z, w, d, floors })
 }
-for (const s of [-1, 1]) {
-  const n = s < 0 ? 5 : 4
-  const front = s < 0 ? 82 : 91
-  const rear = s < 0 ? 129 : 143
+for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campuses) {
+  // Continuous wings with a set-back outer return and inward-facing end bay.
   for (const side of [-1, 1]) {
-    add(side * 39, s * front, 50, 15, n)
-    add(side * 59, s * (front + 13), 10.5, 25, n)
-    add(side * 44, s * (front + 31), 14, 11, n - 1)
+    add((side * (span + gap)) / 2, front, span - gap, 15, n)
+    add(side * (span - 6), front + s * (7.5 + returnDepth / 2), 12, returnDepth, n)
+    add(side * (span - 20), front + s * (returnDepth + 1.5), 16, 12, n - 1)
   }
-  add(0, s * rear, 57, 13, n)
-  add(-38, s * 217, 50, 23, 5)
-  add(36, s * 216, 67, 25, 5)
-  add(36, s * 171, 68, 24, 5)
-  add(-42, s * 174, 48, 21, 2)
-  // Three groups around courts, open to the playing fields.
-  for (const [i, z] of [43, 119, 195].entries()) {
-    const half = i === 1 ? 15 : 20
-    add(-261, s * z, 13, 2 * half + 10, 6)
-    for (const end of [-1, 1]) {
-      const long = i === 1 || end === -1
-      add(long ? -238 : -243, s * (z + end * half), long ? 53 : 43, 12, 6)
+  add(0, rear, 57, 13, n)
+  // Three open courts per side in the west-facing aerial. Separate the
+  // wings at the spine so roofs no longer pass through each other.
+  for (const { z, half, near, far } of westCourts) {
+    add(-261, s * z, 13, 2 * half + 12, 5)
+    for (const [end, tip] of [
+      [-1, near],
+      [1, far],
+    ]) {
+      add((tip - 254.5) / 2, s * (z + end * half), tip + 254.5, 12, 5)
     }
-    if (i !== 1) add(-214, s * (z - half + 4), 13, 17, 5)
   }
 }
+// Align each entrance with its own facade, including the lower southern wing.
+export const backHalls = [
+  { x: -39, z: -217, w: 51, d: 22, floors: 5 },
+  { x: 36, z: -216, w: 67, d: 25, floors: 5 },
+  { x: 36, z: -172, w: 68, d: 24, floors: 5 },
+  { x: -42, z: -174, w: 48, d: 21, floors: 2 },
+  { x: -43, z: 214, w: 49, d: 23, floors: 4 },
+  { x: 34, z: 219, w: 70, d: 21, floors: 5 },
+  { x: 34, z: 174, w: 70, d: 21, floors: 5 },
+  { x: -43, z: 174, w: 49, d: 18, floors: 2 },
+]
+buildings.push(...backHalls)
 // Low eastern courtyard, shown separately from the two main quadrangles.
 add(181, -89, 87, 13, 3)
 add(142, -69, 12, 30, 3)
@@ -69,6 +93,10 @@ export function inBounds(x: number, z: number) {
 export function locationName(x: number, z: number) {
   if (Math.abs(z) < 11) return '校区间道路'
   const area = z < 0 ? '北区' : '南区'
+  if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 11) return '南梁古树'
+  for (const c of courts)
+    if (Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 2)
+      return area + (c.tennis ? '网球场' : '篮球场')
   if (x < -204) return area + '西楼群'
   if (x < -78) return z < -154 ? '体育馆' : area + '运动场'
   if (Math.abs(z) < 30) return area + '校门'
@@ -83,10 +111,11 @@ export function surface(x: number, z: number) {
       d = Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w) / 2))
     if (d < r) return d > r - f.lanes * 1.12 ? '跑道' : '草地'
   }
-  if (courts.some((p) => Math.abs(x - p.x) < 8.5 && Math.abs(z - p.z) < 15.5)) return '跑道'
+  if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return '跑道'
   const az = Math.abs(z)
   return az < 12 ||
     (az > 9 && az < 29 && x > -279 && x < 115) ||
+    (x < -200 && westCourts.some((c) => Math.abs(az - c.z) < 4.5)) ||
     Math.abs(az - 82) < 4 ||
     Math.abs(az - 157) < 4 ||
     Math.abs(az - 237) < 4 ||

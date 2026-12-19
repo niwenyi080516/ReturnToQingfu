@@ -1,0 +1,36 @@
+import * as T from 'three'
+
+export const seconds = 5
+type Shot = {
+  name: string
+  start: T.Vector3Tuple
+  end: T.Vector3Tuple
+  target: T.Vector3Tuple
+  fov: number
+  light: number
+}
+export const shots: Shot[] = [
+  { name: '双区晨光', start: [-517, 140, -18], end: [-487, 132, 9], target: [-70, 0, 0], fov: 46, light: 0 },
+  { name: '守正出新', start: [-2.8, 1.1, -30], end: [0, 1.78, -34], target: [0, 3.66, -55], fov: 32, light: 0 },
+  {
+    name: '跑道尽头',
+    start: [-178, 2.5, -62],
+    end: [-169, 4.1, -65],
+    target: [-138, 7.7, -164],
+    fov: 28,
+    light: 1,
+  },
+  { name: '穿过拱廊', start: [-2, 1.4, -67], end: [0, 2.5, -73], target: [0, 4.05, -82], fov: 52, light: 1 },
+  { name: '向阳', start: [-8, 1.3, 50], end: [-7.95, 1.7, 47], target: [0, 5, 54], fov: 54, light: 1 },
+  { name: '华灯初上', start: [5, 2.2, -35], end: [1, 1.52, -30], target: [0, 3.58, -55], fov: 36, light: 2 },
+]
+const end = new T.Vector3(),
+  target = new T.Vector3()
+export function compose(camera: T.PerspectiveCamera, shot: Shot, progress: number) {
+  camera.position.fromArray(shot.start).lerp(end.fromArray(shot.end), progress)
+  camera.fov = Math.min(86, shot.fov * Math.max(1, Math.min(2.1, 1.55 / camera.aspect)))
+  camera.near = camera.position.y > 50 ? 2 : 0.1
+  camera.lookAt(target.fromArray(shot.target))
+  camera.updateProjectionMatrix()
+  return camera.position.distanceTo(target)
+}

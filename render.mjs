@@ -1,0 +1,125 @@
+// Render the same Three.js scene and camera tracks as the in-game tour.
+// No screen recording or real-time frame pacing is needed.
+import { build } from 'esbuild'
+import { chromium } from 'playwright-core'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+
+const out = process.argv[2] || 'renders'
+const video = process.argv.includes('--video')
+const preview = process.argv.includes('--preview')
+const width = preview ? 960 : 1920
+const height = preview ? 408 : 816
+const fps = 24
+mkdirSync(out, { recursive: true })
+const program = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+    import * as T from 'three'
+    import {campus} from './src/world.ts'
+    import {daylight} from './src/light.ts'
+    import {film} from './src/film.ts'
+    import {backdrop} from './src/backdrop.ts'
+    import {shots, compose, seconds} from './src/tour.ts'
+    const renderer=new T.WebGLRenderer({antialias:true})
+    renderer.setSize(innerWidth,innerHeight)
+    renderer.toneMapping=T.ACESFilmicToneMapping
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.autoUpdate=false
+    renderer.shadowMap.type=T.PCFSoftShadowMap
+    const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,2000)
+    const lighting=daylight(scene), picture=film(renderer,scene,camera)
+    const world=campus(scene)
+    backdrop(scene)
+    picture.resize(2)
+    let light=-1
+    window.shotNames=shots.map(s=>s.name)
+    window.duration=seconds
+    window.draw=(index,progress)=>{
+      const shot=shots[index]
+      if(light!==shot.light) {
+        light=shot.light
+        world.illuminate(lighting.select(renderer,light))
+      }
+      picture.focus(compose(camera,shot,progress))
+      if(lighting.follow(camera)) renderer.shadowMap.needsUpdate=true
+      world.animate((index+progress)*seconds,camera.position.y)
+      picture.render()
+      return renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1]
+    }`,
+  },
+  bundle: true,
+  write: false,
+  format: 'iife',
+})
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+let encoder
+try {
+  const page = await browser.newPage({ viewport: { width, height } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.addScriptTag({ content: program.outputFiles[0].text })
+  const { names, seconds } = await page.evaluate(() => ({ names: window.shotNames, seconds: window.duration }))
+  if (!names) throw Error(errors.join('\n') || 'Scene initialization failed')
+  const frames = seconds * fps
+  let finished
+  if (video) {
+    const total = seconds * names.length
+    encoder = spawn(
+      process.env.FFMPEG || 'ffmpeg',
+      [
+        '-n',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-f',
+        'image2pipe',
+        '-framerate',
+        String(fps),
+        '-c:v',
+        'mjpeg',
+        '-i',
+        '-',
+        '-vf',
+        `fade=in:d=0.55,fade=out:st=${total - 0.78}:d=0.75`,
+        '-an',
+        '-c:v',
+        'libx264',
+        '-crf',
+        '16',
+        '-preset',
+        'fast',
+        '-pix_fmt',
+        'yuv420p',
+        '-movflags',
+        '+faststart',
+        join(out, 'ReturnToQingfu.mp4'),
+      ],
+      { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true },
+    )
+    await once(encoder, 'spawn')
+    finished = once(encoder, 'close')
+  }
+  for (const [index, name] of names.entries()) {
+    for (const f of video ? Array.from({ length: frames }, (_, i) => i) : [frames / 2]) {
+      const jpg = Buffer.from(await page.evaluate(([i, t]) => window.draw(i, t), [index, f / frames]), 'base64')
+      if (errors.length) throw Error(errors.join('\n'))
+      if (f === frames / 2) writeFileSync(join(out, `${index + 1}-${name}.jpg`), jpg)
+      if (encoder && !encoder.stdin.write(jpg)) await once(encoder.stdin, 'drain')
+    }
+    console.log(name)
+  }
+  if (encoder) {
+    encoder.stdin.end()
+    if ((await finished)[0] !== 0) throw Error('Video encoding failed')
+  }
+} finally {
+  if (encoder && encoder.exitCode === null) encoder.kill()
+  await browser.close()
+}

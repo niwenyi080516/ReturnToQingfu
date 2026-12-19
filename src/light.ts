@@ -1,0 +1,167 @@
+import * as T from 'three'
+
+// Direction, sky radiance, reflections and shadows come from the same sun.
+const looks = [
+  {
+    dir: [-64, 104, 43],
+    sun: '#fff2d9',
+    power: 3.15,
+    zenith: '#2875bd',
+    haze: '#cce3ef',
+    cloud: '#fff8ea',
+    ground: '#ac917b',
+    ambient: 0.85,
+    env: 0.52,
+    exposure: 0.95,
+    glow: 0,
+  },
+  {
+    dir: [97, 57, 59],
+    sun: '#ffd19a',
+    power: 4.35,
+    zenith: '#3979b2',
+    haze: '#f9dbb0',
+    cloud: '#ffe4c7',
+    ground: '#a67857',
+    ambient: 0.84,
+    env: 0.54,
+    exposure: 1.1,
+    glow: 0.09,
+  },
+  {
+    dir: [-98, 19, -60],
+    sun: '#ffad7d',
+    power: 1.1,
+    zenith: '#172e64',
+    haze: '#af94a0',
+    cloud: '#bc93a4',
+    ground: '#645069',
+    ambient: 0.5,
+    env: 0.38,
+    exposure: 1.1,
+    glow: 1,
+  },
+]
+export function daylight(scene: T.Scene) {
+  const sun = new T.DirectionalLight()
+  const fill = new T.HemisphereLight()
+  const uniforms = {
+    direction: { value: new T.Vector3() },
+    haze: { value: new T.Color() },
+    zenith: { value: new T.Color() },
+    cloud: { value: new T.Color() },
+    earth: { value: new T.Color() },
+    sunlight: { value: sun.color },
+    power: { value: 1 },
+  }
+  const sky = new T.Mesh(
+    new T.SphereGeometry(1200, 40, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms,
+      vertexShader: `varying vec3 ray;
+      void main() {
+        ray = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+      fragmentShader: `varying vec3 ray;
+      uniform vec3 direction,haze,zenith,cloud,earth,sunlight;
+      uniform float power;
+      float hash(vec2 p) {
+        vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+      float noise(vec2 p) {
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
+      float billow(vec2 p) {
+        float n=0., a=.5;
+        for(int i=0;i<6;i++) {
+          n+=a*noise(p);
+          p=mat2(1.7,1.2,-1.2,1.7)*p+13.5;
+          a*=.51;
+        }
+        return n;
+      }
+      void main() {
+        vec3 d=normalize(ray);
+        float h=max(0.,d.y), r=distance(d,direction);
+        vec3 col=mix(haze, zenith, 1.-exp(-h*3.6));
+        vec2 p=d.xz*vec2(1.35,2.5)/(h+.075);
+        float n=billow(p+vec2(13.,-2.));
+        float mask=smoothstep(.51,.72,n)*smoothstep(.015,.23,h);
+        float shade=smoothstep(.40,.72,n+.45*(noise(p*.8)-.5));
+        vec3 scattering=sunlight*power;
+        col+=scattering*(.019/(r+.06)+.21*exp(-6.*r));
+        col=mix(col, mix(cloud*1.46,haze*.66,shade)+scattering*.15*exp(-r), mask*.91);
+        col+=scattering*(.78*exp(-35.*r)+9.*(1.-smoothstep(.006,.012,r)))*(1.-mask*.85);
+        gl_FragColor=vec4(mix(earth,col,smoothstep(-.24,0.,d.y)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  sky.frustumCulled = false
+  sky.renderOrder = 100
+  const fog = new T.FogExp2(0xffffff)
+  scene.fog = fog
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.00018
+  scene.add(sky, sun.target, sun, fill)
+  let environment: T.WebGLRenderTarget | undefined
+  let look = looks[1]
+  function select(renderer: T.WebGLRenderer, index: number) {
+    look = looks[index] ?? looks[1]
+    uniforms.direction.value.fromArray(look.dir).normalize()
+    uniforms.zenith.value.set(look.zenith)
+    uniforms.haze.value.set(look.haze)
+    uniforms.cloud.value.set(look.cloud)
+    uniforms.earth.value.set(look.ground)
+    uniforms.power.value = sun.intensity = look.power
+    sun.color.set(look.sun)
+    fill.color.set(look.glow === 1 ? '#83acff' : '#c4dcff')
+    fill.groundColor.set(look.ground)
+    fill.intensity = look.ambient
+    fog.color.set(look.haze)
+    renderer.toneMappingExposure = look.exposure
+    // Bake just the dome, once per change. Keep the play scene out of the cubemap.
+    const studio = new T.Scene()
+    studio.add(sky.clone(false))
+    studio.children[0].position.setScalar(0)
+    const pmrem = new T.PMREMGenerator(renderer)
+    environment?.dispose()
+    environment = pmrem.fromScene(studio, 0.025, 0.1, 1600)
+    scene.environment = environment.texture
+    scene.environmentIntensity = look.env
+    pmrem.dispose()
+    renderer.shadowMap.needsUpdate = true
+    return look.glow
+  }
+  function follow(camera: T.Camera) {
+    const p = camera.position,
+      wide = p.y > 58,
+      focus = sun.target.position
+    sky.position.copy(p)
+    const r = wide ? 389 : 78,
+      shadow = sun.shadow.camera
+    const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 21)
+    if (changed) {
+      Object.assign(shadow, { left: -r, right: r, top: r, bottom: -r, near: 1, far: wide ? 1140 : 360 })
+      shadow.updateProjectionMatrix()
+      sun.shadow.normalBias = wide ? 0.21 : 0.035
+      focus.set(wide ? -66 : Math.round(p.x), 0, wide ? 0 : Math.round(p.z))
+    }
+    sun.position
+      .copy(uniforms.direction.value)
+      .multiplyScalar(wide ? 535 : 166)
+      .add(focus)
+    fog.density = (look.glow === 1 ? 0.0038 : 0.00265) / (1 + Math.max(0, p.y - 20) / 48)
+    return changed
+  }
+  return { select, follow }
+}
