@@ -13,6 +13,8 @@ import {
   westCourts,
   westLinks,
   heritageGate,
+  pools,
+  statue,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
@@ -204,6 +206,7 @@ function resume() {
 function teleport(i: number) {
   touch.reset()
   player.reset(landmarks[i])
+  if (landmarks[i].name === '孔子像') player.pitch = prefs.third ? 0.064 : 0.056
   if (landmarks[i].name === heritageGate.name) player.pitch = prefs.third ? 0.07 : 0.17
   footY = player.y
   eye = 1.59
@@ -399,6 +402,7 @@ function map() {
     for (const link of westLinks) rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
     for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
     for (const side of [-1, 1]) {
+      if (sign < 0) continue
       rect(side * 36, rear - 6 * sign, 22, 5, '#ab977c')
       for (const offset of [13, 26]) rect(side * 21, front + offset * sign, 25, 9, '#7d995a')
     }
@@ -411,6 +415,16 @@ function map() {
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
   rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
   rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
+  for (const z of [-120, -98]) rect(71, z, 6.6, 18, '#b38b61')
+  for (const pool of pools) {
+    rect(pool.x, pool.z, 32, 5, '#447881')
+    rect(pool.bridge, pool.z, 2.2, 6, '#eae2ce')
+    rect(pool.side * 36, -50, 48, 4, '#d29c53')
+  }
+  c.beginPath()
+  c.arc(statue.x, statue.z, statue.radius, 0, Math.PI * 2)
+  c.fillStyle = '#834236'
+  c.fill()
   for (const bl of bleachers) rect(bl.x, bl.z, bl.w, bl.d, '#8e8476')
   rect(gym.x, gym.z, gym.w, gym.d, '#496987')
   for (const f of fields) {
@@ -437,10 +451,14 @@ function map() {
     北区长椅: [-46, -39],
     南区连廊: [13, 94],
     南梁古树: [-83, -79],
-    北区拱廊: [14, -88],
+    北区拱廊: [3, -85],
+    孔子像: [3, -123],
+    西水院: [-39, -114],
+    东水院: [45, -114],
+    黄砖林荫路: [46, -48],
     北区看台: [-182, -101],
     西侧楼群: [-232, 90],
-    南区网球场: [-108, 41],
+    北区网球场: [-124, -75],
     北区广场: [3, -46],
     南区广场: [3, 46],
   }

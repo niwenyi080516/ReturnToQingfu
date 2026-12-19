@@ -20,10 +20,10 @@ const program = await build({
     for(const site of landmarks){
       if(!player.restore({...site,y:0,pitch:0}))throw Error('Blocked landmark: '+site.name)
     }
-    const tennis = landmarks.find(s=>s.name==='南区网球场')
+    const tennis = landmarks.find(s=>s.name==='北区网球场')
     player.reset(tennis)
     for(let i=0;i<520;i++)player.step(1/120,{forward:1,right:0,run:true,up:false,low:false})
-    if(player.z<41.3||player.z>41.45)throw Error('Tennis net collision at '+player.z)
+    if(player.z< -66.7||player.z> -66.55)throw Error('Tennis net collision at '+player.z)
     // Cross the shared road on both the central pedestrian axis (x = 0) and west campus gate (x = -204).
     const input={forward:1,right:0,run:true,up:false,low:false}
     for(const cx of [0,-204]){
@@ -34,7 +34,15 @@ const program = await build({
     console.log('All destinations and north-south crossings passed')
     // Full-map walkability routes across west dorms, sports fields, bleachers, gym forecourt, corridors, and rear yards.
     const routes=[
-      {name:'North central arch',from:{x:0,z:-66,heading:0},steps:710,ok:p=>p.z<-100&&p.y===0},
+      {name:'North central arch',from:{x:0,z:-66,heading:0},steps:810,ok:p=>p.z<-101 && p.z>-102 && p.y===0},
+      {name:'East pergolas',from:{x:71,z:-85,heading:0},steps:910,ok:p=>p.z< -129 && p.y===0},
+      {name:'West access ramp',from:{x:-6.47,z:-109,heading:0},steps:310,ok:p=>p.z< -120.7 && Math.abs(p.y-1.02)<.01},
+      ...[-1,1].flatMap(s=>[
+        {name:'Water edge '+s,from:{x:s*22,z:-98,heading:0},steps:240,ok:p=>p.z< -102&&p.z> -102.6&&p.y===0},
+        {name:'Water crossing '+s,from:{x:s*35,z:-98,heading:0},steps:300,ok:p=>p.z<-111&&p.y===0},
+        {name:'Around statue '+s,from:{x:s*4.45,z:-91,heading:0},steps:410,ok:p=>p.z<-110&&p.y===0},
+        {name:'Yellow path '+s,from:{x:s*17,z:-50,heading:s*Math.PI/2},steps:870,ok:p=>s*p.x>54&&p.y===0},
+      ]),
       {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
@@ -131,7 +139,7 @@ try {
     '南区红色雕塑',
     '北区校训石',
     '北区铜钟',
-    '南区网球场',
+    '北区网球场',
     '南梁古树',
     '北区连廊',
     '南区连廊',
@@ -143,6 +151,7 @@ try {
     '北区操场看台',
     '南区操场看台',
     '东侧弧形楼远景',
+    '北区东侧花架','北区孔子像','北区双水院','北区黄砖林荫路','北区门厅与坡道',
     '北区附中老校门',
     '北区西楼连廊',
     '南区西楼连廊',

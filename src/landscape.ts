@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, heritageGate } from './layout.ts'
+import { campuses, westCourts, fields, gardens, heritageGate, courtTrees } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -108,25 +108,27 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
   }
   for (const { sign: s, front } of campuses) {
     for (const side of [-1, 1]) {
-      for (const offset of [12, 25]) {
-        const cz = front + offset * s
-        for (const j of [-1, 1]) row(21 * side, cz + j * 3.36, 24, true, 0.52, 0.78, 0.69)
-        for (let i = 0; i < 33; i++)
-          bush(
-            (10 + rand() * 22) * side,
-            cz + rand() * 5 - 2.5,
-            0.63,
-            1.1 + rand() * 0.66,
-            0.42 + rand() * 1.26,
-            Math.floor(rand() * 5),
-          )
-      }
-      for (const x of [24, 43]) row(side * x, 48 * s, 14, true, 0.22, 1.22, 1.64)
+      if (s > 0)
+        for (const offset of [12, 25]) {
+          const cz = front + offset * s
+          for (const j of [-1, 1]) row(21 * side, cz + j * 3.36, 24, true, 0.52, 0.78, 0.69)
+          for (let i = 0; i < 33; i++)
+            bush(
+              (10 + rand() * 22) * side,
+              cz + rand() * 5 - 2.5,
+              0.63,
+              1.1 + rand() * 0.66,
+              0.42 + rand() * 1.26,
+              Math.floor(rand() * 5),
+            )
+        }
+      if (s > 0) for (const x of [24, 43]) row(side * x, 48 * s, 14, true, 0.22, 1.22, 1.64)
       for (const z of [35, 63, 91]) row(side === 1 ? 92 : 111, z * s, 21, false, 0.08, 2.35, 2.4)
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
-      for (const z of [34, 43, 54, 64])
-        for (const x of [18, 27, 36, 45, 54, 63])
-          bush(side * x, s * z, 0.02, 1.35, 0.42, Math.floor(rand() * 4))
+      if (s > 0)
+        for (const z of [34, 43, 54, 64])
+          for (const x of [18, 27, 36, 45, 54, 63])
+            bush(side * x, s * z, 0.02, 1.35, 0.42, Math.floor(rand() * 4))
     }
     for (const { z, half } of westCourts) {
       for (const side of [-1, 1])
@@ -153,6 +155,16 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
     row(heritageGate.x + 2, z, 9.6, true, 0.04, 1.03, 1.35)
     for (let i = 0; i < 4; i++) bush(heritageGate.x + 2 + i * 0.9, z, 0.05, 1.38, 1.9 + rand() * 0.79, i % 3)
   }
+  for (let i = 0; i < 156; i++) {
+    const r = i < 85 ? 2.76 : Math.sqrt(rand()) * 2.5,
+      a = i * 2.4
+    bush(Math.sin(a) * r, -105 + Math.cos(a) * r, 0.26, 0.339, 0.56 + rand() * 0.16, 5)
+  }
+  for (const side of [-1, 1])
+    for (const [x, z] of [...courtTrees, [10, -111]]) {
+      for (let i = 0; i < 18; i++)
+        bush(side * x + rand() * 3.69 - 1.84, z + rand() * 2.39 - 1.19, 0.59, 0.61, 0.52, 5)
+    }
   for (const { x, z, d, w } of fields) {
     for (const side of [-1, 1]) {
       for (const along of [-1, 1]) {

@@ -4,6 +4,17 @@ export const limits = { left: -279, right: 125, north: -245, south: 245 }
 export const ancientTree = { x: -69.5, z: -69 }
 // First U-court north of the west crossing. The arch faces the track.
 export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
+export const statue = { x: 0, z: -105, radius: 3.15 }
+export const courtTrees = [
+  [18, -95],
+  [29, -95],
+  [43, -95],
+  [22, -116],
+  [41, -116],
+  [26, -99.37],
+  [39, -110.62],
+]
+export const pools = [-1, 1].map((side) => ({ side, x: side * 29, z: -105, bridge: side * 35 }))
 export const landmarks = [
   { name: '北区广场', x: 2.6, z: -33, heading: 0 },
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
@@ -18,10 +29,14 @@ export const landmarks = [
   { name: '南区看台', x: -187.2, z: 150, heading: -Math.PI / 2 },
   { name: '北区后院', x: 0, z: -162, heading: 0 },
   { name: '南梁古树', x: -68, z: -59, heading: -0.15 },
-  { name: '南区网球场', x: -113, z: 60, heading: 0 },
+  { name: '北区网球场', x: -101, z: -56, heading: 0 },
   { name: '北区看台', x: -167, z: -92, heading: -Math.PI / 2 },
   { name: '北区拱廊', x: 0, z: -66, heading: 0 },
   { name: heritageGate.name, x: heritageGate.x + 14, z: heritageGate.z, heading: -Math.PI / 2 },
+  { name: '孔子像', x: 4.6, z: -95, heading: -0.431 },
+  { name: '西水院', x: -15, z: -100, heading: -1.25 },
+  { name: '东水院', x: 15, z: -100, heading: 1.25 },
+  { name: '黄砖林荫路', x: 12.6, z: -50, heading: Math.PI / 2 },
 ]
 export const bleachers = [
   { name: '北区操场看台', x: -195.8, z: -92, w: 5.2, d: 44, tiers: 3 },
@@ -34,12 +49,12 @@ export const fields = [
 // The school's sports centre lists six basketball courts and one tennis court.
 // Their allocation between the two visible banks is an estimate.
 export const courts = [
-  ...[-187, -166, -145].map((x) => ({ x, z: 41, w: 17, d: 31, tennis: false })),
-  ...[-133, -101, -69].map((z) => ({ x: -101, z, w: 17, d: 31, tennis: false })),
-  { x: -113, z: 41, w: 18, d: 36, tennis: true },
+  ...[-187, -166, -145, -113].map((x) => ({ x, z: 41, w: 17, d: 31, tennis: false })),
+  ...[-133, -101].map((z) => ({ x: -101, z, w: 17, d: 31, tennis: false })),
+  { x: -101, z: -67, w: 18, d: 36, tennis: true },
 ]
 export const campuses = [
-  { sign: -1, front: -82, rear: -129, floors: 5, gap: 11.5, span: 64, returnDepth: 25 },
+  { sign: -1, front: -82, rear: -129, floors: 4, gap: 11.5, span: 64, returnDepth: 25 },
   { sign: 1, front: 91, rear: 143, floors: 4, gap: 14, span: 66, returnDepth: 29 },
 ]
 export const westCourts = [
@@ -62,10 +77,15 @@ for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campus
   // Continuous wings with a set-back outer return and inward-facing end bay.
   for (const side of [-1, 1]) {
     add((side * (span + gap)) / 2, front, span - gap, 15, n)
+    if (s < 0) {
+      add(side * (span - 6), (rear + 6.5 + front - 7.5) / 2, 12, front - rear - 14, n)
+      add(side * 15.6, -118, 10, 9, 5)
+      continue
+    }
     add(side * (span - 6), front + s * (7.5 + returnDepth / 2), 12, returnDepth, n)
     add(side * (span - 20), front + s * (returnDepth + 1.5), 16, 12, n - 1)
   }
-  add(0, rear, 57, 13, n)
+  add(0, rear, s < 0 ? span * 2 : 57, 13, n)
   // Three open courts per side in the west-facing aerial. Separate the
   // wings at the spine so roofs no longer pass through each other.
   for (const { z, half, near, far } of westCourts) {
@@ -121,6 +141,10 @@ export function locationName(x: number, z: number) {
     if (Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 2)
       return area + (c.tennis ? '网球场' : '篮球场')
   if (Math.abs(x - heritageGate.x) < 16 && Math.abs(z - heritageGate.z) < 9) return heritageGate.name
+  if (z < -90 && z > -122.5 && Math.abs(x) < 52)
+    return Math.abs(x) < 10 ? '孔子像' : x < 0 ? '西水院' : '东水院'
+  if (x > 66 && x < 76 && z < -88 && z > -130) return '东侧花架'
+  if (Math.abs(z + 50) < 2.8 && Math.abs(x) > 11 && Math.abs(x) < 62) return '黄砖林荫路'
   if (x < -204) return area + '西楼群'
   if (x < -78) return z < -154 ? '体育馆' : area + '运动场'
   if (Math.abs(z) < 30) return area + '校门'

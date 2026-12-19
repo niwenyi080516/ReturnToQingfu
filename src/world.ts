@@ -11,12 +11,14 @@ import {
   westCourts,
   westLinks,
   heritageGate,
+  courtTrees,
 } from './layout.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { flowerGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
+import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
@@ -682,6 +684,8 @@ export function campus(scene: T.Scene, editable = false) {
     roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174)
     volumes.hall(x, z, w, d, n, h)
   }
+  const lamps: number[][] = []
+  const north = northCampus({ part, box, block, paint, roof, roofMat, lamps })
   buildings.forEach((b, i) => {
     section =
       (b.x > 130
@@ -689,7 +693,8 @@ export function campus(scene: T.Scene, editable = false) {
         : (b.z < 0 ? '北区' : '南区') + (b.x < -200 ? '西楼' : Math.abs(b.z) < 150 ? '教学组团' : '后院')) +
       '_' +
       String(i + 1).padStart(2, '0')
-    hall(b.x, b.z, b.w, b.d, b.floors)
+    if (b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) north.hall(b)
+    else hall(b.x, b.z, b.w, b.d, b.floors)
   })
   // The east parcel is beyond the walking boundary. The curved glazed front and
   // cantilever are estimates from the design video and the satellite footprint.
@@ -826,6 +831,42 @@ export function campus(scene: T.Scene, editable = false) {
     section = s < 0 ? '北区正门' : '南区正门'
     const z = s * 21
     arcade.canopy(z)
+    if (s < 0) {
+      section = '北区正门'
+      box(cream, 0, 7.41, z, 16, 0.74, 8.4, true)
+      roof(0, 8.09, z, 21, 10.9, 1.64)
+      for (const side of [-1, 1]) {
+        for (const u of [9, 15, 21, 27, 33]) {
+          const ax = u * side
+          if (u === 15 || u === 27) {
+            for (const face of [-1, 1]) {
+              box(cream, ax, 2.65, z + face * 2.9, 1.12, 5.3, 1.12, true)
+              box(cream, ax, 5, z + face * 2.9, 1.54, 0.34, 1.56)
+            }
+          }
+          for (const face of [-1, 1]) {
+            box(iron, ax, 0.54, z + face * 2.9, 1.38, 1.08, 1.38)
+            box('#536776', ax, 1.09, z + face * 2.9, 1.49, 0.13, 1.49)
+          }
+        }
+      }
+      box(iron, 0, 9.27, z - 2.1, 66, 1.77, 2.55)
+      box(cream, 0, 10.2, z - 2.1, 66.5, 0.25, 2.94)
+      for (let k = -11; k <= 11; k++) box(cream, k * 2.98, 9.39, z - 2.1, 0.17, 1.48, 2.77)
+      for (let j = 0; j < 9; j++) {
+        box('#daa246', 0, 0.021, -16.3 + j * 0.91, 4.8, 0.012, 0.073)
+        if (j < 8)
+          for (const s of [-1, 1])
+            part(
+              new T.BoxGeometry(0.066, 0.013, 1.14).rotateY(0.65 * s),
+              '#daa246',
+              0.34 * s,
+              0.021,
+              -15.84 + j * 0.91,
+            )
+      }
+      for (const xx of [-2.4, 2.4]) box('#daa246', xx, 0.021, -12.65, 0.08, 0.012, 7.38)
+    }
     // Central main gate lintel, monumental piers, school nameplate, and retracted electric gate.
     box(cream, 0, 6.18, z, 13.4, 1.66, 4.2, true)
     box(navy, 0, 7.12, z, 13.8, 0.24, 4.6)
@@ -838,7 +879,7 @@ export function campus(scene: T.Scene, editable = false) {
     for (const side of [-1, 1]) {
       section = s < 0 ? '北区正门' : '南区正门'
       const x = side * 21
-      box(gold, side * 6.1, 2.7, z, 1.6, 5.4, 6.8, true)
+      box(s < 0 ? cream : gold, side * 6.1, 2.7, z, 1.6, 5.4, 6.8, true)
       box('#cfc4ae', side * 6.1, 0.34, z, 1.84, 0.68, 7.04)
       roof(x, 7.7, z, 30, 10, 1.54)
       box(cream, x, 6.2, z, 29, 1.8, 8, true)
@@ -862,6 +903,7 @@ export function campus(scene: T.Scene, editable = false) {
           box('#fff5e3', side * (6.25 + span / 2), h, front + face * 3.13, span + 0.15, 0.22, 0.27)
         box(cream, side * 5.25, 7.75, front + face * 4.06, 0.34, 1.85, 0.16)
       }
+      if (s < 0) continue
       for (const depth of [13, 18]) {
         box(gold, side * 49, 2.54, front + s * depth, 1.16, 5.08, 1.16, true)
       }
@@ -906,6 +948,7 @@ export function campus(scene: T.Scene, editable = false) {
         box('#52778a', i * 2.48, 8.44, bridge + face * 1.61, 2.15, 2.22, 0.1)
         box(iron, i * 2.48, 8.44, bridge + face * 1.68, 0.07, 2.22, 0.06)
       }
+    if (s < 0) continue
     // Symmetrical open pillared connectors on the side of the inner court.
     for (const side of [-1, 1]) {
       const cx = side * 36,
@@ -914,6 +957,16 @@ export function campus(scene: T.Scene, editable = false) {
       for (const dx of [-7, 0, 7]) box(gold, cx + side * dx, 2, cz, 0.78, 4, 0.78, true)
     }
   }
+  section = '北区孔子像'
+  north.monument()
+  section = '北区双水院'
+  north.court()
+  section = '北区门厅与坡道'
+  north.gateway()
+  section = '北区黄砖林荫路'
+  north.avenue()
+  section = '北区东侧花架'
+  north.gardenWalk()
   // Abstract red ribbons on the tapered plinth seen in the four-storey plaza.
   section = '南区红色雕塑'
   const red = '#d4281a'
@@ -1210,13 +1263,13 @@ export function campus(scene: T.Scene, editable = false) {
     depthWrite: false,
     side: T.DoubleSide,
   })
+  function weave(w: number, h: number) {
+    const panel = new T.PlaneGeometry(w, h, 10, 6)
+    const uv = panel.getAttribute('uv')
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * w * 7.4, uv.getY(j) * h * 7.4)
+    return panel
+  }
   function goalMesh(x: number, z: number, side: number) {
-    function weave(w: number, h: number) {
-      const panel = new T.PlaneGeometry(w, h, 10, 6)
-      const uv = panel.getAttribute('uv')
-      for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * w * 7.4, uv.getY(j) * h * 7.4)
-      return panel
-    }
     const back = weave(7.32, 2.27)
     const p = back.getAttribute('position')
     for (let i = 0; i < p.count; i++)
@@ -1248,13 +1301,13 @@ export function campus(scene: T.Scene, editable = false) {
           c.fill()
         } else c.stroke()
       }
-      oval(r, '#bc5944')
+      oval(r, '#bb4048')
       c.lineWidth = 0.095
       c.strokeStyle = '#ffded0'
       for (let i = 0; i <= lanes; i++) oval(r - 0.2 - i * 1.12, '')
-      oval(r - lanes * 1.12 - 0.32, '#528758')
+      oval(r - lanes * 1.12 - 0.32, z < 0 ? '#528758' : '#b63238')
       for (let i = 0; i < 16; i++) {
-        c.fillStyle = i % 2 ? '#50894a' : '#428047'
+        c.fillStyle = i % 2 ? '#7daa42' : '#40853b'
         c.fillRect(-fw / 2, -fd / 2 + (i * fd) / 16, fw, fd / 16 + 0.02)
       }
       c.strokeStyle = '#fbffdf'
@@ -1279,6 +1332,22 @@ export function campus(scene: T.Scene, editable = false) {
     const pitch = mat('#ffffff', tex, { bumpMap: turf, bumpScale: 0.018 })
     tracks.set(pitch, f)
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, 0.029, z)
+    if (z < 0) {
+      box('#388780', -114.1, 0.011, z, 8.85, 0.022, 119)
+      for (const side of [-1, 1]) {
+        const cx = x + side * 15,
+          cz = z + fd / 2 - 3.4
+        for (const dx of [-1.55, 1.55]) {
+          box(cream, cx + dx, 0.96, cz, 0.078, 1.92, 0.078, true)
+          box(cream, cx + dx, 0.9, cz + 0.89, 0.066, 1.8, 0.066)
+          box(cream, cx + dx, 1.82, cz + 0.45, 0.066, 0.08, 1)
+        }
+        box(cream, cx, 1.91, cz, 3.18, 0.085, 0.085)
+        box(cream, cx, 1.81, cz + 0.91, 3.18, 0.085, 0.085)
+        part(weave(3.1, 1.8), cord, cx, 0.91, cz + 0.91)
+        block(cx, cz + 0.91, 3.18, 0.09, 1.8)
+      }
+    }
     for (const s of [-1, 1]) {
       const gz0 = z + (s * fd) / 2,
         gzBack = gz0 + s * 1.4
@@ -1470,9 +1539,9 @@ export function campus(scene: T.Scene, editable = false) {
     paint(512, 1024, (c) => {
       c.scale(512 / 18, 1024 / 36)
       c.translate(9, 18)
-      c.fillStyle = '#477f6f'
+      c.fillStyle = '#c04c59'
       c.fillRect(-9, -18, 18, 36)
-      c.fillStyle = '#386f9b'
+      c.fillStyle = '#428dd2'
       c.fillRect(-5.485, -11.885, 10.97, 23.77)
       c.strokeStyle = '#f3f2df'
       c.lineWidth = 0.08
@@ -1485,7 +1554,7 @@ export function campus(scene: T.Scene, editable = false) {
   )
   for (const { x, z, w, d, tennis: isTennis } of courts) {
     section = z < 0 ? '北区球场' : '南区球场'
-    if (isTennis) section = '南区网球场'
+    if (isTennis) section = '北区网球场'
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), isTennis ? tennis : sports, x, 0.031, z)
     if (isTennis) {
       net(x, 0.53, z, 12.8, 0.96)
@@ -1504,7 +1573,7 @@ export function campus(scene: T.Scene, editable = false) {
   // [APPROXIMATE/REPLACEABLE] Outer steel court fence frames with wide open walk-in entrances facing campus roads.
   const fenceGreen = '#2e5d47'
   section = '北区球场'
-  for (const dz of [-149, -53]) {
+  for (const dz of [-149, -85, -49]) {
     net(-101, 1.66, dz, 17.6, 2.94)
     box(fenceGreen, -101, 3.15, dz, 17.6, 0.08, 0.08)
     box(fenceGreen, -101, 0.18, dz, 17.6, 0.1, 0.08)
@@ -1515,7 +1584,13 @@ export function campus(scene: T.Scene, editable = false) {
     block(-101, dz, 17.6, 0.12, 3.2)
   }
   // West fence separating North courts from North track (leave east side open toward x = -78 road).
-  for (const cz of [-133, -101, -69]) {
+  for (const cz of [-133, -101, -69, -53]) {
+    if (cz === -53) {
+      net(-109.8, 1.66, -51.5, 5, 2.94, true)
+      box(fenceGreen, -109.8, 3.15, -51.5, 0.08, 0.08, 5)
+      block(-109.8, -51.5, 0.14, 5, 3.2)
+      continue
+    }
     net(-109.8, 1.66, cz, 30, 2.94, true)
     box(fenceGreen, -109.8, 3.15, cz, 0.08, 0.08, 30)
     box(fenceGreen, -109.8, 0.18, cz, 0.08, 0.1, 30)
@@ -1701,7 +1776,7 @@ export function campus(scene: T.Scene, editable = false) {
       block(x + backX, z + backZ, 2.35, 0.08, 0.97)
     }
   }
-  for (const x of [-15, 15]) for (const z of [-49, -60, 49, 60]) bench(x, z)
+  for (const x of [-15, 15]) for (const z of [x < 0 ? -49 : -44, -60, 49, 60]) bench(x, z)
   // Additional campus resting benches: courtside, west dorm courtyards, rear yards, and gym forecourt.
   for (const z of [-133, -101, -69]) bench(-84.5, z, -Math.PI / 2)
   for (const x of [-166, -145]) bench(x, 22.8, Math.PI)
@@ -1727,7 +1802,7 @@ export function campus(scene: T.Scene, editable = false) {
     depthWrite: false,
     blending: T.AdditiveBlending,
   })
-  const lamps: number[][] = []
+
   for (const { front, sign, rear } of campuses) {
     for (const face of [-1, 1]) {
       for (const side of [-1, 1]) {
@@ -1950,7 +2025,7 @@ export function campus(scene: T.Scene, editable = false) {
   leafMat.side = T.DoubleSide
   const crownMat = groveMaterial()
   const shrubs = editable ? undefined : planting(scene, crownMat)
-  const crowns = new T.InstancedMesh(groveGeometry(), crownMat, 4096)
+  const crowns = new T.InstancedMesh(groveGeometry(), crownMat, 5500)
   crowns.count = 0
   crowns.receiveShadow = crowns.castShadow = true
   if (!editable) scene.add(crowns)
@@ -1969,6 +2044,7 @@ export function campus(scene: T.Scene, editable = false) {
     sprays.get(key)!.push(...o.matrix.elements, color.r, color.g, color.b)
   }
   function treeClear(x: number, z: number) {
+    if (x > 67 && x < 75 && z < -88 && z > -130) return false
     if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 6) return false
     if (x === -209 && (Math.abs(z) < 32 || [82, 157].some((lane) => Math.abs(Math.abs(z) - lane) < 4)))
       return false
@@ -1993,6 +2069,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
     pole(bark, x, 0, z, h * 0.032, h * 0.78, h * 0.013)
     pole('#dfdcd1', x, 0, z, h * 0.033, 1.04, h * 0.029)
+    if (z < 0 && z > -124 && Math.abs(x) < 69) pole('#8e2320', x, 1.038, z, h * 0.0293, 0.13, h * 0.029)
     block(x, z, h * 0.073, h * 0.073, h * 0.77)
     if (editable) {
       part(
@@ -2015,7 +2092,15 @@ export function campus(scene: T.Scene, editable = false) {
       crowns.setColorAt(
         crowns.count++,
         color
-          .set(autumn ? '#d7a939' : ['#709136', '#5c7838', '#557236', '#829747'][j])
+          .set(
+            autumn
+              ? z < 0 && Math.abs(x) < 66 && z > -124
+                ? z === -46 || z === -95
+                  ? '#a84c28'
+                  : '#ae753b'
+                : '#d7a939'
+              : ['#709136', '#5c7838', '#557236', '#829747'][j],
+          )
           .multiplyScalar(0.82 + rand() * 0.54),
       )
     }
@@ -2127,8 +2212,18 @@ export function campus(scene: T.Scene, editable = false) {
   label(ax + 1.62, 1.28, az + 3.98, 1, 1, badge)
   for (const s of [-1, 1]) {
     for (const side of [-1, 1]) {
-      for (const x of [18, 27, 36, 45, 54, 63])
-        for (const z of [34, 43, 54, 64]) tree(side * x, s * z, 6 + rand() * 2.8, rand() < 0.26)
+      if (s < 0) {
+        for (const x of [21, 26, 32, 40, 46, 52, 58]) {
+          for (const z of [-46, -54]) {
+            if (Math.abs(x - 36) < 9) continue
+            tree(side * x, z, 4.5 + rand() * 1.7, x !== 52)
+          }
+        }
+        for (const [x, z] of courtTrees) tree(side * x, z, 5.9 + rand(), true)
+      }
+      if (s > 0)
+        for (const x of [18, 27, 36, 45, 54, 63])
+          for (const z of [34, 43, 54, 64]) tree(side * x, s * z, 6 + rand() * 2.8, rand() < 0.26)
       for (const z of [32, 41, 51, 60, 69]) tree(side * 10.4, s * z, 6.9 + rand(), z === 41 || z === 60)
       if (side === 1)
         for (const x of [-272, -209, 84])
@@ -2148,9 +2243,31 @@ export function campus(scene: T.Scene, editable = false) {
     if (Math.abs(k) < 2) continue
     tree(gx + k * 9.2, -160.7, 5.5 + rand() * 1.2, false)
   }
-  for (let j = 0; j < 10; j++) tree(-114, -143 + j * 9.5, 6 + rand() * 1.8, false)
+  for (const side of [-1, 1]) {
+    for (const [x, z, h] of [
+      [10, -111, 6.5],
+      [30, -41.3, 7.7],
+      [30, -58.7, 7.7],
+      [50, -39.5, 9.2],
+      [50, -60.5, 9.2],
+    ]) {
+      for (let j = 0; j < 92; j++) {
+        const a = j * 2.4,
+          t = j / 92,
+          r = h * (0.192 - 0.168 * t)
+        o.position.set(x * side + r * Math.sin(a) * 0.73, h * (0.23 + t * 0.72), z + r * Math.cos(a) * 0.73)
+        o.rotation.set(0.19, a, 0.13)
+        o.scale.set(r * 0.58, h * 0.047, r * 0.67)
+        o.updateMatrix()
+        crowns.setMatrixAt(crowns.count, o.matrix)
+        crowns.setColorAt(crowns.count++, color.set(j % 3 ? '#3d6645' : '#315543'))
+      }
+    }
+  }
+  for (let j = 0; j < 15; j++) tree(-114, -143 + j * 6.6, 5.5 + rand() * 1.6, j % 4 === 0)
   for (const { front, sign } of campuses) {
     for (const side of [-1, 1]) {
+      if (sign < 0) continue
       for (const offset of [12, 25])
         for (const x of [12, 20, 29]) tree(side * x, front + offset * sign, 5.6 + rand() * 2, false)
       for (const x of [24, 43]) {
@@ -2283,6 +2400,7 @@ export function campus(scene: T.Scene, editable = false) {
     pavement.select(wet)
     windowGlow.value = glow
     arcade.illuminate(glow)
+    north.glass.emissiveIntensity = 0.42 * glow
     floodPanel.emissiveIntensity = glow * 7
     gymGlass.emissive.set('#ffcd86')
     gymGlass.emissiveIntensity = glow * 0.85

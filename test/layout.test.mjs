@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildings,
+  pools,
+  statue,
   campuses,
   courts,
   fields,
@@ -27,6 +29,19 @@ test('the two fields, six basketball courts and single tennis court have distinc
   const sites = [...fields, ...courts, gym, ...buildings.filter((b) => b.x < 125)]
   for (const [i, a] of sites.entries())
     for (const b of sites.slice(i + 1)) assert(!intersects(a, b), JSON.stringify([a, b]))
+})
+test('North court is centered on the statue with two bridges and paired gables', () => {
+  assert.equal(pools.length, 2)
+  const towers = buildings.filter((b) => Math.abs(b.x) < 25 && b.z === -118 && b.floors === 5)
+  assert.equal(towers.length, 2)
+  for (const pool of pools) {
+    assert.equal(pool.z, statue.z)
+    assert(Math.abs(pool.bridge - pool.x) < 14)
+    assert.equal(locationName(pool.x, pool.z), pool.side < 0 ? '西水院' : '东水院')
+    assert(towers.some((t) => Math.sign(t.x) === pool.side && t.z < pool.z))
+  }
+  for (const site of landmarks.slice(-4)) assert.equal(locationName(site.x, site.z), site.name)
+  assert(courts.find((c) => c.tennis).z < 0)
 })
 test('main teaching wings meet the bridge and leave the centre clear', () => {
   for (const { front, gap, span, floors } of campuses) {
@@ -57,7 +72,7 @@ test('planted islands leave buildings, sport surfaces and spawn points clear', (
 test('landmarks are unique and in the playable area', () => {
   assert.equal(new Set(landmarks.map((l) => l.name)).size, landmarks.length)
   for (const point of landmarks) assert(inBounds(point.x, point.z), point.name)
-  for (const name of ['南梁古树', '南区网球场']) {
+  for (const name of ['南梁古树', '北区网球场']) {
     const p = landmarks.find((l) => l.name === name)
     assert.equal(locationName(p.x, p.z), name)
   }

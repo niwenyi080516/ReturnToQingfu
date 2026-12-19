@@ -1,6 +1,10 @@
-# 重返庆附 · 0.6 附中老校门
+# 重返庆附 · 0.7 北区教学楼与水院
 
 在 Chrome 或 Edge 中打开 [dist/index.html](./dist/index.html) 即可离线探索。需要 WebGL 2，渲染库、程序化材质和环境音效随页面一起加载。也可访问 [GitHub Pages 上的已发布版本](https://niwenyi080516.github.io/ReturnToQingfu/)，线上版本随 gh-pages 分支单独更新。
+
+![北校区教学楼中庭与两侧水院](./docs/north.jpg)
+
+按 M 打开地图，选 21「黄砖林荫路」看正门内的铺装和纹样灯柱。选 18「孔子像」到教学楼内院。面朝雕像，左手是 19「西水院」，右手是 20「东水院」。两座石桥均可通行。地图 14 号网球场按航拍移到北区操场东侧。
 
 ![北区运动场西侧院落的三拱门](./docs/heritage.jpg)
 
@@ -24,7 +28,7 @@
 
 ## 试走路线
 
-点击「光影漫游」播放十三个镜头，每个五秒。第四镜为「附中老校门」，第十一镜为「雨后广场」。左右方向键切换镜头，空格暂停或继续，H 隐藏控件，P 截图，Esc 返回。开启系统减少动画时可手动开始播放。漫游不会改写步行存档。
+点击「光影漫游」播放十六个镜头，每个五秒。第五至七镜为「黄砖林荫路」「孔子像」「水院小桥」。左右方向键切换镜头，空格暂停或继续，H 隐藏控件，P 截图，Esc 返回。开启系统减少动画时可手动开始播放。漫游不会改写步行存档。
 
 ![从西侧看向校区，北区在左，南区在右](./docs/campus.jpg)
 
@@ -61,7 +65,7 @@ npm run render
 
 浏览器测试、模型导出和镜头渲染均需要本机已安装 Chrome。运行 npm start 可构建并在 http://127.0.0.1:5173 预览。修改后重新运行。GitHub Pages 使用 gh-pages 分支根目录，发布时将 dist 目录同步推送到 origin gh-pages。npm run model 生成 dist/campus.glb，使用本机 Chrome 完成导出并重载验证。该文件为独立静态模型，树冠已简化，没有角色和碰撞体。游戏直接用源码创建场景，不加载 GLB。建议在 Blender 中导入 glTF 2.0，单位为米，移动每个楼栋的父节点可保持墙体和屋顶对齐。
 
-运行 `npm run render` 会将十三张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、65 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。仅预览构图可用 `node render.mjs renders --preview`。
+运行 `npm run render` 会将十六张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、80 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。仅预览构图可用 `node render.mjs renders --preview`。
 
 运行 `node render.mjs renders --preview --inspect` 可额外检查 14 个固定机位。输出依次为机位名、绘制调用数、三角形数，统计采用静态第二帧，不包含阴影贴图更新。
 
