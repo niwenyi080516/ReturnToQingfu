@@ -13,6 +13,9 @@ import {
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
+import { flowerGeometry, windInLeaves } from './planting.ts'
+import { portico } from './portico.ts'
+import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
 import { classrooms, siteLight, stoneFinish } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
@@ -268,6 +271,7 @@ export function campus(scene: T.Scene, editable = false) {
     gold = '#d9ad7b',
     navy = '#254a70'
   const volumes = massing(part, box, roof)
+  const pavement = wetPavement()
   const paving = tiles()
   const lawn = new Set<T.MeshStandardMaterial>()
   const tracks = new Map<T.MeshStandardMaterial, (typeof fields)[number]>()
@@ -675,7 +679,9 @@ export function campus(scene: T.Scene, editable = false) {
       String(i + 1).padStart(2, '0')
     hall(b.x, b.z, b.w, b.d, b.floors)
   })
-  const gateSign = paint(1536, 192, (c) => {
+  const arcade = portico(box, part, ochre)
+  const gateSign = paint(2048, 256, (c) => {
+    c.scale(4 / 3, 4 / 3)
     c.fillStyle = '#f5ebd2'
     c.fillRect(0, 0, 1536, 192)
     c.strokeStyle = '#c89b52'
@@ -684,13 +690,17 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillStyle = '#1e3c5a'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = 'bold 94px STKaiti,KaiTi,serif'
+    c.font = 'bold 106px STKaiti,KaiTi,serif'
+    c.shadowColor = '#675a4877'
+    c.shadowOffsetY = 3
+    c.shadowBlur = 2
     c.fillText('北京师范大学庆阳实验学校', 768, 98)
   })
   // Symmetrical gate canopies, school signage, open galleries and the two central courtyards.
   for (const { sign: s, front, rear, gap } of campuses) {
     section = s < 0 ? '北区正门' : '南区正门'
     const z = s * 21
+    arcade.canopy(z)
     // Central main gate lintel, monumental piers, school nameplate, and retracted electric gate.
     box(cream, 0, 6.18, z, 13.4, 1.66, 4.2, true)
     box(navy, 0, 7.12, z, 13.8, 0.24, 4.6)
@@ -717,7 +727,7 @@ export function campus(scene: T.Scene, editable = false) {
       box('#52778a', side * 33, 2.1, z - 9.05 * s, 10, 1.6, 0.24)
       roof(side * 33, 4.1, z - 6 * s, 14, 7, 1.1)
       section = s < 0 ? '北区连廊' : '南区连廊'
-      box(gold, side * 5.25, 4.6, front, 2.05, 9.2, 8, true)
+      block(side * 5.25, front, 2.05, 8, 9.2)
       box(cream, side * 5.25, 0.36, front, 2.27, 0.72, 8.18)
       // Deep lintels and two continuous cream bands on the plaza bridge.
       const span = gap - 6.25
@@ -759,8 +769,7 @@ export function campus(scene: T.Scene, editable = false) {
     arch.closePath()
     part(new T.ExtrudeGeometry(arch, { depth: 8, bevelEnabled: false }), ochre, 0, 0, front - 4)
     block(0, front, 8.45, 8, 9.2, 8.5)
-    for (const face of [-1, 1])
-      part(new T.TorusGeometry(4.22, 0.13, 8, 48, Math.PI), cream, 0, 4.35, front + face * 4.04)
+    arcade.arch(front)
     box(cream, 0, 9.47, front, 12.55, 0.63, 8.3)
     roof(0, 10.35, front, 14, 10, 1.6)
     // Elevated gallery set back behind the arch. Keep the ground passage open.
@@ -787,7 +796,19 @@ export function campus(scene: T.Scene, editable = false) {
   box('#ded3bd', 0, 0.009, 54.5, 11.4, 0.014, 16.7)
   box('#cfc4ae', 0, 0.08, 52, 9.2, 0.16, 6.2, true)
   box('#778882', 0, 0.24, 52, 8, 0.32, 5, true)
-  pole('#66838a', 0, 0.4, 52, 0.72, 3.75, 1.72)
+  const plinth = mat('#697b76', null, { roughness: 0.47, metalness: 0.18, bumpMap: grainBump, bumpScale: 0.03 })
+  stones.add(plinth)
+  part(new T.CylinderGeometry(1.72, 0.72, 3.75, 32), plinth, 0, 2.275, 52)
+  for (const y of [0.49, 0.69, 1.52, 2.35, 3.18, 4.03]) {
+    const radius = 0.739 + (y - 0.4) / 3.75
+    part(
+      new T.CylinderGeometry(radius + 0.008, radius, y > 4 ? 0.12 : 0.04, 32),
+      y > 4 ? '#967042' : '#354455',
+      0,
+      y,
+      52,
+    )
+  }
   block(0, 52, 2.6, 2.1, 8.1)
   function flame(points: number[][], width: number) {
     const path = new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, y, z)))
@@ -857,22 +878,23 @@ export function campus(scene: T.Scene, editable = false) {
     ],
     0.34,
   )
-  const blossoms = ['#ffcf67', '#df512c', '#a72b25', '#ed8b45']
+  const blossoms = [0, 1, 2, 3].map(flowerGeometry)
+  const petals = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.89 })
+  const flowerRows: T.Mesh[] = []
   function florets(x: number, y: number, z: number) {
     for (let k = 0; k < 5; k++) {
       const a = k * 2.4,
         h = 0.09 + rand() * 0.18
       const px = x + 0.11 * Math.sin(a),
         pz = z + 0.11 * Math.cos(a)
-      const g = new T.IcosahedronGeometry(0.06 + rand() * 0.04, 0).scale(1, 0.65, 1)
-      part(g, blossoms[Math.floor(rand() * 4)], px, y + h, pz)
-      part(
-        new T.IcosahedronGeometry(0.065, 0).scale(0.6, h * 5, 0.85).rotateZ(0.46 * Math.sin(a)),
-        k % 2 ? '#658739' : '#416328',
-        px,
-        y + h * 0.56,
-        pz,
-      )
+      const size = 0.79 + rand() * 0.44
+      const variety = Math.floor(rand() * 4)
+      const sprig = blossoms[variety]
+        .clone()
+        .scale(size, 0.59 + h * 2.1, size)
+        .rotateY(a + z)
+        .rotateZ(0.24 * Math.sin(a + x))
+      part(sprig, petals, px, y - 0.164, pz)
     }
   }
   // North plaza centerpiece: granite plinth, motto stone, traditional bronze bell, and stone-curbed planters.
@@ -948,10 +970,17 @@ export function campus(scene: T.Scene, editable = false) {
     -54.82,
   )
   block(0, -53.8, 11.4, 2.1, 3.22, 0.34)
-  const motto = paint(1536, 250, (c) => {
-    c.fillStyle = '#30271f'
+  const motto = paint(3072, 500, (c) => {
+    c.scale(2, 2)
     c.textAlign = 'center'
     c.font = 'bold 163px STXingkai,STKaiti,KaiTi,serif'
+    c.fillStyle = '#fff8e4'
+    c.fillText('守正出新  止于至善', 768, 175.8)
+    c.fillStyle = '#483526'
+    c.shadowColor = '#55352688'
+    c.shadowBlur = 2
+    c.fillText('守正出新  止于至善', 768, 172.7)
+    c.fillStyle = '#221b16'
     c.fillText('守正出新  止于至善', 768, 174)
   })
   label(0.26, 1.64, -52.77, 10.15, 1.76, motto)
@@ -998,17 +1027,19 @@ export function campus(scene: T.Scene, editable = false) {
   // A low planting strip softens the granite plinth without hiding the writing.
   box('#51402c', 0, 0.122, -51.92, 11.85, 0.24, 0.56, true)
   for (let i = 0; i < 115; i++) {
-    const x = (rand() - 0.5) * 11.56,
+    const x = ((i + 0.16 + 0.68 * rand()) / 115 - 0.5) * 11.56,
       z = -51.92 + (rand() - 0.5) * 0.38
-    part(
-      new T.IcosahedronGeometry(0.15, 0).scale(0.88, 1.2 + rand(), 0.84).rotateZ(rand() - 0.5),
-      ['#547539', '#799048', '#8f973e'][i % 3],
-      x,
-      0.285,
-      z,
-    )
+    const size = 0.74 + 0.39 * rand(),
+      yaw = rand() * Math.PI * 2
+    const sprig = blossoms[i % 4]
+      .clone()
+      .scale(size, 1.05 + size * 0.2, size)
+      .rotateY(yaw)
+    part(sprig, petals, x, 0.242, z)
     if (i % 3 === 0) florets(x, 0.43, z)
   }
+  box('#564733', 0, 0.194, -51.627, 11.94, 0.14, 0.061)
+  box(graniteLight, 0, 0.112, -51.58, 12.02, 0.221, 0.11)
   section = '广场花坛'
   // Both North and South plazas: stone-curbed planters with soil bed, clipped greenery, and layered flowers.
   for (const s of [-1, 1])
@@ -1035,6 +1066,36 @@ export function campus(scene: T.Scene, editable = false) {
         florets(fx, 0.65, fz)
       }
     }
+  const footballNet = paint(64, 64, (c) => {
+    c.lineWidth = 3.8
+    c.strokeStyle = '#fffbe9'
+    c.strokeRect(0, 0, 64, 64)
+  })
+  footballNet.wrapS = footballNet.wrapT = T.RepeatWrapping
+  const cord = mat('#fffbee', footballNet, {
+    transparent: true,
+    opacity: 0.85,
+    alphaTest: 0.015,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+  function goalMesh(x: number, z: number, side: number) {
+    function weave(w: number, h: number) {
+      const panel = new T.PlaneGeometry(w, h, 10, 6)
+      const uv = panel.getAttribute('uv')
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * w * 7.4, uv.getY(j) * h * 7.4)
+      return panel
+    }
+    const back = weave(7.32, 2.27)
+    const p = back.getAttribute('position')
+    for (let i = 0; i < p.count; i++)
+      p.setZ(i, side * 0.24 * (1 - (p.getX(i) / 3.66) ** 2) * (1 - (p.getY(i) / 1.135) ** 2))
+    back.computeVertexNormals()
+    part(back, cord, x, 1.22, z + side * 1.4)
+    part(weave(7.32, 1.4).rotateX(-Math.PI / 2), cord, x, 2.37, z + side * 0.7)
+    for (const dx of [-3.66, 3.66])
+      part(weave(1.4, 2.28).rotateY(Math.PI / 2), cord, x + dx, 1.22, z + side * 0.7)
+  }
   // Two unequal oval tracks, with regulation-style pitch markings sized to each field.
   for (const f of fields) {
     const { x, z, w, d, fw, fd, lanes } = f
@@ -1101,7 +1162,7 @@ export function campus(scene: T.Scene, editable = false) {
       box(cream, x, 2.38, gzBack, 7.42, 0.09, 0.09)
       box(cream, x, 0.06, gzBack, 7.42, 0.09, 0.09)
       block(x, gzBack, 7.36, 0.14, 2.4)
-      for (let k = -3; k <= 3; k++) pole('#e9ece8', x + k * 1.05, 0.08, gzBack, 0.018, 2.3)
+      goalMesh(x, gz0, s)
     }
     // Low trackside guardrail along straight edges with wide open central & end access gaps.
     for (const side of [-1, 1]) {
@@ -1124,6 +1185,15 @@ export function campus(scene: T.Scene, editable = false) {
         for (const dd of [-1, 0, 1]) box(floodPanel, px - side * 0.26, 19, pz + dd, 0.12, 0.96, 0.8)
       }
   }
+  // Low-profile moulded pads leave the central aisle and stair strips open.
+  const seating = ['#388769', '#26846e', '#36997a'].map((color) => mat(color, null, { roughness: 0.51 }))
+  const seatProfile = new T.Shape()
+  seatProfile.moveTo(-0.235, 0)
+  seatProfile.lineTo(-0.235, 0.082)
+  seatProfile.quadraticCurveTo(-0.03, 0.016, 0.21, 0.048)
+  seatProfile.lineTo(0.225, 0)
+  seatProfile.closePath()
+  const pan = new T.ExtrudeGeometry(seatProfile, { depth: 0.483, bevelEnabled: false, curveSegments: 4 })
   // [APPROXIMATE/REPLACEABLE] Stepped walk-up spectator bleachers & covered rostrums along the west side of both tracks.
   for (const bl of bleachers) {
     section = bl.name
@@ -1134,7 +1204,23 @@ export function campus(scene: T.Scene, editable = false) {
     for (let t = 0; t < bl.tiers; t++) {
       const h = 0.2 * (t + 1),
         tx = frontX - (t + 0.5) * tierW
-      box(t % 2 ? '#398d72' : '#459e7d', tx, h / 2, bl.z, tierW, h, bl.d, true)
+      box(t % 2 ? '#326e5e' : '#3c816d', tx, h / 2, bl.z, tierW, h, bl.d, true)
+      box('#a8b4bd', tx + tierW * 0.5, h - 0.032, bl.z, 0.033, 0.052, bl.d - 0.05)
+      for (const s of [-1, 1]) {
+        for (let j = 0; j * 0.552 < bl.d * 0.5 - 1.88; j++) {
+          const along = 1.56 + 0.552 * j
+          if (Math.abs(along - bl.d * 0.31) < 1.45) continue
+          part(
+            pan.clone(),
+            seating[(Math.floor(j / 7) + t) % 3],
+            tx - 0.195,
+            h + 0.002,
+            bl.z + s * along - 0.2415,
+          )
+        }
+        const z = bl.z + s * bl.d * 0.31
+        box('#eed5a2', tx + tierW * 0.5 - 0.036, h + 0.03, z, 0.075, 0.024, 2.23)
+      }
       for (const s of [-1, 1]) box('#db8364', tx, h + 0.012, bl.z + s * bl.d * 0.31, tierW, 0.024, 2.25)
     }
     const deckW = bl.w - bl.tiers * tierW
@@ -1167,6 +1253,7 @@ export function campus(scene: T.Scene, editable = false) {
       const z = bl.z + (j * length) / 4
       pole('#a8b4bd', backX + 0.68, topY, z, 0.115, 4.24)
       block(backX + 0.68, z, 0.26, 0.26, topY + 4.24)
+      box('#a8b4bd', backX + 0.68, topY + 0.105, z, 0.45, 0.21, 0.45)
       const points = [-0.5, -0.25, 0, 0.25, 0.5].map(
         (t) => new T.Vector3(span * t, 1.37 * t + 0.4 * Math.cos(3 * t) + 0.13, 0),
       )
@@ -1183,6 +1270,20 @@ export function campus(scene: T.Scene, editable = false) {
           z,
         )
       }
+    }
+    for (const edge of [-1, 1]) {
+      const cable = new T.CatmullRomCurve3(
+        Array.from({ length: 57 }, (_, i) => {
+          const t = edge * 0.5,
+            u = i / 56 - 0.5
+          return new T.Vector3(
+            t * span,
+            1.15 * t + 0.4 * Math.cos(3 * t) + (0.22 + 0.22 * t) * Math.cos(8 * Math.PI * u),
+            u * length,
+          )
+        }),
+      )
+      part(new T.TubeGeometry(cable, 56, 0.073, 6), '#e2d8c3', bl.x + 0.5, height, bl.z)
     }
     // Twin rostrum front guardrails flanking a 2.2m central walk-up entrance onto the covered deck.
     for (const side of [-1, 1]) {
@@ -1375,7 +1476,7 @@ export function campus(scene: T.Scene, editable = false) {
   for (const dx of [-4.6, 4.6]) pier(gx + dx, gz + gd / 2, 1, 12.2, 1.28)
   box(cream, gx, 6.1, gz + gd / 2 + 0.3, 9.75, 0.23, 0.81)
   for (const dx of [-2.4, -0.8, 0.8, 2.4]) {
-    box('#528198', gx + dx, 1.69, gz + gd / 2 + 0.54, 1.48, 3.26, 0.07)
+    arcade.door(gx + dx, 1.69, gz + gd / 2 + 0.54, 1.48, 3.26, 1)
     box('#d6d6c6', gx + dx + 0.54, 1.28, gz + gd / 2 + 0.63, 0.08, 0.73, 0.09)
   }
   // Two-step granite entrance platform, canopy support columns, and fascia sign for the gymnasium.
@@ -1402,7 +1503,7 @@ export function campus(scene: T.Scene, editable = false) {
     box(cream, 0, 0.51, edge - s, 10, 1.02, 2, true)
     for (const dx of [-3, -1, 1, 3]) {
       box(iron, dx, 2.95, edge - s * 0.28, 1.97, 3.87, 0.61, true)
-      box('#668d9f', dx, 3.03, edge - s * 0.62, 1.81, 3.5, 0.12)
+      arcade.door(dx, 3.03, edge - s * 0.62, 1.84, 3.5, -s)
       box(cream, dx + 0.64, 2.47, edge - s * 0.72, 0.07, 0.76, 0.09)
     }
     box(cream, 0, 5.18, edge - 1.28 * s, 11, 0.32, 3, true)
@@ -1495,6 +1596,19 @@ export function campus(scene: T.Scene, editable = false) {
     blending: T.AdditiveBlending,
   })
   const lamps: number[][] = []
+  for (const { front, sign, rear } of campuses) {
+    for (const face of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        lamps.push(
+          [5.25 * side, front + face * 4.98],
+          [6.1 * side, sign * 21 + 3.8 * face],
+          [18 * side, sign * 21],
+          [28 * side, sign * 21],
+        )
+      }
+    }
+    lamps.push([0, front], [0, 21 * sign], [0, rear - 8 * sign])
+  }
   function lamp(x: number, z: number) {
     lamps.push([x, z])
     if (!editable) part(new T.PlaneGeometry(7.8, 7.8).rotateX(-Math.PI / 2), lampLight, x, 0.055, z)
@@ -1665,15 +1779,15 @@ export function campus(scene: T.Scene, editable = false) {
   const stencil = paint(256, 256, (c) => {
     for (let i = 0; i < 165; i++) {
       const a = rand() * 6.28,
-        r = Math.sqrt(rand()) * 108,
+        r = Math.sqrt(rand()) * 102,
         tone = 205 + Math.floor(rand() * 50)
       c.fillStyle = `rgb(${tone},${tone},${tone})`
       c.beginPath()
       c.ellipse(
         128 + Math.cos(a) * r,
         128 + Math.sin(a) * r,
-        7 + rand() * 12,
-        3.5 + rand() * 5.5,
+        5 + rand() * 10,
+        2.5 + rand() * 5.3,
         a + rand(),
         0,
         Math.PI * 2,
@@ -1682,6 +1796,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   })
   const leafMat = mat('#ffffff', stencil, { roughness: 0.88, metalness: 0 })
+  const breeze = windInLeaves(leafMat)
   leafMat.alphaTest = 0.42
   leafMat.side = T.DoubleSide
   const crownMat = groveMaterial()
@@ -1958,12 +2073,14 @@ export function campus(scene: T.Scene, editable = false) {
     stoneFinish(asphalt, atlas, windowGlow, 'road')
     stoneFinish(ochre, atlas, windowGlow, 'pillar')
     stoneFinish(paving, atlas, windowGlow, 'tile')
+    pavement.attach(paving)
+    pavement.attach(asphalt)
     stoneFinish(roofMat, atlas, windowGlow, 'roof')
   }
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
     const parts = new Map<string, T.BufferGeometry[]>()
-    const split = !editable && geos.length > 950
+    const split = !editable && (geos.length > 950 || m === petals)
     for (const g of geos) {
       // Cull dense batches by quadrant while retaining building parents in GLB.
       let name = editable ? g.name : '校园'
@@ -1977,6 +2094,12 @@ export function campus(scene: T.Scene, editable = false) {
     for (const [name, items] of parts) {
       const mesh = new T.Mesh(mergeGeometries(items), m)
       mesh.castShadow = mesh.receiveShadow = m !== lampLight
+      if (m === cord) mesh.castShadow = false
+      if (m === petals) {
+        mesh.geometry.computeBoundingSphere()
+        flowerRows.push(mesh)
+        mesh.castShadow = false
+      }
       if (!groups.has(name)) {
         const group = new T.Group()
         group.name = name
@@ -2001,8 +2124,10 @@ export function campus(scene: T.Scene, editable = false) {
   const fall = new T.InstancedMesh(new T.CircleGeometry(0.064, 5), mat('#eaa12e'), 50)
   fall.material.side = T.DoubleSide
   if (!editable) scene.add(fall)
-  function illuminate(glow: number) {
+  function illuminate(glow: number, wet = false) {
+    pavement.select(wet)
     windowGlow.value = glow
+    arcade.illuminate(glow)
     floodPanel.emissiveIntensity = glow * 7
     gymGlass.emissive.set('#ffcd86')
     gymGlass.emissiveIntensity = glow * 0.85
@@ -2013,6 +2138,9 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
+    breeze.value = t
+    for (const row of flowerRows)
+      row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)
     const range = [0, 30, 70][detail.value]
     for (const cell of leafCells) cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
     fall.visible = altitude < 20
@@ -2034,5 +2162,5 @@ export function campus(scene: T.Scene, editable = false) {
     detail.value = level
     shrubs?.(level)
   }
-  return { blocks, seats, animate, illuminate, quality }
+  return { blocks, seats, animate, illuminate, quality, pavement }
 }

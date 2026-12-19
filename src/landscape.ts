@@ -45,13 +45,21 @@ export function groveMaterial() {
     shadowSide: T.FrontSide,
   })
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_maps>',
-      `#include <normal_fragment_maps>
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+      // Fade crown cards edge-on at street height.
+      float edgeView=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+      if(diffuseColor.a*smoothstep(.08,.25,edgeView)<.31) discard;`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
       vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
       vec2 xy=vMapUv*2.-1.;
       normal=normalize(up*.88+normal*.16+vec3(xy*.51,.05));`,
-    )
+      )
   }
   return mat
 }

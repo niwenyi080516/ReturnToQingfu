@@ -35,7 +35,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.4/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.5/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -43,12 +43,14 @@ try {
   await page.locator('#shotName').getByText('华灯初上').waitFor()
   for (const name of [
     '双区灯火',
+    '雨后广场',
     '向阳',
     '穿过拱廊',
     '蓝顶庭院',
     '跑道尽头',
     '南场斜阳',
     '沿街向东',
+    '校门回望',
     '守正出新',
     '双区晨光',
   ]) {
@@ -58,7 +60,12 @@ try {
   await key('Escape')
   assert.equal(await page.evaluate(() => localStorage.getItem('qingfu-v1-position-layout')), null)
   await click('游戏设置')
-  await page.selectOption('[data-pref="quality"]', '0')
+  await page.selectOption('[data-pref="light"]', '3')
+  for (const value of ['1', '2', '0']) {
+    await page.selectOption('[data-pref="quality"]', value)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  assert.equal(await page.locator('[data-pref="light"]').inputValue(), '3')
   await page.selectOption('[data-pref="light"]', '2')
   await click('操作与按键')
   await page.locator('.bind').first().click()
@@ -137,6 +144,9 @@ try {
   const m = await launch(true)
   await m.waitForTimeout(800)
   if (process.env.SHOTS) await m.screenshot({ path: '../mobile.jpg' })
+  await m.tap('#options')
+  await m.selectOption('[data-pref="light"]', '3')
+  await m.getByRole('button', { name: '关闭', exact: true }).tap()
   await m.tap('#tour')
   await m.tap('#next')
   await m.getByText('守正出新', { exact: false }).waitFor()

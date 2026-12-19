@@ -41,6 +41,19 @@ const looks = [
     exposure: 1.1,
     glow: 1,
   },
+  {
+    dir: [-68, 15, -100],
+    sun: '#ffc995',
+    power: 0.84,
+    zenith: '#244574',
+    haze: '#acb8c9',
+    cloud: '#d4c3c2',
+    ground: '#526582',
+    ambient: 0.56,
+    env: 0.43,
+    exposure: 1.04,
+    glow: 0.87,
+  },
 ]
 export function daylight(scene: T.Scene) {
   const sun = new T.DirectionalLight()
@@ -126,7 +139,7 @@ export function daylight(scene: T.Scene) {
     uniforms.earth.value.set(look.ground)
     uniforms.power.value = sun.intensity = look.power
     sun.color.set(look.sun)
-    fill.color.set(look.glow === 1 ? '#83acff' : '#c4dcff')
+    fill.color.set(look.glow > 0.8 ? '#83acff' : '#c4dcff')
     fill.groundColor.set(look.ground)
     fill.intensity = look.ambient
     fog.color.set(look.haze)
@@ -163,7 +176,7 @@ export function daylight(scene: T.Scene) {
       .multiplyScalar(wide ? 535 : 166)
       .add(focus)
     uniforms.altitude.value = Math.min(0.11, Math.max(0, p.y - 22) * 0.00078)
-    fog.density = (look.glow === 1 ? 0.00315 : 0.00224) / (1 + Math.max(0, p.y - 20) / 64)
+    fog.density = (look.glow > 0.8 ? 0.00315 : 0.00224) / (1 + Math.max(0, p.y - 20) / 64)
     return changed
   }
   return { select, follow }

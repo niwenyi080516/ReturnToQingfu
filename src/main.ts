@@ -29,10 +29,10 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const lighting = daylight(scene)
-const picture = film(renderer, scene, camera)
 const world = campus(scene),
   hero = student(scene),
   player = new Walker(world.blocks, world.seats)
+const picture = film(renderer, scene, camera, world.pavement)
 backdrop(scene)
 const audio = new Footsteps()
 const mobile = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1050)
@@ -49,7 +49,7 @@ const prefs = {
   ...load('settings'),
 }
 function relight() {
-  world.illuminate(lighting.select(renderer, prefs.light))
+  world.illuminate(lighting.select(renderer, prefs.light), prefs.light === 3)
 }
 relight()
 const validCode = /^(Key[A-Z]|Digit\d|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left))$/
@@ -232,7 +232,7 @@ function setShot(i: number) {
   const shot = shots[shotIndex]
   if (shot.light !== tourLight) {
     tourLight = shot.light
-    world.illuminate(lighting.select(renderer, tourLight))
+    world.illuminate(lighting.select(renderer, tourLight), tourLight === 3)
   }
   renderer.shadowMap.needsUpdate = true
   el('shotName').textContent = shotIndex + 1 + ' / ' + shots.length + '  ' + shot.name
@@ -325,7 +325,7 @@ function settings() {
     (prefs.bob ? 'checked' : '') +
     '></label>' +
     '<label class="row">画质<select data-pref="quality"><option value="0">流畅</option><option value="1">均衡</option><option value="2">电影</option></select></label>' +
-    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option></select></label>'
+    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option><option value="3">雨后</option></select></label>'
   body.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
     select.value = String(prefs[select.dataset.pref!])
   })

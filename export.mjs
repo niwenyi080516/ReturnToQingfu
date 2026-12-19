@@ -71,6 +71,7 @@ const program = await build({
       }
       o.material=new T.MeshStandardMaterial({
         map:m.map,
+        vertexColors:m.vertexColors,
         color:m.color,
         side:m.side,
         roughness:m.roughness??.85,
@@ -141,6 +142,10 @@ try {
   assert(
     json.materials.some((m) => m.pbrMetallicRoughness?.metallicRoughnessTexture),
     'PBR facade maps',
+  )
+  assert(
+    json.meshes.some((m) => m.primitives.some((p) => p.attributes.COLOR_0 !== undefined)),
+    'Flower vertex colours',
   )
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {

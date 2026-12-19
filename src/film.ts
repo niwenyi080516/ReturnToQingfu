@@ -1,8 +1,14 @@
 import * as T from 'three'
+import type { wetPavement } from './reflections.ts'
 
 // One linear HDR scene pass, two quarter-size separable glow passes and a
 // single display transform. Other presets keep the native MSAA framebuffer.
-export function film(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
+export function film(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  camera: T.PerspectiveCamera,
+  pavement: ReturnType<typeof wetPavement>,
+) {
   const supported = renderer.extensions.has('EXT_color_buffer_float')
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2))
   const screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -115,6 +121,7 @@ export function film(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Perspe
     composite.uniforms.pixel.value.set(1 / width, 1 / height)
   }
   function render() {
+    pavement.update(renderer, scene, camera, enabled)
     if (!enabled) return renderer.render(scene, camera)
     renderer.setRenderTarget(hdr)
     renderer.render(scene, camera)

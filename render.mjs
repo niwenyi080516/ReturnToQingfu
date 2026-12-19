@@ -37,7 +37,10 @@ const program = await build({
       ['中轴',[-235,66,18],[14,1,0],0],
       ['西侧楼群',[-353,43,-18],[-246,5,-98],1],
       ['教学区',[114,72,-14],[-8,1,-92],1],
-      ['夜航',[-255,86,-155],[-44,0,-21],2]
+      ['夜航',[-255,86,-155],[-44,0,-21],2],
+      ['校门',[7,1.74,-2],[0,4.2,-21],0],
+      ['拱廊灯下',[1.1,1.3,-70],[0,4.1,-82],3],
+      ['雨后正门',[-2.2,1.35,1],[1,4.5,-21],3]
     ]) shots.push({name,start,end:start,target,fov:52,light})
     const renderer=new T.WebGLRenderer({antialias:true})
     renderer.info.autoReset=false
@@ -47,8 +50,9 @@ const program = await build({
     renderer.shadowMap.autoUpdate=false
     renderer.shadowMap.type=T.PCFSoftShadowMap
     const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,2000)
-    const lighting=daylight(scene), picture=film(renderer,scene,camera)
+    const lighting=daylight(scene)
     const world=campus(scene)
+    const picture=film(renderer,scene,camera,world.pavement)
     backdrop(scene)
     picture.resize(2)
     let light=-1
@@ -58,7 +62,7 @@ const program = await build({
       const shot=shots[index]
       if(light!==shot.light) {
         light=shot.light
-        world.illuminate(lighting.select(renderer,light))
+        world.illuminate(lighting.select(renderer,light),light===3)
       }
       picture.focus(compose(camera,shot,progress))
       if(lighting.follow(camera)) renderer.shadowMap.needsUpdate=true

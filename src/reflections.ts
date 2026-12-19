@@ -1,0 +1,144 @@
+import * as T from 'three'
+
+// A shallow puddle plane is shared by the plazas and roads. Its reflected
+// camera uses the original frustum with an oblique near plane at ground level.
+export function reflectionView(source: T.PerspectiveCamera, mirror: T.PerspectiveCamera) {
+  source.updateMatrixWorld()
+  mirror.matrixAutoUpdate = false
+  mirror.matrix
+    .makeScale(1, -1, 1)
+    .multiply(source.matrixWorld)
+    .scale(new T.Vector3(-1, 1, 1))
+  mirror.updateMatrixWorld(true)
+  const p = mirror.projectionMatrix.copy(source.projectionMatrix)
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -0.045).applyMatrix4(mirror.matrixWorldInverse)
+  const cp = new T.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
+  const corner = new T.Vector4(Math.sign(cp.x), Math.sign(cp.y), 1, 1).applyMatrix4(
+    source.projectionMatrixInverse,
+  )
+  const dot = cp.dot(corner)
+  if (dot < 0.0001) return false
+  cp.multiplyScalar(2 / dot)
+  p.elements[2] = cp.x
+  p.elements[6] = cp.y
+  p.elements[10] = cp.z + 1
+  p.elements[14] = cp.w
+  mirror.projectionMatrixInverse.copy(p).invert()
+  return true
+}
+
+export function wetPavement() {
+  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, minFilter: T.LinearFilter })
+  const virtual = new T.PerspectiveCamera()
+  const wet = { value: 0 },
+    strength = { value: 0 }
+  const transform = { value: new T.Matrix4() }
+  const materials: T.Material[] = []
+  const cached = new T.Matrix4()
+  let valid = false
+  function attach(m: T.MeshStandardMaterial) {
+    materials.push(m)
+    const before = m.onBeforeCompile
+    const key = m.customProgramCacheKey()
+    m.customProgramCacheKey = () => key + '-after-rain'
+    m.onBeforeCompile = (shader, renderer) => {
+      before.call(m, shader, renderer)
+      Object.assign(shader.uniforms, {
+        damp: wet,
+        reflectionIntensity: strength,
+        reflectionView: transform,
+        reflected: { value: target.texture },
+      })
+      shader.fragmentShader =
+        `
+        uniform float damp,reflectionIntensity;
+        uniform sampler2D reflected;
+        uniform mat4 reflectionView;
+      ` +
+        shader.fragmentShader
+          .replace(
+            '#include <metalnessmap_fragment>',
+            `#include <metalnessmap_fragment>
+        float puddle=0.;
+        vec2 wetNoise=vec2(.5);
+        if(damp>.0){
+          wetNoise=vec2(field(p*vec2(1.22,3.8)),field(p*vec2(5.,14.)));
+          float water=grain+.071*(wetNoise.x-.5)+.026*(wetNoise.y-.5);
+          puddle=smoothstep(.422,.565,water);
+          diffuseColor.rgb*=mix(.62,.28,puddle)*vec3(.79,.88,1.);
+          roughnessFactor=mix(.45,.125,puddle);
+        }`,
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
+        if(reflectionIntensity>.001){
+          vec4 pos=reflectionView*vec4(vSite.x,0.,vSite.z,1.);
+          vec2 uv=.5+.5*pos.xy/max(.01,pos.w);
+          vec2 grad=(wetNoise-.5);
+          uv+=grad*vec2(.003,.012)*(.7+.5*(1.-puddle));
+          float dist=length(cameraPosition-vSite);
+          float facing=clamp(cameraPosition.y/max(.1,dist),0.,1.);
+          float fresnel=.055+.77*pow(1.-facing,4.);
+          float spread=.0011+.007*(1.-puddle);
+          vec3 mirror=.4*texture2D(reflected,uv).rgb;
+          for(int j=-1;j<=1;j+=2){
+            vec2 off=vec2(.25,1.)*spread*float(j);
+            mirror+=.2*texture2D(reflected,uv+off).rgb+.1*texture2D(reflected,uv-off*2.6).rgb;
+          }
+          float amount=reflectionIntensity*fresnel*(.18+.76*puddle)*(1.-smoothstep(48.,105.,dist));
+          outgoingLight=mix(outgoingLight,min(mirror,vec3(4.)),amount);
+        }
+        #include <opaque_fragment>`,
+          )
+    }
+  }
+  function select(value: boolean) {
+    wet.value = value ? 1 : 0
+    valid = false
+    if (!value) target.setSize(1, 1)
+  }
+  function update(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera, cinema: boolean) {
+    strength.value = 0
+    if (!wet.value || !cinema || camera.position.y >= 24 || camera.position.y <= 0.08) {
+      if (target.width !== 1) target.setSize(1, 1)
+      valid = false
+      return
+    }
+    const canvas = renderer.domElement
+    const w = Math.min(1024, Math.ceil(canvas.width * 0.55)),
+      h = Math.ceil((w * canvas.height) / canvas.width)
+    camera.updateMatrixWorld()
+    const current = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    strength.value = 1 - T.MathUtils.smoothstep(camera.position.y, 10, 24)
+    if (
+      valid &&
+      target.width === w &&
+      target.height === h &&
+      current.equals(cached) &&
+      !renderer.shadowMap.needsUpdate
+    )
+      return
+    if (!reflectionView(camera, virtual)) {
+      strength.value = 0
+      valid = false
+      return
+    }
+    target.setSize(w, h)
+    transform.value.multiplyMatrices(virtual.projectionMatrix, virtual.matrixWorldInverse)
+    const previous = renderer.getRenderTarget()
+    const visible = materials.map((m) => m.visible)
+    try {
+      // Never sample a texture while drawing into it.
+      for (const m of materials) m.visible = false
+      renderer.setRenderTarget(target)
+      renderer.render(scene, virtual)
+      cached.copy(current)
+      valid = true
+    } finally {
+      materials.forEach((m, i) => (m.visible = visible[i]))
+      renderer.setRenderTarget(previous)
+    }
+  }
+  return { attach, select, update }
+}
