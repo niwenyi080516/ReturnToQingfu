@@ -1,0 +1,123 @@
+import { build } from 'esbuild'
+import { chromium } from 'playwright-core'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+const program = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+  import * as T from 'three'
+  import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
+  import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+  import {campus} from './src/world.ts'
+  import {Walker,landmarks} from './src/motion.ts'
+  window.writeModel=async function(){
+    const scene=new T.Scene()
+    const {blocks,seats}=campus(scene,true)
+    const player=new Walker(blocks,seats)
+    for(const site of landmarks){
+      if(!player.restore({...site,y:0,pitch:0}))throw Error('Blocked landmark: '+site.name)
+    }
+    // Cross the shared road on both the central pedestrian axis (x = 0) and west campus gate (x = -204).
+    const input={forward:1,right:0,run:true,up:false,low:false}
+    for(const cx of [0,-204]){
+      player.reset({x:cx,z:-34,heading:Math.PI})
+      for(let i=0;i<1380;i++)player.step(1/120,input)
+      if(player.z<33)throw Error('Crossing blocked at x='+cx+' z='+player.z)
+    }
+    console.log('All destinations and north-south crossings passed')
+    // Full-map walkability routes across west dorms, sports fields, bleachers, gym forecourt, corridors, and rear yards.
+    const routes=[
+      {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
+      {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
+      {name:'North bleacher walk-up',from:{x:-192,z:-92,heading:-Math.PI/2},steps:360,ok:p=>Math.abs(p.y-0.6)<0.01&&p.x<-196},
+      {name:'North rear yard east-west',from:{x:-78,z:-157,heading:Math.PI/2},steps:3200,ok:p=>p.x>70&&p.y===0},
+      {name:'South rear yard east-west',from:{x:-78,z:157,heading:Math.PI/2},steps:3200,ok:p=>p.x>70&&p.y===0},
+      {name:'West spine full north-south',from:{x:-204,z:-230,heading:Math.PI},steps:9600,ok:p=>p.z>220&&p.y===0},
+      {name:'West dorm courtyard entry',from:{x:-204,z:119,heading:-Math.PI/2},steps:1200,ok:p=>p.x<-248&&p.x>-254},
+      {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
+    ]
+    for(const r of routes){
+      player.reset(r.from)
+      for(let i=0;i<r.steps;i++)player.step(1/120,input)
+      if(!r.ok(player))throw Error('Route failed: '+r.name+' ended at '+JSON.stringify({x:player.x,y:player.y,z:player.z}))
+    }
+    console.log('Full-map walkability and collision routes passed ('+routes.length+' routes)')
+    for(const s of [-1,1]){
+      player.reset({x:0,z:s*110,heading:s<0?0:Math.PI})
+      for(let i=0;i<600;i++)player.step(1/120,input)
+      if(player.y!==1.02||Math.abs(Math.abs(player.z)-(s<0?121.6:135.6))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
+    }
+    console.log('Both staircases and doors passed')
+    const root=new T.Group()
+    root.name='庆附 · 双校区布局草模'
+    for(const obj of scene.children.slice()){
+      if(obj.isGroup||obj.name)root.add(obj)
+    }
+    root.traverse(o=>{
+      if(!o.isMesh)return
+      const m=o.material
+      o.material=new T.MeshStandardMaterial({
+        map:m.map,
+        color:m.color,
+        side:m.side,
+        roughness:m.roughness??.85,
+        metalness:m.metalness??0,
+        transparent:m.transparent,
+      })
+    })
+    const out=await new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true})
+    const reloaded=await new GLTFLoader().parseAsync(out,'')
+    const size=new T.Box3().setFromObject(reloaded.scene).getSize(new T.Vector3())
+    if(!(size.x>400&&size.z>480&&size.y>20))throw Error('Model check failed')
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'}))
+    a.download='campus.glb'
+    document.body.append(a)
+    a.click()
+    return {size:size.toArray(),groups:root.children.length}
+  }
+  `,
+  },
+  bundle: true,
+  write: false,
+  format: 'iife',
+})
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await browser.newPage()
+  page.on('console', (m) => console.log(m.text().slice(0, 140)))
+  await page.addScriptTag({ content: program.outputFiles[0].text })
+  const [stats, download] = await Promise.all([
+    page.evaluate(() => window.writeModel()),
+    page.waitForEvent('download'),
+  ])
+  console.log(stats)
+  await download.saveAs('dist/campus.glb')
+  const bytes = readFileSync('dist/campus.glb')
+  assert.equal(bytes.readUInt32LE(8), bytes.length)
+  const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+  for (const name of [
+    '南区红色雕塑',
+    '北区校训石',
+    '北区铜钟',
+    '南区运动场',
+    '北区运动场',
+    '体育馆',
+    '北区正门',
+    '南区正门',
+    '北区操场看台',
+    '南区操场看台',
+    '北区西便门',
+    '南区西便门',
+  ]) {
+    assert(
+      json.nodes.some((n) => n.name === name),
+      name,
+    )
+  }
+  console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
+} finally {
+  await browser.close()
+}

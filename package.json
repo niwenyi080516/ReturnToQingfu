@@ -1,12 +1,13 @@
 {
   "name": "return-to-qingfu",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.mjs",
     "build": "tsc && node build.mjs",
     "start": "node build.mjs --serve",
-    "test:browser": "npm run build && node test/browser.mjs"
+    "test:browser": "npm run build && node test/browser.mjs",
+    "model": "npm run build && node export.mjs"
   },
   "keywords": [],
   "author": "",

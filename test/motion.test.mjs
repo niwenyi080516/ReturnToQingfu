@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Walker, armFraction, surface, landmarks } from '../src/motion.ts'
+import { Walker, armFraction, locationName, surface, landmarks } from '../src/motion.ts'
 const wall = (x, z, w, d, top, bottom = 0) => ({ x, z, w, d, top, bottom })
 function advance(p, sec, input = {}) {
   const cmd = { forward: 0, right: 0, run: false, low: false, up: false, ...input }
@@ -40,7 +40,7 @@ test('wall stops sprint, permits sliding, and blocks camera', () => {
 test('walk up and back down the portico steps', () => {
   const steps = Array.from({ length: 6 }, (_, k) => wall(0, -14.45 - k * 0.4, 10, 0.4, 0.17 * (k + 1)))
   const p = new Walker([...steps, wall(0, -18.35, 12, 3.4, 1.02), wall(0, -19.5, 5, 0.24, 4, 1.005)], [])
-  p.reset(landmarks[1])
+  p.reset({ x: 0, z: -11, heading: 0 })
   advance(p, 2, run)
   assert.equal(p.y, 1.02)
   assert(p.z >= -19.1 && p.z < -19)
@@ -64,7 +64,7 @@ test('low ceiling forces crouch and limits jumps', () => {
 })
 test('seat and aerial controls preserve walking position', () => {
   const p = new Walker([], [{ x: -4.88, z: 5, heading: Math.PI / 2 }])
-  p.reset(landmarks[3])
+  p.reset({ x: -3.48, z: 5, heading: -Math.PI / 2 })
   p.interact()
   assert(p.seat)
   advance(p, 1, run)
@@ -88,6 +88,32 @@ test('restore validates ground and obstacles', () => {
   assert(p.restore(good))
   assert.equal(p.heading, 1)
   assert.equal(surface(p.x, p.z), '石板路')
-  assert.equal(surface(31, 4), '跑道')
-  assert.equal(surface(-6, 5), '草地')
+  assert.equal(surface(-96, 150), '跑道')
+  assert.equal(surface(-155, -92), '草地')
+})
+test('north plaza landmark zone and tiered plinth collision', () => {
+  assert.equal(locationName(landmarks[0].x, landmarks[0].z), '北区广场')
+  assert.equal(locationName(landmarks[1].x, landmarks[1].z), '南区广场')
+  assert.equal(locationName(0, -21), '北区校门')
+  // Two-step motto stone plinth (0.16m -> 0.34m) with stone body blocking above 0.34m.
+  const plinth = [
+    wall(0, -53.85, 12.16, 3.24, 0.16),
+    wall(0, -53.85, 11.68, 2.48, 0.34),
+    wall(0, -53.8, 11.4, 2.1, 3.22, 0.34),
+  ]
+  const p = new Walker(plinth, [])
+  p.reset({ x: 0, z: -50, heading: 0 })
+  advance(p, 1.4, walk)
+  assert.equal(p.y, 0.34)
+  assert(p.z >= -52.5 && p.z < -52.35)
+})
+test('connected campus landmarks report accurate zones and paved surfaces', () => {
+  assert.equal(locationName(-138, -156.5), '体育馆')
+  assert.equal(surface(-138, -156.5), '石板路')
+  assert.equal(locationName(-204, 0), '校区间道路')
+  assert.equal(surface(-204, 0), '石板路')
+  assert.equal(locationName(-187.2, 150), '南区运动场')
+  assert.equal(surface(-187.2, 150), '石板路')
+  assert.equal(locationName(0, -162), '北区后院')
+  assert.equal(surface(-204, 119), '石板路')
 })

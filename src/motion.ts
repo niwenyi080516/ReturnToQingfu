@@ -2,25 +2,15 @@ export type Point = { x: number; y: number; z: number }
 export type Block = { x: number; z: number; w: number; d: number; top: number; bottom: number }
 export type Seat = { x: number; z: number; heading: number }
 export type Input = { right: number; forward: number; run: boolean; low: boolean; up: boolean }
-export const landmarks = [
-  { name: '林荫大道', x: 0, z: 14, heading: 0 },
-  { name: '教学楼', x: 0, z: -11, heading: 0 },
-  { name: '运动场', x: 30, z: 13, heading: 0.25 },
-  { name: '花园长椅', x: -3.48, z: 5, heading: -Math.PI / 2 },
-]
+import { limits, inBounds } from './layout.ts'
+export { landmarks, locationName, surface } from './layout.ts'
+import { landmarks } from './layout.ts'
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const radius = 0.29
 function overlaps(x: number, z: number, b: Block) {
   const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2),
     dz = Math.max(0, Math.abs(z - b.z) - b.d / 2)
   return dx * dx + dz * dz < radius * radius
-}
-export function surface(x: number, z: number) {
-  if (x >= 18 && x < 53 && z > -13 && z < 23) return '跑道'
-  return Math.abs(x) < 4.4 || Math.abs(z) < 2.5 || z < -11 || z > 19 ? '石板路' : '草地'
-}
-export function locationName(x: number, z: number) {
-  return x >= 18 ? '运动场' : z < -11 ? '教学楼' : Math.abs(x) > 4.35 ? '校园花园' : '林荫大道'
 }
 export class Walker {
   x = 0
@@ -73,10 +63,7 @@ export class Walker {
   restore(p: Point & { heading: number; pitch: number }) {
     if (
       ![p.x, p.y, p.z, p.heading, p.pitch].every(Number.isFinite) ||
-      p.x < -29 ||
-      p.x > 53 ||
-      p.z < -30 ||
-      p.z > 25 ||
+      !inBounds(p.x, p.z) ||
       p.y < 0 ||
       p.y > 4
     )
@@ -132,10 +119,10 @@ export class Walker {
     const dx = (sin * i.forward + cos * i.right) / length,
       dz = (sin * i.right - cos * i.forward) / length
     if (this.fly) {
-      const m = dt * (i.run ? 18 : 7)
-      this.fly.x = clamp(this.fly.x + dx * m, -35, 60)
-      this.fly.z = clamp(this.fly.z + dz * m, -37, 31)
-      this.fly.y = clamp(this.fly.y + (Number(i.up) - Number(i.low)) * m, 1.1, 48)
+      const m = dt * (i.run ? 36 : 10) * Math.min(5, 1 + this.fly.y / 88)
+      this.fly.x = clamp(this.fly.x + dx * m, -460, 400)
+      this.fly.z = clamp(this.fly.z + dz * m, -460, 460)
+      this.fly.y = clamp(this.fly.y + (Number(i.up) - Number(i.low)) * m, 1.1, 1020)
       return
     }
     if (this.seat) return
@@ -162,7 +149,8 @@ export class Walker {
     for (const axis of ['x', 'z'] as const) {
       const old = this[axis]
       this[axis] += dt * (axis === 'x' ? this.vx : this.vz)
-      this[axis] = axis === 'x' ? clamp(this.x, -29, 53) : clamp(this.z, -30, 25)
+      this[axis] =
+        axis === 'x' ? clamp(this.x, limits.left, limits.right) : clamp(this.z, limits.north, limits.south)
       let stepTop = this.y
       for (const b of blocks) {
         if (b.bottom >= this.y + this.height || b.top <= this.y || !overlaps(this.x, this.z, b)) continue

@@ -1,3 +1,4 @@
+import { bleachers, buildings, courts, fields, gym } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
@@ -7,7 +8,7 @@ import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from 
 
 const canvas = el('game') as HTMLCanvasElement
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(62, 1, 0.045, 250)
+  camera = new T.PerspectiveCamera(62, 1, 0.045, 2000)
 function init() {
   try {
     return new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
@@ -17,9 +18,55 @@ function init() {
   }
 }
 const renderer = init()
+renderer.outputColorSpace = T.SRGBColorSpace
+renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.04
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
+// Procedural sunlit sky & warm ground bounce environment map for PBR glass, bronze, and metallic reflections.
+{
+  const envCanvas = document.createElement('canvas')
+  envCanvas.width = 256
+  envCanvas.height = 128
+  const ec = envCanvas.getContext('2d')!
+  const skyGrad = ec.createLinearGradient(0, 0, 0, 128)
+  skyGrad.addColorStop(0, '#2a6fb3')
+  skyGrad.addColorStop(0.28, '#6ca9da')
+  skyGrad.addColorStop(0.47, '#dbe9ef')
+  skyGrad.addColorStop(0.51, '#f4dfc2')
+  skyGrad.addColorStop(0.68, '#b8a88d')
+  skyGrad.addColorStop(1, '#7a7564')
+  ec.fillStyle = skyGrad
+  ec.fillRect(0, 0, 256, 128)
+  // Soft sunlit cloud bands and solar hotspot for realistic specular glints on glass and metal.
+  ec.fillStyle = 'rgba(255, 250, 236, 0.42)'
+  for (const [cx, cy, rx, ry] of [
+    [42, 34, 34, 7],
+    [130, 26, 42, 8],
+    [212, 38, 36, 6],
+    [88, 46, 28, 5],
+  ]) {
+    ec.beginPath()
+    ec.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ec.fill()
+  }
+  const sunGlow = ec.createRadialGradient(178, 32, 2, 178, 32, 28)
+  sunGlow.addColorStop(0, 'rgba(255, 248, 220, 1)')
+  sunGlow.addColorStop(0.35, 'rgba(255, 224, 165, 0.7)')
+  sunGlow.addColorStop(1, 'rgba(255, 224, 165, 0)')
+  ec.fillStyle = sunGlow
+  ec.fillRect(145, 0, 66, 64)
+  const envTex = new T.CanvasTexture(envCanvas)
+  envTex.colorSpace = T.SRGBColorSpace
+  envTex.mapping = T.EquirectangularReflectionMapping
+  const pmrem = new T.PMREMGenerator(renderer)
+  pmrem.compileEquirectangularShader()
+  scene.environment = pmrem.fromEquirectangular(envTex).texture
+  scene.environmentIntensity = 0.72
+  envTex.dispose()
+  pmrem.dispose()
+}
 const world = campus(scene),
   hero = student(scene),
   player = new Walker(world.blocks, world.seats)
@@ -42,7 +89,7 @@ const custom = load('keys')
 if (custom && Object.keys(defaults).every((action) => validCode.test(custom[action]))) {
   for (const action of Object.keys(binds)) binds[action] = custom[action]
 }
-let saved = load('position')
+let saved = load('position-layout')
 if (!saved || !player.restore(saved)) saved = null
 player.reset()
 let home = true,
@@ -98,7 +145,7 @@ function save() {
   const { x, y, z } = player,
     { heading, pitch } = player.walkingView
   const data = { x, y, z, heading, pitch }
-  if (store('position', data)) {
+  if (store('position-layout', data)) {
     saved = data
     return true
   }
@@ -266,27 +313,92 @@ function settings() {
   button('操作与按键', () => openMenu('guide'))
   button('切换全屏', fullscreen)
 }
+function overview() {
+  const angled = player.fly && player.fly.y > 230 && player.pitch < -1.39
+  if (player.fly) player.toggleFlight()
+  player.toggleFlight()
+  const height = Math.min(1020, Math.max(302, 253 / camera.aspect) / Math.tan((prefs.fov * Math.PI) / 360))
+  player.fly = { x: -65, y: height, z: height * 0.11 }
+  player.heading = 0
+  player.pitch = -1.46
+  if (angled) {
+    player.fly = { x: -351, y: 118, z: 320 }
+    player.heading = 0.66
+    player.pitch = -0.455
+  }
+  showHints = 8
+}
 function map() {
   const chart = document.createElement('div')
   chart.className = 'map'
+  const plan = document.createElement('canvas')
+  plan.width = 1000
+  plan.height = 1040
+  const c = plan.getContext('2d')!
+  c.scale(2, 2)
+  c.translate(320, 260)
+  function rect(x: number, z: number, w: number, d: number, color: string) {
+    c.fillStyle = color
+    c.fillRect(x - w / 2, z - d / 2, w, d)
+  }
+  rect(-70, 0, 500, 520, '#b5cb96')
+  for (const s of [-1, 1]) {
+    rect(0, 131 * s, 150, 223, '#f5e6ce')
+    rect(-78, s * 18, 404, 14, '#f5e6ce')
+    rect(0, s * 20, 73, 9, '#718da1')
+    rect(0, s * 54, 8, 15, '#d97639')
+  }
+  for (const x of [-290, 136, -77, -204]) rect(x, 0, 9, 520, '#f9f0dc')
+  rect(-138, -158, 100, 10, '#f5e6ce')
+  rect(-70, 0, 500, 15, '#89918c')
+  for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
+  for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  for (const bl of bleachers) rect(bl.x, bl.z, bl.w, bl.d, '#8e8476')
+  rect(gym.x, gym.z, gym.w, gym.d, '#496987')
+  for (const f of fields) {
+    c.beginPath()
+    c.roundRect(f.x - f.w / 2, f.z - f.d / 2, f.w, f.d, f.w / 2)
+    c.fillStyle = '#bb694e'
+    c.fill()
+    rect(f.x, f.z, f.fw, f.fd, '#579163')
+  }
+  for (const p of courts) rect(p.x, p.z, 15, 29, '#c78360')
+  chart.append(plan)
   body.append(chart)
-  const percent = (n: number) => n + '%'
+  const list = document.createElement('div')
+  list.className = 'sites'
+  body.append(list)
+  function place(node: HTMLElement, x: number, z: number) {
+    node.style.left = (x + 320) / 5 + '%'
+    node.style.top = (z + 260) / 5.2 + '%'
+    chart.append(node)
+  }
   landmarks.forEach((site, i) => {
-    const b = button(site.name, () => {
+    const go = () => {
       teleport(i)
       resume()
-    })
-    b.style.left = percent([40, 39, 77, 18][i])
-    b.style.top = percent([82, 19, 52, 54][i])
-    chart.append(b)
+    }
+    const b = button(site.name, go)
+    b.setAttribute('aria-label', site.name)
+    b.textContent = i + 1 + '  ' + site.name
+    list.append(b)
+    const dot = button(String(i + 1), go)
+    dot.title = site.name
+    place(dot, i === 5 ? -48 : site.x, i === 7 ? 90 : site.z)
   })
   const pin = document.createElement('b')
-  pin.style.left = percent(clamp(((player.x + 32) / 84) * 100, 3, 97))
-  pin.style.top = percent(clamp(((player.z + 30) / 55) * 100, 3, 97))
-  chart.append(pin)
+  place(pin, player.x, player.z)
   const p = document.createElement('p')
-  p.textContent = '蓝点为人物位置。选择地点即可传送。'
+  p.textContent = '蓝点为人物位置。图上为北校区，点编号传送。'
   body.append(p)
+  button(
+    '俯瞰两校区',
+    () => {
+      resume()
+      overview()
+    },
+    true,
+  )
 }
 function openMenu(name: string) {
   if (playing) {
@@ -349,6 +461,10 @@ menu.onclick = (e) => {
   if (e.target === menu) back()
 }
 el('start').onclick = resume
+el('aerial').onclick = () => {
+  resume()
+  overview()
+}
 el('guide').onclick = () => openMenu('guide')
 el('options').onclick = () => openMenu('options')
 el('mapBtn').onclick = () => openMenu('map')
@@ -410,6 +526,7 @@ window.addEventListener('keydown', (e) => {
     player.toggleFlight()
     showHints = 6
   }
+  if (code === binds.全校俯瞰) overview()
   if (code === binds.坐下起身) player.interact()
   if (code === binds.校园地图) openMenu('map')
   if (code === binds.隐藏界面) hideUI = !hideUI
@@ -457,7 +574,7 @@ function updateHUD() {
     showHints <= 0
       ? ''
       : player.fly
-        ? key('跳跃') + '上升 ' + key('蹲下') + '下降 ' + key('自由航拍') + '返回'
+        ? key('跳跃') + '上升 ' + key('蹲下') + '下降 ' + key('全校俯瞰') + '全景 ' + key('自由航拍') + '返回'
         : '<kbd>' +
           ['前进', '向左', '后退', '向右'].map((a) => keyLabel(binds[a])).join(' ') +
           '</kbd>移动 ' +
@@ -503,10 +620,10 @@ function view(dt: number) {
   const portrait = camera.aspect < 1
   if (home) {
     camera.fov = portrait ? 63 : 50
-    camera.position.set(portrait ? 0 : -1.54, 1.46, portrait ? 18.15 : 18.99)
+    camera.position.set(portrait ? 2.6 : 0.87, 1.46, portrait ? -28.75 : -27.95)
     camera.rotation.set(
-      0.105 + (reduced ? 0 : Math.sin(clock * 0.27) * 0.006),
-      portrait ? Math.atan(camera.aspect * 0.35) : 0.018,
+      0.082 + (reduced ? 0 : Math.sin(clock * 0.27) * 0.006),
+      portrait ? Math.atan(camera.aspect * 0.35) : 0.084,
       0,
       'YXZ',
     )
@@ -533,6 +650,7 @@ function view(dt: number) {
       hero.root.visible = arm > 0.54
     }
   }
+  camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   camera.updateProjectionMatrix()
   world.animate(reduced ? 0 : clock, camera)
 }

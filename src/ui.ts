@@ -30,6 +30,7 @@ export const defaults: Record<string, string> = {
   切换视角: 'KeyV',
   坐下起身: 'KeyE',
   自由航拍: 'KeyF',
+  全校俯瞰: 'KeyB',
   校园地图: 'KeyM',
   隐藏界面: 'KeyH',
   拍照: 'KeyP',

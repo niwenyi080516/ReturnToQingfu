@@ -453,58 +453,64 @@ kbd {
   color: #282721;
   text-shadow: none;
 }
+
 #body .map {
   position: relative;
-  height: 220px;
+  width: min(100%, 42vh);
+  margin: auto;
+}
+.map canvas {
+  width: 100%;
+  display: block;
   border-radius: 14px;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 34%,
-      #fcf3d9 34% 46%,
-      transparent 46% 59%,
-      #d18263 59% 96%,
-      transparent 96%
-    ),
-    linear-gradient(0deg, #bed789 47%, #fcf3d9 47% 58%, #bed789 58%);
-}
-.map:before,
-.map:after {
-  content: '';
-  position: absolute;
-  inset: 8% 36% 71% 7%;
-  background: #ba7652;
-  border: 3px solid #fcf3d9;
-}
-.map:after {
-  inset: 16% 9% 16% 64%;
-  border-radius: 35px;
-  background: #629a79;
 }
 .map button {
   position: absolute;
-  z-index: 1;
-  background: var(--dark) !important;
-  color: white;
-  padding: 0 12px;
-  font-size: 14px;
-  min-height: 40px;
   transform: translate(-50%, -50%);
-  white-space: nowrap;
+  background: #193547 !important;
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 0;
+  min-height: 23px;
+  width: 23px;
+  border-radius: 20px;
 }
 .map button:hover {
   color: var(--gold);
+  z-index: 3;
 }
 .map b {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 3px solid white;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #2173ec;
-  transform: translate(-50%, -50%);
-  z-index: 1;
+  background: #1385eb;
+  border: 2px solid white;
+  transform: translate(5px, -16px);
   pointer-events: none;
+}
+.sites {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 11px;
+}
+.sites button {
+  font-size: 14px;
+  white-space: pre;
+  background: #162b380a;
+  min-height: 38px;
+  padding: 0 4px;
+}
+@media (max-height: 680px) {
+  nav {
+    margin-top: 22px;
+    gap: 1px;
+  }
+  footer {
+    bottom: 2vh;
+  }
 }
 @media (max-aspect-ratio: 1/1) {
   .start {
