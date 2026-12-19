@@ -1,0 +1,125 @@
+import { chromium } from 'playwright-core'
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-unsafe-swiftshader'],
+})
+const errors = []
+const target = process.argv[2] || 'dist/index.html'
+const url = /^https?:\/\//.test(target) ? target : pathToFileURL(target).href
+async function launch(mobile) {
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 880, height: 560 },
+    hasTouch: mobile,
+    isMobile: mobile,
+  })
+  page.setDefaultTimeout(18000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.goto(url)
+  await page.waitForSelector('#loading', { state: 'hidden' })
+  return page
+}
+try {
+  const page = await launch(false)
+  const click = (text) => page.getByRole('button', { name: text, exact: true }).click()
+  const key = (k) => page.keyboard.press(k)
+  const wait = (text) => page.locator('#mode').getByText(text, { exact: true }).waitFor()
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.waitForTimeout(850)
+    await page.screenshot({ path: '../cover.jpg', quality: 93 })
+    await page.setViewportSize({ width: 880, height: 560 })
+  }
+  await click('游戏设置')
+  await page.selectOption('select', '0')
+  await click('操作与按键')
+  await page.locator('.bind').first().click()
+  await key('i')
+  await click('关闭')
+  await click('进入校园')
+  await wait('第三人称')
+  await page.keyboard.down('i')
+  await page.waitForTimeout(1100)
+  await page.keyboard.up('i')
+  await key('Escape')
+  await click('保存位置')
+  const position = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position')))
+  assert(position.z < 14)
+  console.log('移动、改键、暂停、保存', position)
+  await click('继续探索')
+  await key('v')
+  await wait('第一人称')
+  await key('c')
+  await wait('蹲下')
+  await key('c')
+  await key('f')
+  await wait('自由航拍')
+  await key('f')
+  await key('m')
+  await click('花园长椅')
+  await key('e')
+  await wait('就座')
+  await key('e')
+  await wait('第一人称')
+  await key('v')
+  await key('h')
+  await page.waitForSelector('#hud', { state: 'hidden' })
+  await key('h')
+  await page.waitForSelector('#hud')
+  const download = page.waitForEvent('download')
+  await key('p')
+  assert.match((await download).suggestedFilename(), /png$/)
+  await key('Escape')
+  await click('返回主菜单')
+  await page.reload()
+  await click('继续探索')
+  await page.waitForSelector('#tip:not(:empty)')
+  console.log('视角、蹲下、航拍、传送、就座、截图、刷新续玩通过')
+  await key('m')
+  await click('教学楼')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('i')
+  await page.waitForTimeout(2300)
+  await page.keyboard.up('i')
+  await page.keyboard.up('Shift')
+  await key('Escape')
+  await click('保存位置')
+  const door = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position')))
+  console.log('门廊台阶与门碰撞', door)
+  assert(door.y === 1.02 && door.z < -19 && door.z >= -19.11)
+  await page.close()
+  const m = await launch(true)
+  await m.waitForTimeout(800)
+  if (process.env.SHOTS) await m.screenshot({ path: '../mobile.jpg' })
+  await m.tap('#start')
+  await m.waitForSelector('#stick')
+  await m.tap('#camBtn')
+  await m.tap('#lowBtn')
+  await m.waitForFunction(() => document.querySelector('#mode').textContent === '蹲下')
+  await m.tap('#lowBtn')
+  await m.tap('#runBtn')
+  const cdp = await m.context().newCDPSession(m)
+  const r = await m.locator('#stick').boundingBox()
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const thumb = { x: r.x + 62, y: r.y + 21, id: 0 }
+  await send('touchStart', [thumb])
+  await send('touchStart', [thumb, { x: 320, y: 360, id: 1 }])
+  await send('touchMove', [thumb, { x: 260, y: 385, id: 1 }])
+  await m.waitForTimeout(1100)
+  await send('touchEnd', [])
+  if (process.env.SHOTS) await m.screenshot({ path: '../mobileplay.jpg' })
+  await m.tap('#pauseBtn')
+  await m.getByRole('button', { name: '保存位置' }).waitFor()
+  const mp = await m.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position')))
+  console.log('触屏移动和转向', mp)
+  assert(mp.z < 14 && mp.heading !== 0)
+  assert.deepEqual(errors, [])
+  console.log('浏览器测试通过')
+} finally {
+  await browser.close()
+}

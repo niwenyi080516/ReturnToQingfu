@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#183137"><title>重返庆附 · Return to Qingfu</title>
+<style>/*css*/</style></head>
+<body>
+<canvas id="game" aria-label="庆附校园三维场景" tabindex="-1"></canvas>
+<main id="home" hidden>
+ <section class="start">
+   <div class="logo">
+    <svg class="plane" viewBox="0 0 180 80" fill="none" aria-hidden="true">
+     <path d="M1 70C34 62 80 65 84 42C88 20 48 38 68 53S115 52 135 33" stroke="currentColor" stroke-dasharray="5 5" stroke-width="1.8"/>
+     <path d="M124 21L178 3 153 48 144 30 170 9 139 27Z" fill="currentColor"/><path d="M140 31V43L146 36" fill="currentColor"/>
+    </svg>
+    <h1>重返庆附</h1>
+    <div class="en">RETURN TO QINGFU</div>
+   </div>
+   <nav>
+    <button id="start" class="gold"><i data-icon="play"></i><span>进入校园</span><i data-icon="arrow"></i></button>
+    <button id="guide"><i data-icon="keys"></i>操作指南</button>
+    <button id="options"><i data-icon="settings"></i>游戏设置</button>
+   </nav>
+ </section>
+ <footer><span>V 0.1</span><b></b>自由探索</footer>
+</main>
+<div id="tools" hidden><button id="sound" class="circle" title="切换声音" aria-label="切换声音"></button><button id="full" class="circle" title="全屏" aria-label="全屏"><i data-icon="full"></i></button></div>
+<div id="hud" hidden>
+ <div id="place"><i data-icon="pin"></i><strong id="loc"></strong><span id="mode"></span></div>
+ <div id="gameTools"><button id="mapBtn" class="circle" title="地图" aria-label="地图"><i data-icon="map"></i></button>
+ <button id="pauseBtn" class="circle" title="暂停" aria-label="暂停"><i data-icon="pause"></i></button></div>
+ <div id="dot"></div><div id="hint"></div><div id="tip"></div>
+ <div id="touch">
+   <div id="stick"><div></div></div>
+   <div id="touchBtns">
+    <button id="camBtn">视角</button><button id="runBtn">奔跑</button>
+    <button id="lowBtn">蹲下</button><button id="jumpBtn">跳跃</button>
+   </div>
+   <button id="actBtn" hidden>坐下</button>
+ </div>
+</div>
+<div id="modal" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+ <header><h2 id="heading"></h2><button id="close" aria-label="关闭"><i data-icon="x"></i></button></header>
+ <div id="body"></div>
+</section></div>
+<div id="toast" role="status" hidden></div>
+<div id="loading">正在走进校园…</div>
+<!--license-->
+<script>/*app*/</script>
+</body></html>
