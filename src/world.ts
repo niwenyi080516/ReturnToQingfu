@@ -9,11 +9,14 @@ import {
   backHalls,
   campuses,
   westCourts,
+  westLinks,
+  heritageGate,
 } from './layout.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { flowerGeometry, windInLeaves } from './planting.ts'
+import { buildHeritageGate } from './heritage.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
@@ -89,8 +92,10 @@ export function campus(scene: T.Scene, editable = false) {
       if (glassSet.has(key)) Object.assign(base, { roughness: 0.14, metalness: 0.35, envMapIntensity: 1.55 })
       else if (bronzeSet.has(key))
         Object.assign(base, { roughness: 0.36, metalness: 0.72, bumpMap: grainBump, bumpScale: 0.018 })
-      else if (metalSet.has(key)) Object.assign(base, { roughness: 0.36, metalness: 0.62, envMapIntensity: 1.1 })
-      else if (key === '#d4281a') Object.assign(base, { roughness: 0.24, metalness: 0.28, envMapIntensity: 1.25 })
+      else if (metalSet.has(key))
+        Object.assign(base, { roughness: 0.36, metalness: 0.62, envMapIntensity: 1.1 })
+      else if (key === '#d4281a')
+        Object.assign(base, { roughness: 0.24, metalness: 0.28, envMapIntensity: 1.25 })
       else if (key === '#fff6c6')
         Object.assign(base, { roughness: 0.22, emissive: '#ffe6a0', emissiveIntensity: 0.45 })
       else if (stoneSet.has(key))
@@ -373,7 +378,8 @@ export function campus(scene: T.Scene, editable = false) {
       box(cream, fx, 0.33, s * 9.7, fw, 0.66, 0.45, true)
       box(iron, fx, 1.16, s * 9.7, fw, 1.06, 0.14, true)
       const count = Math.max(2, Math.floor(fw / 14))
-      for (let i = 0; i <= count; i++) box(cream, fx - fw / 2 + (i * fw) / count, 0.9, s * 9.7, 0.56, 1.8, 0.56)
+      for (let i = 0; i <= count; i++)
+        box(cream, fx - fw / 2 + (i * fw) / count, 0.9, s * 9.7, 0.56, 1.8, 0.56)
     }
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
     section = s < 0 ? '北区西便门' : '南区西便门'
@@ -513,7 +519,8 @@ export function campus(scene: T.Scene, editable = false) {
     },
     true,
   )
-  for (const tex of [facadeMap, facadeBump, facadeRough, facadeMetal]) tex.wrapS = tex.wrapT = T.RepeatWrapping
+  for (const tex of [facadeMap, facadeBump, facadeRough, facadeMetal])
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
   const facade = mat('#ffffff', facadeMap, {
     bumpMap: facadeBump,
     bumpScale: 0.055,
@@ -547,7 +554,8 @@ export function campus(scene: T.Scene, editable = false) {
   function pier(x: number, z: number, w: number, h: number, d: number) {
     const geo = new T.BoxGeometry(w, h, d)
     const uv = geo.getAttribute('uv')
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (i < 8 ? d : w)) / 2.9, (uv.getY(i) * h) / 2.32)
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, (uv.getX(i) * (i < 8 ? d : w)) / 2.9, (uv.getY(i) * h) / 2.32)
     part(geo, ochre, x, h / 2, z)
   }
   function roof(x: number, y: number, z: number, w: number, d: number, h: number) {
@@ -623,7 +631,11 @@ export function campus(scene: T.Scene, editable = false) {
     true,
   )
   westMap.wrapS = westMap.wrapT = T.RepeatWrapping
-  const residenceMat = mat('#fff6e2', residenceWall, { metalness: 0.55, metalnessMap: westMap, roughness: 0.74 })
+  const residenceMat = mat('#fff6e2', residenceWall, {
+    metalness: 0.55,
+    metalnessMap: westMap,
+    roughness: 0.74,
+  })
   classrooms(residenceMat, windowGlow, detail)
   function hall(x: number, z: number, w: number, d: number, n: number) {
     const h = n * 3.68 + 0.78
@@ -679,6 +691,119 @@ export function campus(scene: T.Scene, editable = false) {
       String(i + 1).padStart(2, '0')
     hall(b.x, b.z, b.w, b.d, b.floors)
   })
+  // The east parcel is beyond the walking boundary. The curved glazed front and
+  // cantilever are estimates from the design video and the satellite footprint.
+  section = '东侧弧形楼远景'
+  pavingAt(181, 66, 96, 94, 0.012)
+  const curtain = mat('#587888', null, { metalness: 0.33, roughness: 0.23 })
+  const bronzeWall = '#996648'
+  box(bronzeWall, 169, 9.2, 78, 40, 18.4, 49)
+  box('#b4845d', 196, 8.5, 84, 34, 17, 36)
+  box('#e1ded2', 169, 18.51, 78, 40.4, 0.22, 49.4)
+  box('#d9d7d0', 196, 17.14, 84, 34.4, 0.28, 36.4)
+  box(curtain, 181, 9.16, 53.6, 66, 18.32, 26.8)
+  box(iron, 181, 18.43, 53.6, 66.6, 0.22, 27.4)
+  box('#e4e5df', 181, 18.6, 53.6, 66.2, 0.15, 27.2)
+  box(iron, 146, 9.35, 50, 17, 0.6, 36)
+  box('#d2d7d7', 146, 9.72, 50, 17.14, 0.14, 36.14)
+  for (const z of [36, 42, 48, 54, 60]) {
+    box(iron, 145, 4.55, z, 0.42, 9.1, 0.42)
+    box(iron, 147.94, 4.55, z, 0.23, 9.1, 0.25)
+  }
+  const curve = (t: number) => 33 + 7.5 * (1 - t * t)
+  for (let i = 0; i < 32; i++) {
+    const t = i / 16 - 1,
+      a = curve(t),
+      b = curve(t + 1 / 16)
+    const x = 148 + ((i + 0.5) * 66) / 32,
+      z = (a + b) / 2
+    const angle = -Math.atan2(b - a, 66 / 32)
+    const span = Math.hypot(66 / 32, b - a) + 0.06
+    part(new T.BoxGeometry(span, 18.4, 0.21).rotateY(angle), curtain, x, 9.2, z)
+    box(iron, x - 66 / 64, 9.27, a, 0.18, 18.54, 0.42)
+    for (const y of [4.52, 9.14, 13.76, 18.38])
+      part(new T.BoxGeometry(span, 0.22, 0.48).rotateY(angle), iron, x, y, z)
+    // Close the variable gap between the straight roof and the bowed facade.
+    box('#d6dbd9', x, 18.54, (z + 41) / 2, 66 / 32, 0.14, 41 - z)
+  }
+  for (const z of [35, 39, 43, 47, 51, 55, 59, 63, 67]) {
+    box(iron, 214.05, 9.2, z, 0.27, 18.4, 0.23)
+    box(iron, 147.95, 13.99, z, 0.29, 8.82, 0.22)
+  }
+  for (const x of [148, 214]) {
+    box(curtain, x, 9.2, 36.75, 0.17, 18.4, 7.5)
+    for (const y of [4.52, 9.14, 13.76, 18.38]) box(iron, x, y, 50, 0.4, 0.22, 34)
+  }
+  for (const x of [151, 177, 203]) box(groundCover, x, 0.05, 24, 19, 0.14, 6)
+  section = '北区附中老校门'
+  pavingAt(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, 0.019)
+  buildHeritageGate(part, block, paint)
+  // Narrow bridges in the aerial. Glazed upper levels above open ground-floor walks.
+  const galleryGlass = mat('#47606b', null, { metalness: 0.35, roughness: 0.28 })
+  for (const s of [-1, 1]) {
+    section = s < 0 ? '北区西楼连廊' : '南区西楼连廊'
+    for (const { x, z, w, d } of westLinks) {
+      const mid = s * z
+      pavingAt(x, mid, w, d, 0.014)
+      block(x, mid, w, d, 7.76, 3.46)
+      box(cream, x, 3.68, mid, w + 0.38, 0.44, d)
+      box(gold, x, 4.26, mid, w, 0.72, d)
+      box(galleryGlass, x, 5.77, mid, w - 0.15, 2.3, d)
+      box(cream, x, 7.13, mid, w + 0.62, 0.42, d)
+      box('#597b92', x, 7.43, mid, w + 0.79, 0.18, d)
+      for (const side of [-1, 1]) {
+        const edge = x + (side * w) / 2
+        box(iron, edge, 6.38, mid, 0.12, 0.08, d)
+        box(cream, edge, 4.6, mid, 0.28, 0.16, d)
+        for (let k = 1; k < 18; k++) {
+          const p = mid + (k / 18 - 0.5) * d
+          box(k % 3 === 0 ? gold : iron, edge, 5.41, p, 0.24, 3.08, k % 3 === 0 ? 0.36 : 0.068)
+          if (k % 3 !== 0 || Math.min(Math.abs(Math.abs(p) - 82), Math.abs(Math.abs(p) - 157)) < 3.4) continue
+          box(gold, edge - side * 0.2, 1.73, p, 0.49, 3.46, 0.49, true)
+          box('#968e7f', edge - side * 0.2, 0.28, p, 0.57, 0.56, 0.57)
+          box(cream, edge - side * 0.2, 3.28, p, 0.76, 0.36, 0.76)
+        }
+      }
+    }
+    // Slim vertical fins on the track-facing ends of the western courts.
+    for (const { z, half, near, far } of westCourts) {
+      for (const [x, center] of [
+        [near, s * (z - half)],
+        [far, s * (z + half)],
+      ]) {
+        for (const dz of [-5.5, -2, 2, 5.5]) {
+          pier(x + 0.3, center + dz, 0.72, 18.72, 0.64)
+          box(cream, x + 0.59, 18.62, center + dz, 0.59, 0.16, 0.73)
+        }
+        box(cream, x + 0.42, 18.88, center, 1.24, 0.26, 12.88)
+      }
+    }
+  }
+  // Ochre cladding and inset window strips in the photographed courtyard.
+  for (const side of [-1, 1]) {
+    const edge = heritageGate.z + side * 15
+    const bays = side === -1 ? 11 : 9
+    const pitch = (side === -1 ? 43.5 : 34.5) / bays
+    for (let j = 0; j < bays; j++) {
+      const x = -254.5 + (j + 0.5) * pitch
+      if (j === Math.floor(bays * 0.55)) continue // projecting stair bays
+      for (let k = 0; k < 2; k++) {
+        const px = x + ((k - 0.5) * pitch) / 2
+        if ((j === 0 && k === 0) || (j === bays - 1 && k === 1)) continue
+        box('#92836e', px, 9.55, edge - side * 0.24, pitch / 2, 17.52, 0.12)
+        for (let floor = 0; floor < 5; floor++) {
+          const y = 2.18 + floor * 3.84
+          box(iron, px, y, edge - side * 0.34, 1.13, 1.99, 0.12)
+          box(galleryGlass, px, y, edge - side * 0.42, 1.01, 1.85, 0.05)
+          box(iron, px, y, edge - side * 0.46, 0.047, 1.86, 0.04)
+          box(iron, px, y + 0.52, edge - side * 0.46, 1.04, 0.067, 0.045)
+          box('#c7b99e', px, y - 1, edge - side * 0.41, 1.26, 0.1, 0.35)
+        }
+        pier(px - pitch / 4, edge - side * 0.32, 0.71, 18.48, 0.61)
+      }
+    }
+    box(cream, -254.5 + (pitch * bays) / 2, 18.53, edge - side * 0.51, pitch * bays, 0.18, 0.68)
+  }
   const arcade = portico(box, part, ochre)
   const gateSign = paint(2048, 256, (c) => {
     c.scale(4 / 3, 4 / 3)
@@ -796,7 +921,12 @@ export function campus(scene: T.Scene, editable = false) {
   box('#ded3bd', 0, 0.009, 54.5, 11.4, 0.014, 16.7)
   box('#cfc4ae', 0, 0.08, 52, 9.2, 0.16, 6.2, true)
   box('#778882', 0, 0.24, 52, 8, 0.32, 5, true)
-  const plinth = mat('#697b76', null, { roughness: 0.47, metalness: 0.18, bumpMap: grainBump, bumpScale: 0.03 })
+  const plinth = mat('#697b76', null, {
+    roughness: 0.47,
+    metalness: 0.18,
+    bumpMap: grainBump,
+    bumpScale: 0.03,
+  })
   stones.add(plinth)
   part(new T.CylinderGeometry(1.72, 0.72, 3.75, 32), plinth, 0, 2.275, 52)
   for (const y of [0.49, 0.69, 1.52, 2.35, 3.18, 4.03]) {
@@ -1053,7 +1183,8 @@ export function campus(scene: T.Scene, editable = false) {
       for (const dx of [-w / 2 + 0.08, w / 2 - 0.08]) box(graniteCap, x + dx, 0.41, cz, 0.16, 0.06, len)
       for (const dz of [-len / 2 + 0.08, len / 2 - 0.08]) box(graniteCap, x, 0.41, cz + dz, w, 0.06, 0.16)
       for (const dx of [-w / 2 + 0.1, w / 2 - 0.1])
-        for (const dz of [-len / 2 + 0.1, len / 2 - 0.1]) box(graniteCap, x + dx, 0.45, cz + dz, 0.22, 0.08, 0.22)
+        for (const dz of [-len / 2 + 0.1, len / 2 - 0.1])
+          box(graniteCap, x + dx, 0.45, cz + dz, 0.22, 0.08, 0.22)
       // Dark soil and layered clipped hedge core inside the curb.
       box('#5b4a3a', x, 0.36, cz, w - 0.32, 0.08, len - 0.32)
       box('#5c8535', x, 0.46, cz, w - 0.38, 0.16, len - 0.42)
@@ -1456,7 +1587,8 @@ export function campus(scene: T.Scene, editable = false) {
     for (let i = 0; i < 9; i++) {
       const dx = 9 + i * 4.13,
         x = gx + side * dx
-      const h = (dx < ridge ? 13.25 + (5.15 * dx) / ridge : 18.4 - (5.6 * (dx - ridge)) / (half - ridge)) - 2.45
+      const h =
+        (dx < ridge ? 13.25 + (5.15 * dx) / ridge : 18.4 - (5.6 * (dx - ridge)) / (half - ridge)) - 2.45
       for (const face of [-1, 1]) {
         const z = gz + (face * gd) / 2
         box(gymGlass, x, 1 + h / 2, z, 2.64, h, 0.24)
@@ -1627,7 +1759,7 @@ export function campus(scene: T.Scene, editable = false) {
   // Streetlights along central avenue, west/east campus spine roads, and rear yards.
   for (const s of [-1, 1]) {
     for (const x of [-256, -228, -176, -142, -108, -74, -46, 46, 74, 106]) lamp(x, s * 9.0)
-    for (const z of [43, 82, 119, 157, 195, 232]) lamp(-200.2, s * z)
+    for (const z of [43, 82, 119, 157, 195, 232]) lamp(-200.2, s < 0 && z === 43 ? -32 : s * z)
     for (const z of [48, 96, 144, 192]) lamp(-74.2, s * z)
   }
 
@@ -1710,7 +1842,12 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillText('校园导览', 128, 50)
     c.fillStyle = '#f5ebd2'
     c.font = 'bold 26px sans-serif'
-    for (const [i, line] of ['↑ 教学楼组团', '← 运动场 / 看台', '← 体育馆 / 西楼', '↓ 校区间主路'].entries()) {
+    for (const [i, line] of [
+      '↑ 教学楼组团',
+      '← 运动场 / 看台',
+      '← 体育馆 / 西楼',
+      '↓ 校区间主路',
+    ].entries()) {
       c.fillText(line, 128, 145 + i * 86)
       c.fillStyle = '#ffffff30'
       c.fillRect(28, 174 + i * 86, 200, 2)
@@ -1761,8 +1898,20 @@ export function campus(scene: T.Scene, editable = false) {
     box('#528198', x - dir * 0.22, 1.13, z, 1.98, 0.42, 1.58)
     for (const dx of [-1.32, 1.32])
       for (const dz of [-0.88, 0.88]) {
-        part(new T.CylinderGeometry(0.32, 0.32, 0.2, 12).rotateX(Math.PI / 2), '#222629', x + dx, 0.32, z + dz)
-        part(new T.CylinderGeometry(0.18, 0.18, 0.22, 10).rotateX(Math.PI / 2), '#a8b4bd', x + dx, 0.32, z + dz)
+        part(
+          new T.CylinderGeometry(0.32, 0.32, 0.2, 12).rotateX(Math.PI / 2),
+          '#222629',
+          x + dx,
+          0.32,
+          z + dz,
+        )
+        part(
+          new T.CylinderGeometry(0.18, 0.18, 0.22, 10).rotateX(Math.PI / 2),
+          '#a8b4bd',
+          x + dx,
+          0.32,
+          z + dz,
+        )
       }
     for (const dz of [-0.62, 0.62]) {
       box('#fff6c6', x + dir * 2.19, 0.64, z + dz, 0.06, 0.16, 0.32)
@@ -1821,7 +1970,9 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function treeClear(x: number, z: number) {
     if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 6) return false
-    if (x === -209 && Math.abs(z) < 32) return false
+    if (x === -209 && (Math.abs(z) < 32 || [82, 157].some((lane) => Math.abs(Math.abs(z) - lane) < 4)))
+      return false
+    if ((x === -209 || x === -194) && Math.abs(z - heritageGate.z) < 9) return false
     if (Math.abs(x + 204) < 8 && Math.abs(z) < 22) return false
     if (x > -192 && x < -84 && z < -152 && z !== -160.7) return false
     if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 1.5)) return false
@@ -1987,6 +2138,9 @@ export function campus(scene: T.Scene, editable = false) {
       tree(x, s * 15, 7 + rand() * 2, false)
     for (let i = 0; i < 30; i++) tree(i * 14 - 278, s * 244, 7 + rand() * 3, i % 4 === 0)
   }
+  for (const x of [144, 151, 158, 170, 177, 184, 196, 203, 210]) tree(x, 24, 5.3 + rand() * 2, false)
+  for (const x of [134, 223]) for (const z of [31, 46, 61, 76, 91, 106]) tree(x, z, 6 + rand() * 2, false)
+  for (const dz of [-10.4, 10.4]) tree(heritageGate.x + 3.8, heritageGate.z + dz, 6.5, false)
   for (const x of [-194, -88, 106])
     for (const s of [-1, 1])
       for (let i = 0; i < 16; i++) tree(x, s * (30 + 13.2 * i), 7.3 + rand() * 1.8, i % 4 === 0)
@@ -2014,7 +2168,8 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
     for (const { z } of westCourts)
-      for (const dz of [-8, 8]) for (const x of [-226, -236, -246]) tree(x, sign * (z + dz), 5.2 + rand(), false)
+      for (const dz of [-8, 8])
+        for (const x of [-226, -236, -246]) tree(x, sign * (z + dz), 5.2 + rand(), false)
   }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 36; i++) tree(-278, s * (20 + i * 6.25), 5.25 + rand() * 3.1, false)
@@ -2142,7 +2297,8 @@ export function campus(scene: T.Scene, editable = false) {
     for (const row of flowerRows)
       row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)
     const range = [0, 30, 70][detail.value]
-    for (const cell of leafCells) cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
+    for (const cell of leafCells)
+      cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
     fall.visible = altitude < 20
     if (!fall.visible) return
     for (let i = 0; i < 50; i++) {

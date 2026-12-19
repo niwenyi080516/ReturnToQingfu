@@ -2,6 +2,8 @@
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 export const limits = { left: -279, right: 125, north: -245, south: 245 }
 export const ancientTree = { x: -69.5, z: -69 }
+// First U-court north of the west crossing. The arch faces the track.
+export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
 export const landmarks = [
   { name: '北区广场', x: 2.6, z: -33, heading: 0 },
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
@@ -19,6 +21,7 @@ export const landmarks = [
   { name: '南区网球场', x: -113, z: 60, heading: 0 },
   { name: '北区看台', x: -167, z: -92, heading: -Math.PI / 2 },
   { name: '北区拱廊', x: 0, z: -66, heading: 0 },
+  { name: heritageGate.name, x: heritageGate.x + 14, z: heritageGate.z, heading: -Math.PI / 2 },
 ]
 export const bleachers = [
   { name: '北区操场看台', x: -195.8, z: -92, w: 5.2, d: 44, tiers: 3 },
@@ -44,6 +47,12 @@ export const westCourts = [
   { z: 119, half: 15, near: -212, far: -212 },
   { z: 195, half: 21, near: -211, far: -221 },
 ]
+// Overhead links between neighbouring court wings. Keep the intersecting lanes clear.
+export const westLinks = westCourts.slice(1).map((court, i) => {
+  const start = westCourts[i].z + westCourts[i].half + 6
+  const end = court.z - court.half - 6
+  return { x: -225, z: (start + end) / 2, d: end - start, w: 4.2 }
+})
 export type Footprint = { x: number; z: number; w: number; d: number; floors: number }
 export const buildings: Footprint[] = []
 function add(x: number, z: number, w: number, d: number, floors: number) {
@@ -111,6 +120,7 @@ export function locationName(x: number, z: number) {
   for (const c of courts)
     if (Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 2)
       return area + (c.tennis ? '网球场' : '篮球场')
+  if (Math.abs(x - heritageGate.x) < 16 && Math.abs(z - heritageGate.z) < 9) return heritageGate.name
   if (x < -204) return area + '西楼群'
   if (x < -78) return z < -154 ? '体育馆' : area + '运动场'
   if (Math.abs(z) < 30) return area + '校门'
@@ -119,7 +129,8 @@ export function locationName(x: number, z: number) {
 }
 export function surface(x: number, z: number) {
   if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
-  if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2)) return '石板路'
+  if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2))
+    return '石板路'
   if (x >= -190 && x <= -84 && z >= -164 && z <= -153) return '石板路'
   for (const f of fields) {
     const r = f.w / 2,
@@ -129,6 +140,9 @@ export function surface(x: number, z: number) {
   if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return '跑道'
   const az = Math.abs(z)
   return az < 12 ||
+    (Math.abs(x - heritageGate.x) < heritageGate.w / 2 &&
+      Math.abs(z - heritageGate.z) < heritageGate.d / 2) ||
+    westLinks.some((l) => Math.abs(x - l.x) < l.w / 2 && Math.abs(az - l.z) < l.d / 2) ||
     (az > 9 && az < 29 && x > -279 && x < 115) ||
     (x < -200 && westCourts.some((c) => Math.abs(az - c.z) < 4.5)) ||
     Math.abs(az - 82) < 4 ||

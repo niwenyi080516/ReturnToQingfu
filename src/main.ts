@@ -2,7 +2,18 @@ import { backdrop } from './backdrop.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
 import { film } from './film.ts'
-import { bleachers, buildings, courts, fields, gym, gardens, campuses, westCourts } from './layout.ts'
+import {
+  bleachers,
+  buildings,
+  courts,
+  fields,
+  gym,
+  gardens,
+  campuses,
+  westCourts,
+  westLinks,
+  heritageGate,
+} from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
@@ -166,7 +177,8 @@ document.addEventListener('pointerlockerror', () => {
   if (playing) toast('按住鼠标拖动可转动视角')
 })
 document.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && performance.now() > pointerReady) look(e.movementX, e.movementY)
+  if (document.pointerLockElement === canvas && performance.now() > pointerReady)
+    look(e.movementX, e.movementY)
 })
 canvas.addEventListener('click', lock)
 canvas.onwheel = (e) => {
@@ -192,6 +204,7 @@ function resume() {
 function teleport(i: number) {
   touch.reset()
   player.reset(landmarks[i])
+  if (landmarks[i].name === heritageGate.name) player.pitch = prefs.third ? 0.07 : 0.17
   footY = player.y
   eye = 1.59
   arm = zoom
@@ -304,7 +317,8 @@ function guide() {
     body.append(row)
   }
   const note = document.createElement('p')
-  note.textContent = '航拍模式下，跳跃键上升，蹲下键下降。再次按航拍键可返回人物原位。拍照会保存无界面的 PNG。'
+  note.textContent =
+    '航拍模式下，跳跃键上升，蹲下键下降。再次按航拍键可返回人物原位。拍照会保存无界面的 PNG。'
   body.append(note)
   button('恢复默认按键', () => {
     binding = ''
@@ -382,6 +396,7 @@ function map() {
   }
   for (const { sign, front, rear } of campuses) {
     rect(0, front, 30, 8, '#ab977c')
+    for (const link of westLinks) rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
     for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
     for (const side of [-1, 1]) {
       rect(side * 36, rear - 6 * sign, 22, 5, '#ab977c')
@@ -394,6 +409,8 @@ function map() {
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
+  rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
   for (const bl of bleachers) rect(bl.x, bl.z, bl.w, bl.d, '#8e8476')
   rect(gym.x, gym.z, gym.w, gym.d, '#496987')
   for (const f of fields) {
@@ -416,6 +433,7 @@ function map() {
   }
   // Separate crowded labels while keeping the actual destination on the map.
   const anchors: Record<string, number[]> = {
+    [heritageGate.name]: [-225, -48],
     北区长椅: [-46, -39],
     南区连廊: [13, 94],
     南梁古树: [-83, -79],
@@ -711,7 +729,8 @@ function view(dt: number) {
     else if (!third) {
       hero.root.visible = false
       camera.position.copy(anchor)
-      if (prefs.bob && p.grounded) camera.position.y += 0.025 * Math.sin(p.stride * 2) * Math.min(1, p.speed / 2)
+      if (prefs.bob && p.grounded)
+        camera.position.y += 0.025 * Math.sin(p.stride * 2) * Math.min(1, p.speed / 2)
     } else {
       anchor.y -= 0.16
       end.copy(anchor).addScaledVector(forward, -zoom)

@@ -11,6 +11,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
+  import {heritageGate,westLinks} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
     const scene=new T.Scene()
@@ -44,6 +45,16 @@ const program = await build({
       {name:'West dorm courtyard entry',from:{x:-204,z:119,heading:-Math.PI/2},steps:1200,ok:p=>p.x<-248&&p.x>-254},
       {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
     ]
+    for(const offset of [-4.53,0,4.53,-6.38,-2.55,2.55,6.38]){
+      const open = offset===0 || Math.abs(offset)===4.53
+      routes.push({name:'Heritage gate '+offset,from:{x:heritageGate.x+10,z:heritageGate.z+offset,heading:-Math.PI/2},
+        steps:360,ok:p=>p.y===0 && (open ? p.x<heritageGate.x-6 : p.x>heritageGate.x && p.x<heritageGate.x+3)})
+    }
+    for(const sign of [-1,1]) for(const link of westLinks){
+      const z=sign*(link.z<100?82:157)
+      routes.push({name:'West link '+z,from:{x:link.x+21,z,heading:-Math.PI/2},
+        steps:590,ok:p=>p.y===0 && p.x<link.x-6})
+    }
     for(const r of routes){
       player.reset(r.from)
       for(let i=0;i<r.steps;i++)player.step(1/120,input)
@@ -131,6 +142,10 @@ try {
     '南区正门',
     '北区操场看台',
     '南区操场看台',
+    '东侧弧形楼远景',
+    '北区附中老校门',
+    '北区西楼连廊',
+    '南区西楼连廊',
     '北区西便门',
     '南区西便门',
   ]) {

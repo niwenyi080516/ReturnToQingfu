@@ -11,8 +11,23 @@ type Shot = {
 }
 export const shots: Shot[] = [
   { name: '双区晨光', start: [-519, 128, -9], end: [-494, 118, 5], target: [-56, 11, 0], fov: 45, light: 0 },
-  { name: '守正出新', start: [-2.8, 1.1, -30], end: [0, 1.78, -34], target: [0, 3.66, -55], fov: 32, light: 0 },
+  {
+    name: '守正出新',
+    start: [-2.8, 1.1, -30],
+    end: [0, 1.78, -34],
+    target: [0, 3.66, -55],
+    fov: 32,
+    light: 0,
+  },
   { name: '校门回望', start: [-9, 1.6, 2], end: [-5, 2.1, -2.5], target: [0, 4.45, -21], fov: 48, light: 0 },
+  {
+    name: '附中老校门',
+    start: [-202, 1.48, -36],
+    end: [-206, 1.7, -41],
+    target: [-216, 3.96, -44],
+    fov: 49,
+    light: 0,
+  },
   { name: '沿街向东', start: [-249, 68, -18], end: [-194, 62, 8], target: [-4, 4, 0], fov: 53, light: 0 },
   { name: '南场斜阳', start: [-225, 84, 239], end: [-188, 78, 245], target: [-81, 0, 83], fov: 53, light: 1 },
   {
@@ -34,7 +49,14 @@ export const shots: Shot[] = [
     fov: 42,
     light: 3,
   },
-  { name: '双区灯火', start: [-258, 88, -169], end: [-224, 79, -192], target: [-44, 0, -21], fov: 52, light: 2 },
+  {
+    name: '双区灯火',
+    start: [-258, 88, -169],
+    end: [-224, 79, -192],
+    target: [-44, 0, -21],
+    fov: 52,
+    light: 2,
+  },
   { name: '华灯初上', start: [5, 2.2, -35], end: [1, 1.52, -30], target: [0, 3.58, -55], fov: 36, light: 2 },
 ]
 const end = new T.Vector3(),
