@@ -3,15 +3,15 @@ import * as T from 'three'
 // Direction, sky radiance, reflections and shadows come from the same sun.
 const looks = [
   {
-    dir: [-64, 104, 43],
+    dir: [-82, 94, 64],
     sun: '#fff2d9',
     power: 3.15,
-    zenith: '#2875bd',
-    haze: '#cce3ef',
+    zenith: '#1b70c3',
+    haze: '#abd7f7',
     cloud: '#fff8ea',
     ground: '#ac917b',
-    ambient: 0.85,
-    env: 0.52,
+    ambient: 0.72,
+    env: 0.49,
     exposure: 0.95,
     glow: 0,
   },
@@ -20,7 +20,7 @@ const looks = [
     sun: '#ffd19a',
     power: 4.35,
     zenith: '#3979b2',
-    haze: '#f9dbb0',
+    haze: '#f3d8b1',
     cloud: '#ffe4c7',
     ground: '#a67857',
     ambient: 0.84,
@@ -31,9 +31,9 @@ const looks = [
   {
     dir: [-98, 19, -60],
     sun: '#ffad7d',
-    power: 1.1,
+    power: 0.78,
     zenith: '#172e64',
-    haze: '#af94a0',
+    haze: '#797895',
     cloud: '#bc93a4',
     ground: '#645069',
     ambient: 0.5,
@@ -53,9 +53,10 @@ export function daylight(scene: T.Scene) {
     earth: { value: new T.Color() },
     sunlight: { value: sun.color },
     power: { value: 1 },
+    altitude: { value: 0 },
   }
   const sky = new T.Mesh(
-    new T.SphereGeometry(1200, 40, 24),
+    new T.SphereGeometry(1890, 48, 32),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
@@ -67,7 +68,7 @@ export function daylight(scene: T.Scene) {
       }`,
       fragmentShader: `varying vec3 ray;
       uniform vec3 direction,haze,zenith,cloud,earth,sunlight;
-      uniform float power;
+      uniform float power,altitude;
       float hash(vec2 p) {
         vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
         a+=dot(a,a.yzx+33.33);
@@ -89,17 +90,17 @@ export function daylight(scene: T.Scene) {
       }
       void main() {
         vec3 d=normalize(ray);
-        float h=max(0.,d.y), r=distance(d,direction);
-        vec3 col=mix(haze, zenith, 1.-exp(-h*3.6));
+        float h=max(0.,d.y+altitude), r=distance(d,direction);
+        vec3 col=mix(haze, zenith, 1.-exp(-h*4.45));
         vec2 p=d.xz*vec2(1.35,2.5)/(h+.075);
         float n=billow(p+vec2(13.,-2.));
-        float mask=smoothstep(.51,.72,n)*smoothstep(.015,.23,h);
+        float mask=smoothstep(.485,.675,n)*smoothstep(.005,.115,h);
         float shade=smoothstep(.40,.72,n+.45*(noise(p*.8)-.5));
         vec3 scattering=sunlight*power;
         col+=scattering*(.019/(r+.06)+.21*exp(-6.*r));
         col=mix(col, mix(cloud*1.46,haze*.66,shade)+scattering*.15*exp(-r), mask*.91);
         col+=scattering*(.78*exp(-35.*r)+9.*(1.-smoothstep(.006,.012,r)))*(1.-mask*.85);
-        gl_FragColor=vec4(mix(earth,col,smoothstep(-.24,0.,d.y)),1.);
+        gl_FragColor=vec4(mix(earth,col,smoothstep(-.32,-.02,d.y+altitude)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -117,6 +118,7 @@ export function daylight(scene: T.Scene) {
   let look = looks[1]
   function select(renderer: T.WebGLRenderer, index: number) {
     look = looks[index] ?? looks[1]
+    uniforms.altitude.value = 0
     uniforms.direction.value.fromArray(look.dir).normalize()
     uniforms.zenith.value.set(look.zenith)
     uniforms.haze.value.set(look.haze)
@@ -160,7 +162,8 @@ export function daylight(scene: T.Scene) {
       .copy(uniforms.direction.value)
       .multiplyScalar(wide ? 535 : 166)
       .add(focus)
-    fog.density = (look.glow === 1 ? 0.0038 : 0.00265) / (1 + Math.max(0, p.y - 20) / 48)
+    uniforms.altitude.value = Math.min(0.11, Math.max(0, p.y - 22) * 0.00078)
+    fog.density = (look.glow === 1 ? 0.00315 : 0.00224) / (1 + Math.max(0, p.y - 20) / 64)
     return changed
   }
   return { select, follow }

@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 
-const out = process.argv[2] || 'renders'
+const out = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'renders'
+const audit = process.argv.includes('--inspect')
 const video = process.argv.includes('--video')
 const preview = process.argv.includes('--preview')
 const width = preview ? 960 : 1920
@@ -24,7 +25,22 @@ const program = await build({
     import {film} from './src/film.ts'
     import {backdrop} from './src/backdrop.ts'
     import {shots, compose, seconds} from './src/tour.ts'
+    const inspect=${audit}
+    if(inspect) for(const [name,start,target,light] of [
+      ['教学楼',[16,1.65,-66],[27,5,-74],1],
+      ['林荫道',[8.4,1.65,-34],[10,2.8,-57],0],
+      ['石刻',[-5,1.8,-48],[0,1.6,-53],1],
+      ['庭院',[4,1.65,-98],[19,3,-118],0],
+      ['教学楼夜景',[16,1.65,-66],[27,5,-74],2],
+      ['看台',[-182,1.65,142],[-193,2.3,150],1],
+      ['南区全景',[-212,77,237],[-81,0,83],1],
+      ['中轴',[-235,66,18],[14,1,0],0],
+      ['西侧楼群',[-353,43,-18],[-246,5,-98],1],
+      ['教学区',[114,72,-14],[-8,1,-92],1],
+      ['夜航',[-255,86,-155],[-44,0,-21],2]
+    ]) shots.push({name,start,end:start,target,fov:52,light})
     const renderer=new T.WebGLRenderer({antialias:true})
+    renderer.info.autoReset=false
     renderer.setSize(innerWidth,innerHeight)
     renderer.toneMapping=T.ACESFilmicToneMapping
     renderer.shadowMap.enabled=true
@@ -46,8 +62,15 @@ const program = await build({
       }
       picture.focus(compose(camera,shot,progress))
       if(lighting.follow(camera)) renderer.shadowMap.needsUpdate=true
-      world.animate((index+progress)*seconds,camera.position.y)
+      world.animate((index+progress)*seconds,camera.position)
+      renderer.info.reset()
       picture.render()
+      if(inspect){
+        renderer.info.reset()
+        picture.render()
+        const {calls,triangles}=renderer.info.render
+        console.log(shot.name, calls, triangles)
+      }
       return renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1]
     }`,
   },
@@ -62,6 +85,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
+    if (audit && m.type() === 'log') console.log(m.text())
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.addScriptTag({ content: program.outputFiles[0].text })
@@ -113,7 +137,7 @@ try {
       if (f === frames / 2) writeFileSync(join(out, `${index + 1}-${name}.jpg`), jpg)
       if (encoder && !encoder.stdin.write(jpg)) await once(encoder.stdin, 'drain')
     }
-    console.log(name)
+    if (!audit) console.log(name)
   }
   if (encoder) {
     encoder.stdin.end()

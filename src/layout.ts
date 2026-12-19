@@ -87,6 +87,20 @@ add(142, -69, 12, 30, 3)
 add(174, -37, 59, 13, 3)
 add(214, -57, 14, 31, 3)
 export const gym = { x: -138, z: -196, w: 92, d: 67 }
+// Low, walkable planting islands in the open apron, with gaps for all
+// existing doors, crossings and links between the quadrangles.
+export const gardens: { x: number; z: number; w: number; d: number }[] = []
+for (const s of [-1, 1]) {
+  for (const side of [-1, 1]) {
+    for (const x of [20, 46]) gardens.push({ x: side * x, z: s * 193, w: 18, d: 6.6 })
+    if (side < 0) for (const z of [173, 193, 215]) gardens.push({ x: -9.5, z: s * z, w: 3.8, d: 13 })
+    for (const x of [24, 45]) gardens.push({ x: side * x, z: s * 232, w: 16, d: 3.4 })
+    for (const z of [34, 62]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
+    for (const z of [34, 62]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
+    if (side > 0) for (const j of [1, -1]) gardens.push({ x: 91.8, z: s * (177 + j * 32), w: 6, d: 47 })
+  }
+  for (const z of [129, 168, 208]) gardens.push({ x: 111, z: s * z, w: 16, d: 29 })
+}
 export function inBounds(x: number, z: number) {
   return x >= limits.left && x <= limits.right && z >= limits.north && z <= limits.south
 }
@@ -104,6 +118,7 @@ export function locationName(x: number, z: number) {
   return area + (Math.abs(z) < 151 ? '教学楼' : '后院')
 }
 export function surface(x: number, z: number) {
+  if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
   if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2)) return '石板路'
   if (x >= -190 && x <= -84 && z >= -164 && z <= -153) return '石板路'
   for (const f of fields) {

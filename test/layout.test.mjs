@@ -6,6 +6,7 @@ import {
   courts,
   fields,
   gym,
+  gardens,
   inBounds,
   landmarks,
   locationName,
@@ -38,6 +39,21 @@ test('main teaching wings meet the bridge and leave the centre clear', () => {
     }
   }
 })
+test('planted islands leave buildings, sport surfaces and spawn points clear', () => {
+  for (const garden of gardens) {
+    assert.equal(surface(garden.x, garden.z), '草地')
+    for (const item of [
+      ...buildings,
+      ...fields,
+      ...courts,
+      gym,
+      ...landmarks.map((p) => ({ ...p, w: 0.8, d: 0.8 })),
+    ]) {
+      assert(!intersects(garden, item), JSON.stringify([garden, item]))
+    }
+  }
+})
+
 test('landmarks are unique and in the playable area', () => {
   assert.equal(new Set(landmarks.map((l) => l.name)).size, landmarks.length)
   for (const point of landmarks) assert(inBounds(point.x, point.z), point.name)

@@ -2,7 +2,7 @@ import { backdrop } from './backdrop.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
 import { film } from './film.ts'
-import { bleachers, buildings, courts, fields, gym, campuses, westCourts } from './layout.ts'
+import { bleachers, buildings, courts, fields, gym, gardens, campuses, westCourts } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
@@ -86,6 +86,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(pixelBudget, devicePixelRatio, [0.78, 1.15, 1.75][prefs.quality]))
   renderer.setSize(innerWidth, innerHeight, false)
   picture.resize(prefs.quality)
+  world.quality(prefs.quality)
   renderer.shadowMap.enabled = prefs.quality !== 0
   renderer.shadowMap.needsUpdate = true
   camera.updateProjectionMatrix()
@@ -274,7 +275,7 @@ function tourFrame(dt: number) {
   hero.root.visible = hero.shadow.visible = false
   picture.focus(compose(camera, shots[shotIndex], elapsed / seconds))
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
-  world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position.y)
+  world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position)
 }
 function button(name: string, fn: () => void, primary = false) {
   const b = document.createElement('button')
@@ -388,6 +389,7 @@ function map() {
     }
   }
   for (const x of [-290, 79, -78, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
+  for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
   rect(-138, -158, 100, 10, '#f5e6ce')
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
@@ -723,7 +725,7 @@ function view(dt: number) {
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   camera.updateProjectionMatrix()
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
-  world.animate(reduced ? 0 : clock, camera.position.y)
+  world.animate(reduced ? 0 : clock, camera.position)
 }
 let last = 0,
   accumulator = 0,

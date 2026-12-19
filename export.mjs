@@ -115,6 +115,7 @@ try {
   assert.equal(bytes.readUInt32LE(8), bytes.length)
   const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
   for (const name of [
+    '校园绿岛',
     '南区红色雕塑',
     '北区校训石',
     '北区铜钟',

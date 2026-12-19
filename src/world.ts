@@ -1,5 +1,6 @@
 import {
   bleachers,
+  gardens,
   buildings,
   fields,
   gym,
@@ -11,6 +12,9 @@ import {
 } from './layout.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { groveGeometry, groveMaterial, planting } from './landscape.ts'
+import { massing } from './massing.ts'
+import { classrooms, siteLight, stoneFinish } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
 function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, linear = false) {
@@ -224,9 +228,9 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillStyle = '#254a70'
     c.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 16; i++) {
-      c.fillStyle = i % 2 ? '#2b557f' : '#1f4062'
+      c.fillStyle = i % 2 ? '#396fae' : '#32629e'
       c.fillRect(i * 16, 0, 14, 256)
-      c.fillStyle = '#152c44'
+      c.fillStyle = '#204a6f'
       c.fillRect(i * 16 + 14, 0, 2, 256)
     }
     for (let j = 0; j < 8; j++) {
@@ -263,11 +267,18 @@ export function campus(scene: T.Scene, editable = false) {
     wood = '#93502e',
     gold = '#d9ad7b',
     navy = '#254a70'
+  const volumes = massing(part, box, roof)
   const paving = tiles()
+  const lawn = new Set<T.MeshStandardMaterial>()
+  const tracks = new Map<T.MeshStandardMaterial, (typeof fields)[number]>()
+  const floodPanel = mat('#e5ebed', null, { emissive: '#fff4cc', roughness: 0.39 })
+  const stones = new Set<T.MeshStandardMaterial>()
+  const detail = { value: 2 }
   function pavingAt(x: number, z: number, w: number, d: number, y = 0) {
     const g = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)
     const uv = g.getAttribute('uv')
-    for (let j = 0; j < uv.count; j++) uv.setXY(j, (uv.getX(j) * w) / 4, (uv.getY(j) * d) / 4)
+    for (let j = 0; j < uv.count; j++)
+      uv.setXY(j, (x + uv.getX(j) * w - w / 2) / 4, (-z + uv.getY(j) * d - d / 2) / 4)
     part(g, paving, x, y, z)
   }
   function asphaltAt(x: number, z: number, w: number, d: number, y = 0) {
@@ -286,7 +297,22 @@ export function campus(scene: T.Scene, editable = false) {
   })
   grass.wrapS = grass.wrapT = T.RepeatWrapping
   grass.repeat.set(68, 70)
-  box(mat('#ffffff', grass, { bumpMap: grass, bumpScale: 0.014 }), -16, -0.17, 0, 580, 0.3, 600)
+  const turfMaterial = mat('#ffffff', grass, { bumpMap: grass, bumpScale: 0.014 })
+  lawn.add(turfMaterial)
+  box(turfMaterial, -16, -0.17, 0, 580, 0.3, 600)
+  const gardenTexture = grass.clone()
+  gardenTexture.repeat.set(1, 1)
+  const groundCover = mat('#bad388', gardenTexture, { roughness: 0.97 })
+  lawn.add(groundCover)
+  section = '校园绿岛'
+  for (const { x, z, w, d } of gardens) {
+    box('#968e7f', x, 0.012, z, w + 0.39, 0.085, d + 0.39)
+    const surface = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)
+    const uv = surface.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 5, (uv.getY(i) * d) / 5)
+    part(surface, groundCover, x, 0.068, z)
+  }
+  section = '场地与道路'
   box('#656a6e', -15, -0.047, 0, editable ? 560 : 2300, 0.09, 17)
   asphaltAt(-15, 0, editable ? 560 : 2300, 17, 0.001)
   for (const x of [-291, 246]) {
@@ -500,22 +526,7 @@ export function campus(scene: T.Scene, editable = false) {
   monument.target.position.set(0.5, 2.1, -54)
   if (!editable) scene.add(monument, monument.target)
   const windowGlow = { value: 0 }
-  facade.onBeforeCompile = (shader) => {
-    shader.uniforms.windowGlow = windowGlow
-    shader.fragmentShader =
-      'uniform float windowGlow;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-      vec2 bay = floor(vMapUv);
-      vec2 pane = fract(vMapUv);
-      float room = fract(sin(dot(bay,vec2(25.126,17.13)))*532.17);
-      float glass = smoothstep(.12,.16,metalnessFactor);
-      float blinds = smoothstep(.28,.34,pane.y) * (.64+.36*sin(83.*pane.y)*step(.78,room));
-      totalEmissiveRadiance += vec3(1.,.61,.27) * windowGlow * glass * blinds *
-        step(.53,room) * (.18+room*1.45) * (1.-smoothstep(.86,.89,pane.y));`,
-      )
-  }
+  classrooms(facade, windowGlow, detail)
   const cladding = paint(256, 256, (c) => {
     c.fillStyle = '#dbb185'
     c.fillRect(0, 0, 256, 256)
@@ -536,6 +547,7 @@ export function campus(scene: T.Scene, editable = false) {
     part(geo, ochre, x, h / 2, z)
   }
   function roof(x: number, y: number, z: number, w: number, d: number, h: number) {
+    volumes.seams(x, y, z, w, d, h)
     const a = w / 2,
       b = d / 2,
       rx = Math.max(0.015, a - b),
@@ -569,6 +581,46 @@ export function campus(scene: T.Scene, editable = false) {
     box('#244658', x, y - 0.12, z, w, 0.27, d)
     box(cream, x, y - 0.49, z, w - 0.48, 0.52, d - 0.48)
   }
+  // The six western courts have far more solid wall than the teaching blocks.
+  const residenceWall = paint(512, 512, (c) => {
+    c.fillStyle = '#e2bc80'
+    c.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = '#7d47252b'
+      c.fillRect(0, (i * 512) / 12, 512, 1.5)
+    }
+    c.fillStyle = '#674c36'
+    c.fillRect(103, 106, 306, 236)
+    const glass = c.createLinearGradient(0, 108, 0, 336)
+    glass.addColorStop(0, '#2f4049')
+    glass.addColorStop(0.36, '#748d97')
+    glass.addColorStop(1, '#23343e')
+    for (const x of [112, 209, 306]) {
+      c.fillStyle = glass
+      c.fillRect(x, 116, 90, 215)
+      c.fillStyle = '#e5dac4'
+      c.fillRect(x, 157, 90, 5)
+    }
+    c.fillStyle = '#77533c63'
+    c.fillRect(97, 337, 318, 28)
+    c.fillStyle = '#fff0d5'
+    c.fillRect(93, 333, 326, 12)
+  })
+  residenceWall.wrapS = residenceWall.wrapT = T.RepeatWrapping
+  const westMap = paint(
+    128,
+    128,
+    (c) => {
+      c.fillStyle = '#000'
+      c.fillRect(0, 0, 128, 128)
+      c.fillStyle = '#808080'
+      for (let j = 0; j < 3; j++) c.fillRect(28 + j * 24.25, 29, 22, 53)
+    },
+    true,
+  )
+  westMap.wrapS = westMap.wrapT = T.RepeatWrapping
+  const residenceMat = mat('#fff6e2', residenceWall, { metalness: 0.55, metalnessMap: westMap, roughness: 0.74 })
+  classrooms(residenceMat, windowGlow, detail)
   function hall(x: number, z: number, w: number, d: number, n: number) {
     const h = n * 3.68 + 0.78
     block(x, z, w, d, h + 1.8)
@@ -577,7 +629,7 @@ export function campus(scene: T.Scene, editable = false) {
     const nx = Math.round(w / 4),
       nz = Math.round(d / 4)
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? nz : nx), uv.getY(i) * n)
-    part(g, facade, x, h / 2, z)
+    part(g, x < -200 ? residenceMat : facade, x, h / 2, z)
     box('#968e7f', x, 0.34, z, w + 0.27, 0.68, d + 0.27)
     box('#e2d8c3', x, 0.71, z, w + 0.36, 0.08, d + 0.36)
     const residence = x < -200
@@ -586,7 +638,8 @@ export function campus(scene: T.Scene, editable = false) {
       for (let j = 0; j <= nx; j++) {
         const px = x - w / 2 + (j * w) / nx
         const corner = j === 0 || j === nx
-        pier(px, z + (side * d) / 2, corner ? 1.16 : residence ? 0.6 : 0.94, h, corner ? 0.76 : 0.59)
+        if (!residence || corner || j % 3 === 0)
+          pier(px, z + (side * d) / 2, corner ? 1.16 : residence ? 0.6 : 0.94, h, corner ? 0.76 : 0.59)
         if (j === nx) continue
         const center = px + w / nx / 2
         // Shaded full-height louvres along the low, rear service volumes.
@@ -596,8 +649,10 @@ export function campus(scene: T.Scene, editable = false) {
             box('#49515a', center, 0.73 + k * 0.223, z + side * (d / 2 + 0.19), 2.9, 0.116, 0.13)
         }
       }
-      for (let j = 1; j < nz; j++) pier(x + (side * w) / 2, z - d / 2 + (j * d) / nz, 0.52, h, 0.92)
+      for (let j = 1; j < nz; j += residence ? 3 : 1)
+        pier(x + (side * w) / 2, z - d / 2 + (j * d) / nz, 0.52, h, 0.92)
       for (let f = 0; f < n; f++) {
+        if (residence && w < d) continue
         const level = ((f + 0.33) * h) / n
         box('#bdb6a7', x, level, z + side * (d / 2 + 0.12), w, 0.105, 0.32)
         box('#bdb6a7', x + side * (w / 2 + 0.12), level, z, 0.32, 0.105, d)
@@ -609,12 +664,7 @@ export function campus(scene: T.Scene, editable = false) {
       box('#efe5d2', x, h - 0.88, z + side * (d / 2 + 0.19), w + 0.82, 0.18, 0.56)
     }
     roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174)
-    // Rooftop mechanical/stairwell housing for realistic architectural silhouettes on major halls.
-    if (w >= 42 && n >= 4) {
-      const rh = Math.min(w, d) * 0.174
-      box(cream, x, h + rh + 0.45, z, Math.min(w * 0.18, 7.2), 1.15, Math.min(d * 0.28, 3.8))
-      box(navy, x, h + rh + 1.08, z, Math.min(w * 0.18, 7.2) + 0.3, 0.14, Math.min(d * 0.28, 3.8) + 0.3)
-    }
+    volumes.hall(x, z, w, d, n, h)
   }
   buildings.forEach((b, i) => {
     section =
@@ -685,8 +735,8 @@ export function campus(scene: T.Scene, editable = false) {
       for (const dz of [12, 25]) {
         const hz = front + dz * s
         box('#c5baa4', side * 21, 0.16, hz, 26.2, 0.32, 9.2, true)
-        box('#5a8538', side * 21, 0.42, hz, 25.2, 0.52, 8.2, true)
-        box('#6e973e', side * 21, 0.64, hz, 24.4, 0.16, 7.4)
+        box('#3a5028', side * 21, 0.42, hz, 25.2, 0.52, 8.2, true)
+        box('#527237', side * 21, 0.64, hz, 24.4, 0.16, 7.4)
       }
       for (const u of [-1, 1]) {
         const band = new T.BoxGeometry(59, 0.022, 2.5).rotateY(u * 0.54)
@@ -862,6 +912,8 @@ export function campus(scene: T.Scene, editable = false) {
     t.repeat.set(0.25, 0.25)
     return t
   }
+  const limestone = mat('#eee0d3', grainAlbedo(), { bumpMap: grainBump, bumpScale: 0.021, roughness: 0.81 })
+  stones.add(limestone)
   const stone = new T.Shape()
   stone.moveTo(-5.7, 0)
   stone.lineTo(-5.2, 1.21)
@@ -874,7 +926,7 @@ export function campus(scene: T.Scene, editable = false) {
   stone.closePath()
   part(
     new T.ExtrudeGeometry(stone, { depth: 1.6, bevelThickness: 0.21, bevelSize: 0.18, bevelSegments: 3 }),
-    mat('#eee0d3', grainAlbedo(), { bumpMap: grainBump, bumpScale: 0.021, roughness: 0.94 }),
+    limestone,
     0,
     0.5,
     -54.6,
@@ -1033,12 +1085,7 @@ export function campus(scene: T.Scene, editable = false) {
     turf.repeat.set(w / 5, d / 5)
     turf.colorSpace = T.NoColorSpace
     const pitch = mat('#ffffff', tex, { bumpMap: turf, bumpScale: 0.018 })
-    pitch.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        '#include <map_fragment>\ndiffuseColor.rgb *= .50 + texture2D(bumpMap,vBumpMapUv).r;',
-      )
-    }
+    tracks.set(pitch, f)
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, 0.029, z)
     for (const s of [-1, 1]) {
       const gz0 = z + (s * fd) / 2,
@@ -1074,7 +1121,7 @@ export function campus(scene: T.Scene, editable = false) {
         pole(iron, px, 0, pz, 0.17, 19, 0.088)
         block(px, pz, 0.34, 0.34, 19)
         box(iron, px, 19, pz, 0.44, 1.2, 3.1)
-        for (const dd of [-1, 0, 1]) box(cream, px - side * 0.26, 19, pz + dd, 0.12, 0.96, 0.8)
+        for (const dd of [-1, 0, 1]) box(floodPanel, px - side * 0.26, 19, pz + dd, 0.12, 0.96, 0.8)
       }
   }
   // [APPROXIMATE/REPLACEABLE] Stepped walk-up spectator bleachers & covered rostrums along the west side of both tracks.
@@ -1272,6 +1319,7 @@ export function campus(scene: T.Scene, editable = false) {
     }),
     { roughness: 0.21, metalness: 0.28, envMapIntensity: 0.92 },
   )
+  gymGlass.emissiveMap = gymGlass.map
   const half = gw / 2,
     ridge = half * 0.7
   box(gold, gx, 5.8, gz, gw, 11.6, gd, true)
@@ -1292,7 +1340,7 @@ export function campus(scene: T.Scene, editable = false) {
         angle = side * Math.atan2(y2 - y1, b - a)
       const x = gx + (side * (a + b)) / 2,
         y = (y1 + y2) / 2 + 0.24
-      part(new T.BoxGeometry(length, 0.46, gd + 2.35).rotateZ(angle), navy, x, y, gz)
+      part(new T.BoxGeometry(length, 0.46, gd + 2.35).rotateZ(angle), '#5381af', x, y, gz)
       for (const face of [-1, 1])
         part(new T.BoxGeometry(length, 0.2, 0.24).rotateZ(angle), iron, x, y, gz + face * (gd / 2 + 1.2))
       for (let j = 0; j < 28; j++)
@@ -1335,6 +1383,7 @@ export function campus(scene: T.Scene, editable = false) {
   box(graniteMid, gx, 0.24, gz + gd / 2 + 1.1, 10.4, 0.16, 2.1, true)
   box(cream, gx, 3.62, gz + gd / 2 + 0.73, 8.7, 0.24, 2.3, true)
   for (const dx of [-3.9, 3.9]) box(cream, gx + dx, 1.97, gz + gd / 2 + 1.65, 0.42, 3.3, 0.42, true)
+  volumes.gym(gx, gz, gw, gd)
   const gymSign = paint(512, 128, (c) => {
     c.fillStyle = '#f5ebd2'
     c.textAlign = 'center'
@@ -1445,7 +1494,9 @@ export function campus(scene: T.Scene, editable = false) {
     depthWrite: false,
     blending: T.AdditiveBlending,
   })
+  const lamps: number[][] = []
   function lamp(x: number, z: number) {
+    lamps.push([x, z])
     if (!editable) part(new T.PlaneGeometry(7.8, 7.8).rotateX(-Math.PI / 2), lampLight, x, 0.055, z)
     pole(iron, x, 0, z, 0.17, 0.58, 0.11)
     pole(iron, x, 0.57, z, 0.068, 3.16, 0.045)
@@ -1633,22 +1684,25 @@ export function campus(scene: T.Scene, editable = false) {
   const leafMat = mat('#ffffff', stencil, { roughness: 0.88, metalness: 0 })
   leafMat.alphaTest = 0.42
   leafMat.side = T.DoubleSide
-  const crowns = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), mat('#ffffff'), 2400)
+  const crownMat = groveMaterial()
+  const shrubs = editable ? undefined : planting(scene, crownMat)
+  const crowns = new T.InstancedMesh(groveGeometry(), crownMat, 4096)
   crowns.count = 0
   crowns.receiveShadow = crowns.castShadow = true
   if (!editable) scene.add(crowns)
-  const leaves = new T.InstancedMesh(new T.PlaneGeometry(1, 1), leafMat, 64000)
-  let count = 0
+  const sprays = new Map<string, number[]>()
+  const leafCells: T.InstancedMesh[] = []
   const o = new T.Object3D(),
     color = new T.Color()
   function tuft(x: number, y: number, z: number, r: number, shade: string) {
-    if (count >= 64000) return
+    const key = Math.floor(x / 52) + '/' + Math.floor(z / 52)
+    if (!sprays.has(key)) sprays.set(key, [])
     o.position.set(x, y, z)
     o.rotation.set(rand() * 3, rand() * 6, rand() * 6)
     o.scale.setScalar(r)
     o.updateMatrix()
-    leaves.setMatrixAt(count, o.matrix)
-    leaves.setColorAt(count++, color.set(shade).multiplyScalar(0.68 + rand() * 0.56))
+    color.set(shade).multiplyScalar(0.77 + rand() * 0.56)
+    sprays.get(key)!.push(...o.matrix.elements, color.r, color.g, color.b)
   }
   function treeClear(x: number, z: number) {
     if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 6) return false
@@ -1684,19 +1738,22 @@ export function campus(scene: T.Scene, editable = false) {
       )
       return
     }
-    // Solid canopy clusters replace alpha-tested sprays at aerial distances.
+    // Shared crown across distances, with extra leaf sprays close to the camera.
     for (let j = 0; j < 4; j++) {
       const a = j * 2.4
       o.position.set(x + Math.cos(a) * h * 0.16, h * (0.71 + rand() * 0.24), z + Math.sin(a) * h * 0.16)
-      o.scale.set(h * 0.245, h * 0.37, h * 0.265)
+      o.scale.set(h * 0.25, h * 0.307, h * 0.263)
       o.rotation.set(0, a, 0.16)
       o.updateMatrix()
       crowns.setMatrixAt(crowns.count, o.matrix)
       crowns.setColorAt(
         crowns.count++,
-        color.set(autumn ? '#c5943a' : '#698537').multiplyScalar(0.68 + rand() * 0.52),
+        color
+          .set(autumn ? '#d7a939' : ['#709136', '#5c7838', '#557236', '#829747'][j])
+          .multiplyScalar(0.82 + rand() * 0.54),
       )
     }
+    if (x === -278 || x === 121 || Math.abs(z) === 244) return
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4,
         dx = Math.cos(a) * h * 0.24,
@@ -1844,10 +1901,34 @@ export function campus(scene: T.Scene, editable = false) {
     for (const { z } of westCourts)
       for (const dz of [-8, 8]) for (const x of [-226, -236, -246]) tree(x, sign * (z + dz), 5.2 + rand(), false)
   }
-  leaves.count = count
-  leaves.castShadow = true
-  leaves.receiveShadow = true
-  if (!editable) scene.add(leaves)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 36; i++) tree(-278, s * (20 + i * 6.25), 5.25 + rand() * 3.1, false)
+    for (let i = 0; i < 20; i++) tree(121, s * (112 + i * 6.5), 6.4 + rand() * 2.5, false)
+    for (let i = 0; i < 12; i++) tree(85, s * (118 + i * 9.5), 6 + rand() * 3, i % 5 === 1)
+  }
+  for (const { x, z, w, d } of gardens) {
+    if (Math.abs(x) < 10 || Math.abs(z) < 75) continue
+    const n = Math.floor(Math.max(w, d) / 6.7)
+    for (let k = 0; k < n; k++) {
+      const u = (k - (n - 1) / 2) * 6.7
+      tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + rand() * 3.3, k % 4 === 2)
+    }
+  }
+  if (!editable) {
+    const card = new T.PlaneGeometry(1, 1)
+    for (const data of sprays.values()) {
+      const leaf = new T.InstancedMesh(card, leafMat, data.length / 19)
+      for (let j = 0; j < leaf.count; j++) {
+        leaf.setMatrixAt(j, o.matrix.fromArray(data, j * 19))
+        leaf.setColorAt(j, color.fromArray(data, j * 19 + 16))
+      }
+      leaf.receiveShadow = true
+      leaf.computeBoundingSphere()
+      scene.add(leaf)
+      leafCells.push(leaf)
+    }
+    sprays.clear()
+  }
   for (let i = 0; i < (editable ? 0 : 720); i++) {
     const x = (rand() - 0.5) * 22,
       z = rand() * 38 - 71
@@ -1863,11 +1944,33 @@ export function campus(scene: T.Scene, editable = false) {
       z,
     )
   }
+  if (!editable) {
+    const atlas = siteLight(blocks, lamps)
+    for (const m of lawn) stoneFinish(m, atlas, windowGlow, 'grass')
+    for (const [m, field] of tracks) stoneFinish(m, atlas, windowGlow, 'track', field)
+    for (const m of stones) stoneFinish(m, atlas, windowGlow, 'stone')
+    for (const [name, m] of colors)
+      if (m instanceof T.MeshStandardMaterial) {
+        if (stoneSet.has(name) || name === '#ded3bd' || name === '#66838a')
+          stoneFinish(m, atlas, windowGlow, 'stone')
+        if (name === '#684936') stoneFinish(m, atlas, windowGlow, 'bark')
+      }
+    stoneFinish(asphalt, atlas, windowGlow, 'road')
+    stoneFinish(ochre, atlas, windowGlow, 'pillar')
+    stoneFinish(paving, atlas, windowGlow, 'tile')
+    stoneFinish(roofMat, atlas, windowGlow, 'roof')
+  }
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
     const parts = new Map<string, T.BufferGeometry[]>()
+    const split = !editable && geos.length > 950
     for (const g of geos) {
-      const name = editable ? g.name : '校园'
+      // Cull dense batches by quadrant while retaining building parents in GLB.
+      let name = editable ? g.name : '校园'
+      if (split) {
+        const p = g.getAttribute('position')
+        name += Math.floor((p.getX(0) + 290) / 143) + '/' + Math.floor((p.getZ(0) + 260) / 132)
+      }
       if (!parts.has(name)) parts.set(name, [])
       parts.get(name)!.push(g.index ? g.toNonIndexed() : g)
     }
@@ -1900,14 +2003,18 @@ export function campus(scene: T.Scene, editable = false) {
   if (!editable) scene.add(fall)
   function illuminate(glow: number) {
     windowGlow.value = glow
+    floodPanel.emissiveIntensity = glow * 7
+    gymGlass.emissive.set('#ffcd86')
+    gymGlass.emissiveIntensity = glow * 0.85
     monument.intensity = 80 * glow
     const bulbs = colors.get('#fff6c6') as T.MeshStandardMaterial
     bulbs.emissiveIntensity = 0.25 + glow * 6
-    lampLight.opacity = glow * 0.56
+    lampLight.opacity = glow * 0.17
   }
-  function animate(t: number, altitude: number) {
-    crowns.visible = altitude > 58
-    leaves.visible = altitude <= 58
+  function animate(t: number, eye: T.Vector3) {
+    const altitude = eye.y
+    const range = [0, 30, 70][detail.value]
+    for (const cell of leafCells) cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
     fall.visible = altitude < 20
     if (!fall.visible) return
     for (let i = 0; i < 50; i++) {
@@ -1923,5 +2030,9 @@ export function campus(scene: T.Scene, editable = false) {
     }
     fall.instanceMatrix.needsUpdate = true
   }
-  return { blocks, seats, animate, illuminate }
+  function quality(level: number) {
+    detail.value = level
+    shrubs?.(level)
+  }
+  return { blocks, seats, animate, illuminate, quality }
 }

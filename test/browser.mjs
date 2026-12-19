@@ -35,12 +35,26 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.4/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
   await key('ArrowLeft')
   await page.locator('#shotName').getByText('华灯初上').waitFor()
-  await key('ArrowRight')
+  for (const name of [
+    '双区灯火',
+    '向阳',
+    '穿过拱廊',
+    '蓝顶庭院',
+    '跑道尽头',
+    '南场斜阳',
+    '沿街向东',
+    '守正出新',
+    '双区晨光',
+  ]) {
+    await key('ArrowLeft')
+    await page.locator('#shotName').getByText(name).waitFor()
+  }
   await key('Escape')
   assert.equal(await page.evaluate(() => localStorage.getItem('qingfu-v1-position-layout')), null)
   await click('游戏设置')
