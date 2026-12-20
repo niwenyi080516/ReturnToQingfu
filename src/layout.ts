@@ -15,6 +15,7 @@ export const courtTrees = [
   [39, -110.62],
 ]
 export const pools = [-1, 1].map((side) => ({ side, x: side * 29, z: -105, bridge: side * 35 }))
+export const flagCourt = { name: '北区升旗台', x: -195.8, z: -92, w: 6.4, d: 11.2 }
 export const landmarks = [
   { name: '北区广场', x: 2.6, z: -33, heading: 0 },
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
@@ -30,7 +31,7 @@ export const landmarks = [
   { name: '北区后院', x: 0, z: -162, heading: 0 },
   { name: '南梁古树', x: -68, z: -59, heading: -0.15 },
   { name: '北区网球场', x: -101, z: -56, heading: 0 },
-  { name: '北区看台', x: -167, z: -92, heading: -Math.PI / 2 },
+  { name: flagCourt.name, x: -175, z: flagCourt.z, heading: -Math.PI / 2 },
   { name: '北区拱廊', x: 0, z: -66, heading: 0 },
   { name: heritageGate.name, x: heritageGate.x + 14, z: heritageGate.z, heading: -Math.PI / 2 },
   { name: '孔子像', x: 4.6, z: -95, heading: -0.431 },
@@ -41,7 +42,6 @@ export const landmarks = [
   { name: '北区西通道', x: -35, z: -112, heading: 0 },
 ]
 export const bleachers = [
-  { name: '北区操场看台', x: -195.8, z: -92, w: 5.2, d: 44, tiers: 3 },
   { name: '南区操场看台', x: -193.2, z: 150, w: 8.4, d: 64, tiers: 5 },
 ]
 export const fields = [
@@ -87,6 +87,18 @@ export const southFoot = southMouth + southPassage.steps * southPassage.tread
 // descend in the open. Under the court, a level slab spans the lower ground.
 export const sideGrade = { start: 108, end: southCourt.back, inner: 82, outer: 88 }
 export const spineRoad = { x: -76, width: 4 }
+// Two paved stubs meet the same street. Only the rear one is below field level.
+export const fieldLinks = [
+  { name: '南区后院石阶', z: 157, width: 5.4, steps: 16, rise: southCourt.height / 16, start: 81.76, tread: 0.38, level: false },
+  { name: '南区广场石阶', z: 82, width: 5.4, steps: 4, rise: 0.15, start: 80.7, tread: 0.4, level: true },
+]
+export const fieldEdge = fields[1].x + fields[1].w / 2
+export const roseWalk = { name: '临街蔷薇', x: -56, z: -12.6, heading: Math.PI }
+export function clearApproach(x: number, z: number, pad: number) {
+  return (x <= spineRoad.x && x >= fieldEdge - pad &&
+    fieldLinks.some(l => Math.abs(z - l.z) < l.width / 2 + pad)) ||
+    (Math.abs(x - flagCourt.x) <= flagCourt.w / 2 + pad && Math.abs(z - flagCourt.z) <= flagCourt.d / 2 + pad)
+}
 export function groundLevel(x: number, z: number) {
   const { start, end, inner, outer } = sideGrade
   if (z <= start || Math.abs(x) >= outer) return 0
@@ -204,6 +216,8 @@ export const dormEntrances = diningHalls.flatMap((hall) =>
 )
 buildings.push(...backHalls, ...diningHalls)
 for (const hall of diningHalls) landmarks.push({ name: hall.name, x: -13, z: hall.z, heading: Math.PI / 2 })
+for (const { name, z } of fieldLinks) landmarks.push({ name, z, x: spineRoad.x, heading: -Math.PI / 2 })
+landmarks.push(roseWalk)
 // Low eastern courtyard, shown separately from the two main quadrangles.
 add(181, -89, 87, 13, 3)
 add(142, -69, 12, 30, 3)
@@ -226,6 +240,10 @@ export function inBounds(x: number, z: number) {
   return x >= limits.left && x <= limits.right && z >= limits.north && z <= limits.south
 }
 export function locationName(x: number, z: number) {
+  if (Math.abs(z - flagCourt.z) <= 6 && x >= -201 && x <= -174) return flagCourt.name
+  if (Math.abs(z - roseWalk.z) <= 2.8 && Math.abs(x - roseWalk.x) < 6) return roseWalk.name
+  for (const link of fieldLinks)
+    if (x >= fieldEdge && x <= spineRoad.x + 2 && Math.abs(z - link.z) < link.width / 2) return link.name
   if (Math.abs(z) < 11) return '校区间道路'
   const area = z < 0 ? '北区' : '南区'
   for (const hall of diningHalls)
@@ -256,6 +274,7 @@ export function locationName(x: number, z: number) {
   return area + (Math.abs(z) < 151 ? '教学楼' : '后院')
 }
 export function surface(x: number, z: number) {
+  if (clearApproach(x, z, 0)) return '石板路'
   if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
   if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2))
     return '石板路'

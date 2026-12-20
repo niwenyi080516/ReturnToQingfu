@@ -15,6 +15,57 @@ const program = await build({
   import {campus} from './src/world.ts'
   import {heritageGate,westLinks,spineRoad,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
+  import {fieldLinks,flagCourt,fieldEdge} from './src/layout.ts'
+  import {shrubLayout} from './src/landscape.ts'
+  // The web foliage shader is unavailable in DCCs. Use linked, folded leaves
+  // with the same sizes, centres, rotation and colours as the game.
+  function exportShrubs(root) {
+    const {sets,colors}=shrubLayout()
+    const hedge=new T.Group(), trs=new T.Object3D()
+    hedge.name='运动场与校园绿篱'
+    root.add(hedge)
+    const layout=[...sets.values()].flat()
+    const positions=[], shades=[]
+    let seed=34522
+    const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+    for(let k=0;k<82;k++){
+      const a=k*2.39996, y=random()*1.45-.5, r=Math.sqrt(1-y*y)*(.54+random()*.37)
+      const branch=new T.Vector3(r*Math.cos(a),y,r*Math.sin(a))
+      for(let i=0;i<16;i++){
+        const p=branch.clone().add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.36))
+        const t=random()*6.283, size=.058+random()*.079
+        const u=new T.Vector3(Math.cos(t),random()-.34,Math.sin(t)).multiplyScalar(size)
+        const v=new T.Vector3(-Math.sin(t),0,Math.cos(t)).multiplyScalar(size*.55)
+        const hue=.53+.47*random()+p.y*.44
+        for(const side of [-1,1]){
+          const tip=p.clone().addScaledVector(v,side)
+          tip.y+=.028
+          const l=p.clone().addScaledVector(u,side), b=p.clone().addScaledVector(u,-side)
+          positions.push(...l.toArray(),...tip.toArray(),...b.toArray())
+          for(const shade of [hue,hue*1.18,hue*.72])shades.push(shade,shade,shade)
+        }
+      }
+    }
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+    geometry.computeVertexNormals()
+    for(const [i,color] of colors.entries()){
+      const entries=layout.filter(row=>row[6]===i)
+      if(!entries.length)continue
+      const leaf=new T.MeshStandardMaterial({color,side:T.DoubleSide,vertexColors:true,roughness:.79})
+      const bank=new T.InstancedMesh(geometry,leaf,entries.length)
+      bank.name='绿篱叶簇'+i
+      entries.forEach(([x,y,z,w,h,d,c,a],index)=>{
+        trs.position.set(x,y,z)
+        trs.scale.set(w,h,d)
+        trs.rotation.y=a
+        trs.updateMatrix()
+        bank.setMatrixAt(index,trs.matrix)
+      })
+      hedge.add(bank)
+    }
+  }
   window.writeModel=async function(){
     await loadCourt()
     const scene=new T.Scene()
@@ -49,13 +100,26 @@ const program = await build({
       {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
-      {name:'North bleacher walk-up',from:{x:-192,z:-92,heading:-Math.PI/2},steps:360,ok:p=>Math.abs(p.y-0.6)<0.01&&p.x<-196},
+      {name:'Flag dais walk-up',from:{x:-191,z:flagCourt.z,heading:-Math.PI/2},steps:185,ok:p=>Math.abs(p.y-.64)<.001&&Math.abs(p.x-flagCourt.x-1)<.08},
+      {name:'Behind the flagpole',from:{x:-191,z:flagCourt.z+2,heading:-Math.PI/2},steps:210,ok:p=>p.x < -200 && p.y===0},
+      {name:'North fence',from:{x:-56,z:-12.6,heading:Math.PI},steps:150,ok:p=>p.z < -10 && p.z > -10.5},
+      {name:'South fence',from:{x:-56,z:12.6,heading:0},steps:150,ok:p=>p.z > 10 && p.z < 10.5},
       {name:'North rear yard east-west',from:{x:-78,z:-157,heading:Math.PI/2},steps:3200,ok:p=>p.x>70&&p.y===0},
       {name:'South rear yard east-west',from:{x:-78,z:157,heading:Math.PI/2},steps:3260,ok:p=>p.x>77&&p.y===yardGrade(p.x,p.z)},
       {name:'West spine full north-south',from:{x:-204,z:-230,heading:Math.PI},steps:9600,ok:p=>p.z>220&&p.y===0},
       {name:'West dorm courtyard entry',from:{x:-204,z:119,heading:-Math.PI/2},steps:1200,ok:p=>p.x<-248&&p.x>-254},
       {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
     ]
+    for (const link of fieldLinks) for (const dir of [-1,1]) for (const offset of [-1.95,0,1.95]) {
+      const x=dir<0 ? spineRoad.x+2 : fieldEdge-1, z=link.z+offset
+      const levels=new Set()
+      routes.push({name:link.name+' '+dir+' '+offset,from:{x,z,heading:dir*Math.PI/2},steps:440,
+        check:p=>{
+          if(!p.grounded || p.crouch)throw Error('Broken stair surface '+p.x+' '+p.z)
+          levels.add(Math.round(p.y*1000))
+        },
+        ok:p=>dir*(p.x-x)>21 && levels.size >= link.steps+1 && Math.abs(p.y-yardGrade(p.x,z))<.001})
+    }
     for(const offset of [-4.53,0,4.53,-6.38,-2.55,2.55,6.38]){
       const open = offset===0 || Math.abs(offset)===4.53
       routes.push({name:'Heritage gate '+offset,from:{x:heritageGate.x+10,z:heritageGate.z+offset,heading:-Math.PI/2},
@@ -193,6 +257,7 @@ const program = await build({
     console.log('Both staircases and doors passed')
     const root=new T.Group()
     root.name='庆附 · 双校区外景'
+    exportShrubs(root)
     for(const obj of scene.children.slice()){
       if(obj.isGroup||obj.name)root.add(obj)
     }
@@ -268,7 +333,9 @@ try {
     '体育馆',
     '北区正门',
     '南区正门',
-    '北区操场看台',
+    '北区升旗台','五星红旗','南区后院石阶','南区广场石阶',
+    '双校区铁艺围栏','铁栅立柱与横档','铸铁环饰与铜箍','红蔷薇花枝1',
+    '运动场与校园绿篱',
     '南区操场看台',
     '东侧弧形楼远景',
     '北区东侧花架','北区孔子像','北区双水院','北区黄砖林荫路','北区门厅与坡道',
@@ -294,6 +361,7 @@ try {
   )
   assert(json.materials.some(m=>m.normalTexture && m.name==='Fangshan'), 'Blender statue normal map')
   assert(json.nodes.some(n=>n.name?.startsWith('Bridge_')), 'Blender bridge')
+  assert(!json.nodes.some(n=>n.name==='北区操场看台'), 'Remove former north stand')
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {
   await browser.close()

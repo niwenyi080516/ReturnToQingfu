@@ -7,6 +7,10 @@ import {
   hallHeight,
   southCourt,
   spineRoad,
+  bleachers,
+  fieldLinks,
+  fieldEdge,
+  flagCourt,
   southPools,
   southMouth,
   southFoot,
@@ -39,6 +43,25 @@ test('the two fields, six basketball courts and single tennis court have distinc
   const sites = [...fields, ...courts, gym, ...buildings.filter((b) => b.x < 125)]
   for (const [i, a] of sites.entries())
     for (const b of sites.slice(i + 1)) assert(!intersects(a, b), JSON.stringify([a, b]))
+})
+test('south approaches line up with the road and never fall below the bank', () => {
+  assert.deepEqual(fieldLinks.map(l => l.z), [157, 82])
+  for (const {z, name, start, rise, steps, tread, level} of fieldLinks) {
+    assert.equal(locationName(spineRoad.x, z), name)
+    assert.equal(yardGrade(fieldEdge, z), 0)
+    for (let x = spineRoad.x; x >= fieldEdge; x -= 0.1) assert.equal(surface(x, z), '石板路')
+    const base = yardGrade(spineRoad.x, z)
+    for (let i = 1; i <= steps; i++)
+      assert.ok(base + i * rise >= yardGrade(-start - i * tread, z))
+    if (!level) assert.equal(base + steps * rise, 0)
+  }
+})
+test('the north dais replaces only the north stand and leaves the track clear', () => {
+  assert.deepEqual(bleachers.map(b => b.name), ['南区操场看台'])
+  assert.equal(landmarks[14].name, flagCourt.name)
+  assert.equal(flagCourt.z, fields[0].z)
+  assert(!intersects(flagCourt,fields[0]))
+  assert.equal(surface(flagCourt.x, flagCourt.z), '石板路')
 })
 test('North court is centered on the statue with two bridges and paired gables', () => {
   assert.equal(pools.length, 2)

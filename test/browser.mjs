@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.8\.4/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.9\.0/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -50,7 +50,11 @@ try {
     '穿过拱廊',
     '蓝顶庭院',
     '跑道尽头',
+    '北场国旗',
     '南场斜阳',
+    '广场石阶',
+    '后院登场',
+    '蔷薇花篱',
     '沿街向东',
     '水院小桥',
     '孔子像',
@@ -105,7 +109,7 @@ try {
       return { x: a.left, y: a.top, width: a.width, height: a.height }
     }),
   )
-  assert.equal(markers.length, 25)
+  assert.equal(markers.length, 28)
   for (const [i, a] of markers.entries())
     for (const b of markers.slice(i + 1))
       assert(
@@ -116,6 +120,10 @@ try {
   await page.locator('#loc').getByText('附中老校门').waitFor()
   await key('m')
   for (const site of [
+    '北区升旗台',
+    '南区后院石阶',
+    '南区广场石阶',
+    '临街蔷薇',
     '北区食堂',
     '南区食堂',
     '南区东通道',

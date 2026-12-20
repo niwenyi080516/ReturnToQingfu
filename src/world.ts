@@ -1,5 +1,7 @@
 import {
   bleachers,
+  flagCourt,
+  clearApproach,
   gardens,
   buildings,
   fields,
@@ -31,6 +33,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { flowerGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
+import { buildSiteworks } from './siteworks.ts'
+import { perimeter } from './ironwork.ts'
 import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
@@ -407,6 +411,7 @@ export function campus(scene: T.Scene, editable = false) {
   // Gym forecourt & perimeter connector linking west road, north track, and east road (above track apron corner).
   pavingAt(-138, -160.6, 114, 5.2, 0.032)
   for (const bl of bleachers) pavingAt(bl.x, bl.z, bl.w + 5.2, bl.d + 8, 0.004)
+  pavingAt(-195.75, flagCourt.z, 8.5, 17, 0.006)
   for (const s of [-1, 1]) {
     sitePlane(paving, 0, s * 133, 146, 212, -0.012)
     pavingAt(-82, s * 19, 394, 20, 0.001)
@@ -434,18 +439,6 @@ export function campus(scene: T.Scene, editable = false) {
       box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
     for (const x of [-228, -220, -191, -183, 215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
-    // Roadside perimeter fences aligned cleanly to east/west walls with openings at Main Gate (x=0) and West Gate (x=-204).
-    for (const [fx, fw] of [
-      [84, 88],
-      [-118.5, 157],
-      [-246.5, 71],
-    ]) {
-      box(cream, fx, 0.33, s * 9.7, fw, 0.66, 0.45, true)
-      box(iron, fx, 1.16, s * 9.7, fw, 1.06, 0.14, true)
-      const count = Math.max(2, Math.floor(fw / 14))
-      for (let i = 0; i <= count; i++)
-        box(cream, fx - fw / 2 + (i * fw) / count, 0.9, s * 9.7, 0.56, 1.8, 0.56)
-    }
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
     section = s < 0 ? '北区西便门' : '南区西便门'
     for (const px of [-211, -197]) {
@@ -458,10 +451,8 @@ export function campus(scene: T.Scene, editable = false) {
     box('#52778a', -211.75, 1.65, s * 13.2, 0.12, 1.3, 2.2)
     roof(-213.6, 3.15, s * 13.2, 4.4, 4.0, 0.72)
     section = '场地与道路'
-    for (const side of [-1, 1]) {
-      const x = side * 76
-      box('#a9be70', x, 0.006, s * 56, 9, 0.016, 47)
-    }
+    // Leave the textured lawn exposed on the west side up to the stone threshold.
+    box('#a9be70', 76, 0.006, s * 56, 9, 0.016, 47)
   }
   // High-detail PBR masonry bay: ceramic wall tiles, recessed shadow box, reflective glass panes, mullions, and stone sill.
   const facadeMap = paint(512, 512, (c) => {
@@ -1623,7 +1614,8 @@ export function campus(scene: T.Scene, editable = false) {
   seatProfile.lineTo(0.225, 0)
   seatProfile.closePath()
   const pan = new T.ExtrudeGeometry(seatProfile, { depth: 0.483, bevelEnabled: false, curveSegments: 4 })
-  // [APPROXIMATE/REPLACEABLE] Stepped walk-up spectator bleachers & covered rostrums along the west side of both tracks.
+  const ceremony = buildSiteworks({ part, box, block, paint, grain: grainBump, section: name => { section = name } })
+  // The covered stand remains on the west edge of the south field.
   for (const bl of bleachers) {
     section = bl.name
     const tierW = bl.tiers === 5 ? 1.15 : 1.05,
@@ -1983,10 +1975,7 @@ export function campus(scene: T.Scene, editable = false) {
       for (const side of [-1, 1]) box(cream, ex + 1.78, 1.82, ez + side * 2.65, 0.32, 3.32, 0.32, true)
     }
   }
-  section = '场地围墙'
-  for (const x of [-282, 128]) for (const s of [-1, 1]) box(cream, x, 1.1, s * 128, 0.7, 2.2, 235, true)
-  box(cream, -77, 1.1, -248, 410, 2.2, 0.6, true)
-  box(cream, -77, 1.1 - height / 2, 248, 410, 2.2 + height, 0.6, true)
+  const fenceDetail = perimeter(scene, blocks, editable, grainBump)
   section = '路灯和长椅'
   function bench(x: number, z: number, facing = (-Math.sign(x || 1) * Math.PI) / 2) {
     seats.push({ x, z, heading: facing })
@@ -2157,7 +2146,7 @@ export function campus(scene: T.Scene, editable = false) {
     c.font = 'bold 26px sans-serif'
     for (const [i, line] of [
       '↑ 教学楼组团',
-      '← 运动场 / 看台',
+      '← 运动场 / 西路',
       '← 体育馆 / 西楼',
       '↓ 校区间主路',
     ].entries()) {
@@ -2282,6 +2271,7 @@ export function campus(scene: T.Scene, editable = false) {
     sprays.get(key)!.push(...o.matrix.elements, color.r, color.g, color.b)
   }
   function treeClear(x: number, z: number) {
+    if (clearApproach(x, z, 2.35)) return false
     if (Math.abs(x - spineRoad.x) < spineRoad.width / 2 + 0.5) return false
     if (x > 67 && x < 75 && z < -88 && z > -130) return false
     if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 6) return false
@@ -2638,6 +2628,7 @@ export function campus(scene: T.Scene, editable = false) {
       groups.get(name)!.add(mesh)
     }
   }
+  groups.get(editable ? flagCourt.name : '校园')!.add(ceremony.flag)
   kit.mount(scene, groups, editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
@@ -2669,6 +2660,8 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
+    fenceDetail(eye, detail.value)
+    if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
     pavement.waterClock.value = t
     breeze.value = t

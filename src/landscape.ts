@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees } from './layout.ts'
+import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -72,13 +72,13 @@ export function groveMaterial() {
 
 // Planting follows the existing raised beds, verge strips and circulation
 // axes. These clumps are visual ground cover, never extra solid barriers.
-export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
-  const geometry = groveGeometry()
+export function shrubLayout() {
   const sets = new Map<string, number[][]>()
   const colors = ['#49662c', '#668339', '#7c903d', '#304a26', '#566926', '#7f4428', '#ae6b2d', '#8da14d']
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
+    if (clearApproach(x, z, r + 0.48)) return
     const tag = Math.floor((x + 60) / 110) + '/' + Math.floor(z / 110)
     if (!sets.has(tag)) sets.set(tag, [])
     sets
@@ -182,6 +182,12 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
       }
     }
   }
+  return { sets, colors }
+}
+
+export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
+  const geometry = groveGeometry()
+  const { sets, colors } = shrubLayout()
   const temp = new T.Object3D(),
     tint = new T.Color()
   const groups: T.InstancedMesh[] = []

@@ -4,6 +4,9 @@ import { shots, seconds, compose } from './tour.ts'
 import { film } from './film.ts'
 import {
   bleachers,
+  flagCourt,
+  fieldLinks,
+  fieldEdge,
   buildings,
   diningHalls,
   courts,
@@ -462,6 +465,12 @@ function map() {
   c.fillStyle = '#834236'
   c.fill()
   for (const bl of bleachers) rect(bl.x, bl.z, bl.w, bl.d, '#8e8476')
+  rect(flagCourt.x, flagCourt.z, flagCourt.w, flagCourt.d, '#ab4436')
+  for (const link of fieldLinks) {
+    rect((fieldEdge - 78) / 2, link.z, -78 - fieldEdge, link.width, '#fff8e7')
+    for (let i = 0; i < link.steps; i += 2)
+      rect(-link.start - link.tread * i, link.z, link.tread, link.width, '#928c83')
+  }
   rect(gym.x, gym.z, gym.w, gym.d, '#496987')
   for (const f of fields) {
     c.beginPath()
@@ -496,7 +505,10 @@ function map() {
     西水院: [-39, -114],
     东水院: [45, -114],
     黄砖林荫路: [46, -48],
-    北区看台: [-182, -101],
+    [flagCourt.name]: [-185, -102],
+    南区后院石阶: [-83, 157],
+    南区广场石阶: [-85, 82],
+    临街蔷薇: [-91, -15],
     西侧楼群: [-232, 90],
     北区网球场: [-124, -75],
     北区广场: [3, -46],
