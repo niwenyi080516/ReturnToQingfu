@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fields, yardGrade, southCourt, southApproach, southPassage, southMouth, diningHalls } from './layout.ts'
+import { fields, yardGrade, southCourt, sideGrade, southPassage, southMouth, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
 type Strength = { value: number }
@@ -9,12 +9,11 @@ const gradeShader = `
   uniform vec4 yard;
   float localHeight(vec3 site) {
     float x=abs(site.x);
-    float grade=step(x,yard.x)*step(yard.y,site.z)*step(site.z,yard.z);
-    if(x<=${southApproach.half.toFixed(2)} && site.z<yard.y)
-      grade=max(0.,(site.z-${southApproach.start.toFixed(2)})/(yard.y-${southApproach.start.toFixed(2)}));
-    if(x>=${southPassage.inner.toFixed(2)} && x<=${southPassage.outer.toFixed(2)} && site.z>yard.z && site.z<=${southMouth.toFixed(2)})
-      grade=1.;
-    return site.y-grade*yard.w;
+    float slope=clamp((site.z-${sideGrade.start.toFixed(2)})/(yard.z-${sideGrade.start.toFixed(2)}),0.,1.);
+    float edge=clamp((${sideGrade.outer.toFixed(2)}-x)/${(sideGrade.outer-sideGrade.inner).toFixed(2)},0.,1.);
+    if(x<=yard.x && site.z<=yard.z) return site.y;
+    if(x>=${southPassage.inner.toFixed(2)} && x<=${southPassage.outer.toFixed(2)} && site.z<=${southMouth.toFixed(2)}) return site.y;
+    return site.y+slope*edge*yard.w;
   }
 `
 const worldPosition = `

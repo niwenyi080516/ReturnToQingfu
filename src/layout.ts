@@ -83,27 +83,39 @@ export const southPassage = {
 }
 export const southMouth = southPassage.z + southPassage.d / 2
 export const southFoot = southMouth + southPassage.steps * southPassage.tread
-export const southApproach = { start: campuses[1].front - 7.5, half: campuses[1].gap }
+// The gate, front arch and water gardens share one level. Only the side lanes
+// descend in the open. Under the court, a level slab spans the lower ground.
+export const sideGrade = { start: 108, end: southCourt.back, inner: 82, outer: 88 }
+export const spineRoad = { x: -76, width: 4 }
+export function groundLevel(x: number, z: number) {
+  const { start, end, inner, outer } = sideGrade
+  if (z <= start || Math.abs(x) >= outer) return 0
+  const drop = Math.min(1, (z - start) / (end - start))
+  const edge = Math.min(1, (outer - Math.abs(x)) / (outer - inner))
+  return -southCourt.height * drop * edge
+}
 export function yardGrade(x: number, z: number) {
   const ax = Math.abs(x)
-  if (z >= southCourt.front && z <= southCourt.back && ax <= southCourt.half) return southCourt.height
-  if (z < southCourt.front && z > southApproach.start && ax <= southApproach.half)
-    return (southCourt.height * (z - southApproach.start)) / (southCourt.front - southApproach.start)
+  if (z <= southCourt.back && ax <= southCourt.half) return 0
   if (ax >= southPassage.inner && ax <= southPassage.outer && z > southCourt.back && z <= southMouth)
-    return southCourt.height
-  return 0
+    return 0
+  return groundLevel(x, z)
 }
+export const southPools = pools.map(({ side, x }) => ({
+  side, x, z: 113, bridge: side * (southPassage.inner + southPassage.outer) / 2,
+}))
+export const southTrees = courtTrees.map(([x, z]) => [x, 8 - z])
 export const passages = [northPassage, southPassage]
 export const westCourts = [
   { z: 44, half: 21, near: -220, far: -211 },
   { z: 119, half: 15, near: -212, far: -212 },
   { z: 195, half: 21, near: -211, far: -221 },
 ]
-// Overhead links between neighbouring court wings. Keep the intersecting lanes clear.
+// Closed doors face the paths that terminate at the links.
 export const westLinks = westCourts.slice(1).map((court, i) => {
   const start = westCourts[i].z + westCourts[i].half + 6
   const end = court.z - court.half - 6
-  return { x: -225, z: (start + end) / 2, d: end - start, w: 4.2 }
+  return { x: -225, z: (start + end) / 2, d: end - start, w: 4.2, door: i === 0 ? 82 : 157 }
 })
 export type Footprint = { x: number; z: number; w: number; d: number; floors: number }
 export const buildings: Footprint[] = []
@@ -203,7 +215,6 @@ export const gym = { x: -138, z: -196, w: 92, d: 67 }
 export const gardens: { x: number; z: number; w: number; d: number }[] = []
 for (const s of [-1, 1]) {
   for (const side of [-1, 1]) {
-    if (side < 0) for (const z of [173, 215]) gardens.push({ x: -9.5, z: s * z, w: 3.8, d: 13 })
     for (const x of [24, 45]) gardens.push({ x: side * x, z: s * 232, w: 16, d: 3.4 })
     for (const z of [34, 62]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
     for (const z of [34, 62]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
@@ -268,7 +279,7 @@ export function surface(x: number, z: number) {
     Math.abs(x) < 73 ||
     Math.abs(x + 273) < 5 ||
     Math.abs(x + 204) < 5 ||
-    Math.abs(x + 78) < 5 ||
+    Math.abs(x - spineRoad.x) <= spineRoad.width / 2 ||
     Math.abs(x - 79) < 5
     ? '石板路'
     : '草地'

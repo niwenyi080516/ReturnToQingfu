@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees } from './layout.ts'
+import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -83,7 +83,7 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
     if (!sets.has(tag)) sets.set(tag, [])
     sets
       .get(tag)!
-      .push([x, ground + h * 0.3, z, r, h * 0.72, r * (0.69 + rand() * 0.42), tone, rand() * 6.28])
+      .push([x, ground + yardGrade(x, z) + h * 0.3, z, r, h * 0.72, r * (0.69 + rand() * 0.42), tone, rand() * 6.28])
   }
   function row(
     x: number,
@@ -109,23 +109,8 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
       )
     }
   }
-  for (const { sign: s, front } of campuses) {
+  for (const { sign: s } of campuses) {
     for (const side of [-1, 1]) {
-      if (s > 0)
-        for (const offset of [12, 25]) {
-          const cz = front + offset * s
-          const grade = yardGrade(18 * side, cz)
-          for (const j of [-1, 1]) row(18 * side, cz + j * 3.36, 18, true, grade + 0.52, 0.78, 0.69)
-          for (let i = 0; i < 33; i++)
-            bush(
-              (10 + rand() * 16) * side,
-              cz + rand() * 5 - 2.5,
-              grade + 0.63,
-              1.1 + rand() * 0.66,
-              0.42 + rand() * 1.26,
-              Math.floor(rand() * 5),
-            )
-        }
       if (s > 0) for (const x of [24, 43]) row(side * x, 48 * s, 14, true, 0.22, 1.22, 1.64)
       for (const z of [35, 63, 91]) row(side === 1 ? 92 : 111, z * s, 21, false, 0.08, 2.35, 2.4)
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
@@ -155,7 +140,7 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
       z,
       Math.max(w, d) - 0.9,
       w > d,
-      yardGrade(x, z) + 0.065,
+      0.065,
       Math.min(1.58, Math.min(w, d) * 0.34),
       0.67,
     )
@@ -165,7 +150,7 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
         z + (w > d ? 1.62 : 0),
         Math.max(w, d) - 1.3,
         w > d,
-        yardGrade(x, z) + 0.065,
+        0.065,
         0.83,
         0.48,
       )
@@ -181,7 +166,7 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
     bush(Math.sin(a) * r, -105 + Math.cos(a) * r, 0.26, 0.339, 0.56 + rand() * 0.16, 5)
   }
   for (const side of [-1, 1])
-    for (const [x, z] of [...courtTrees, [10, -111]]) {
+    for (const [x, z] of [...courtTrees, [10, -111], ...southTrees, [10, 119]]) {
       for (let i = 0; i < 18; i++)
         bush(side * x + rand() * 3.69 - 1.84, z + rand() * 2.39 - 1.19, 0.59, 0.61, 0.52, 5)
     }

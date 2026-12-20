@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.8\.3/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.8\.4/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -161,7 +161,7 @@ try {
   await click('保存位置')
   const landing = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
   console.log('宿舍侧上楼到南区中庭', landing)
-  assert(landing.z < southMouth && landing.y === southCourt.height)
+  assert(landing.z < southMouth && landing.y === 0)
   await key('Escape')
   await key('m')
   await click('南区连廊')
@@ -175,10 +175,14 @@ try {
   const door = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
   console.log('穿过南区连廊', door)
   assert(door.z > 80 && door.z < 92 && Math.abs(door.y - yardGrade(door.x, door.z)) < 0.1)
-  for (const [z, oldY, expected] of [[115, 0, southCourt.height], [157, southCourt.height, 0]]) {
+  for (const [x, z, oldY, expectedX, expected] of [
+    [33.25, 123, southCourt.height, 33.25, 0],
+    [33.25, 157, 0, 33.25, -southCourt.height],
+    [-225, 82, 0, -220.9, 0],
+  ]) {
     await click('返回主菜单')
     await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
-      x: 33.25, y: oldY, z, heading: 0, pitch: 0,
+      x, y: oldY, z, heading: 0, pitch: 0,
     })
     await page.reload()
     await click('继续探索')
@@ -186,10 +190,11 @@ try {
     await key('Escape')
     await click('保存位置')
     const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
+    assert.equal(restored.x, expectedX)
     assert.equal(restored.z, z)
     assert.equal(restored.y, expected)
   }
-  console.log('南区中庭、宿舍侧旧存档高度校正通过')
+  console.log('南区中庭、宿舍侧和西楼连廊旧存档校正通过')
   await page.close()
   const m = await launch(true)
   await m.waitForTimeout(800)

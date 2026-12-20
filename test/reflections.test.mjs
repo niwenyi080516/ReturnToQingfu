@@ -59,12 +59,15 @@ test('the extra view is limited to wet cinematic ground shots and restores mater
   camera.position.z = -1
   update()
   assert.equal(calls, 2)
+  camera.position.set(0, -0.9, 157)
+  update()
+  assert.equal(calls, 3)
   assert.equal(current, null)
   assert(mat.visible)
   renderer.render = () => {
     throw Error('draw failed')
   }
-  camera.position.z = 2
+  camera.position.set(0, 1.3, 2)
   assert.throws(() => update(), /draw failed/)
   assert.equal(current, null)
   assert(mat.visible)

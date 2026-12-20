@@ -63,7 +63,7 @@ export function backdrop(scene: T.Scene) {
     new T.PlaneGeometry(4500, 4500).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({ map: farmland }),
   )
-  landscape.position.y = -0.125
+  landscape.position.y = -3
   landscape.receiveShadow = true
   scene.add(landscape)
 

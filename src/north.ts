@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { courtTrees, pools, statue, type Footprint, northPassage, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
+import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
 import { carveStatue } from './sage.ts'
 
@@ -500,7 +500,13 @@ export function northCampus({
       part(g, i % 2 ? '#294c3d' : '#375e46', x, h * (0.29 + i * 0.05), z)
     }
   }
-  function court() {
+  function court(south = false) {
+    const basins = south ? southPools : pools
+    const trees = south ? southTrees : courtTrees
+    const cz = south ? 113.75 : -105.7
+    const depth = south ? 30 : 32
+    const pineZ = south ? 119 : -111
+    const lampZ = south ? 105.8 : -97.8
     const wave = paint(512, 128, (c) => {
       for (let i = 0; i < 1300; i++) {
         c.fillStyle = i % 3 ? '#456977' : '#688490'
@@ -515,20 +521,20 @@ export function northCampus({
       metalness: 0.27,
       roughness: 0.15,
     })
-    attachPools(water, pools)
+    attachPools(water, basins)
     const rock = '#252e33'
-    ground(grey, 0, -105.7, 104, 32, 0.018)
+    ground(grey, 0, cz, 104, depth, 0.018)
     for (let i = -8; i <= 8; i++) {
-      box(edge, i * 6, 0.027, -105.7, 0.27, 0.013, 32)
+      box(edge, i * 6, 0.027, cz, 0.27, 0.013, depth)
     }
-    for (let j = 0; j < 6; j++) box(edge, 0, 0.027, -91 - j * 6, 103, 0.013, 0.24)
-    for (const { side: s, x, z, bridge } of pools) {
-      for (const [u, v] of [...courtTrees, [10, -111]]) {
+    for (let j = 0; j < 6; j++) box(edge, 0, 0.027, south ? 99.5 + j * 5.7 : -91 - j * 6, 103, 0.013, 0.24)
+    for (const { side: s, x, z, bridge } of basins) {
+      for (const [u, v] of [...trees, [10, pineZ]]) {
         box(slate, u * s, 0.18, v, 4.6, 0.36, 3.25, true)
         box(edge, u * s, 0.362, v, 4.68, 0.13, 3.33)
         greenery(u * s, v, 4.26, 2.97, 0.435, true)
       }
-      pine(10 * s, -111, 6.5)
+      pine(10 * s, pineZ, 6.5)
       // Two basalt-lined channels open into the wider end basin at the stone crossing.
       box(rock, x, 0.12, z, 32, 0.21, 4.7)
       box(water, x, 0.229, z, 31.75, 0.055, 4.49)
@@ -542,7 +548,7 @@ export function northCampus({
       ] as const) {
         // Sweep paired edges instead of triangulating a long, nearly collinear
         // outline. Local UVs stay regular even on the straight part of the rill.
-        const length = 20.92
+        const length = Math.abs(bridge) - 14.08
         const strip = new T.BoxGeometry(length, height, width, 80)
         const positions = strip.attributes.position
         for (let i = 0; i < positions.count; i++) {
@@ -560,8 +566,9 @@ export function northCampus({
           0.45,
           z + bend(14.4 + k * 1.62),
         )
-      block(s * 23.39, z, 20.78, 4.72, 0.36)
-      block(s * 40.61, z, 8.78, 4.72, 0.36)
+      const crossing = Math.abs(bridge)
+      block(s * (13 + crossing - 1.22) / 2, z, crossing - 1.22 - 13, 4.72, 0.36)
+      block(s * (45 + crossing + 1.22) / 2, z, 45 - crossing - 1.22, 4.72, 0.36)
       // Graduated treads stay below the player's 22 cm step limit.
       const deck = place('Bridge', bridge, 0, z)
       for (let k = -7; k <= 7; k++) {
@@ -601,12 +608,12 @@ export function northCampus({
           }
         }
       }
-      for (const u of [12.4, 32, 45.5]) {
+      for (const u of [12.4, south ? 30 : 32, 45.5]) {
         const a = u * s
-        box(steel, a, 1.86, -97.8, 0.16, 3.72, 0.16, true)
-        part(new T.CylinderGeometry(0.34, 0.47, 0.143, 18), slate, a, 3.78, -97.8)
-        part(new T.CylinderGeometry(0.42, 0.32, 0.067, 18), '#fff6c6', a, 3.68, -97.8)
-        lamps.push([a, -97.8])
+        box(steel, a, 1.86, lampZ, 0.16, 3.72, 0.16, true)
+        part(new T.CylinderGeometry(0.34, 0.47, 0.143, 18), slate, a, 3.78, lampZ)
+        part(new T.CylinderGeometry(0.42, 0.32, 0.067, 18), '#fff6c6', a, 3.68, lampZ)
+        lamps.push([a, lampZ])
       }
     }
   }

@@ -3,7 +3,7 @@ export type Point = { x: number; y: number; z: number }
 export type Block = { x: number; z: number; w: number; d: number; top: number; bottom: number }
 export type Seat = { x: number; z: number; heading: number }
 export type Input = { right: number; forward: number; run: boolean; low: boolean; up: boolean }
-import { limits, inBounds, yardGrade } from './layout.ts'
+import { limits, inBounds, yardGrade, groundLevel } from './layout.ts'
 export { landmarks, locationName, surface } from './layout.ts'
 import { landmarks } from './layout.ts'
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -66,14 +66,14 @@ export class Walker {
     if (
       ![p.x, p.y, p.z, p.heading, p.pitch].every(Number.isFinite) ||
       !inBounds(p.x, p.z) ||
-      p.y < 0 ||
+      p.y < groundLevel(p.x, p.z) - 0.001 ||
       p.y > 4
     )
       return false
     const under = this.blocks.filter((b) => overlaps(p.x, p.z, b))
     if (
       under.some((b) => b.top > p.y + 0.001 && b.bottom < p.y + 1.79) ||
-      (p.y > 0 && !under.some((b) => Math.abs(b.top - p.y) < 0.001))
+      (p.y > groundLevel(p.x, p.z) + 0.001 && !under.some((b) => Math.abs(b.top - p.y) < 0.001))
     )
       return false
     this.reset()
@@ -124,7 +124,7 @@ export class Walker {
       const m = dt * (i.run ? 36 : 10) * Math.min(5, 1 + this.fly.y / 88)
       this.fly.x = clamp(this.fly.x + dx * m, -460, 400)
       this.fly.z = clamp(this.fly.z + dz * m, -460, 460)
-      this.fly.y = clamp(this.fly.y + (Number(i.up) - Number(i.low)) * m, 1.1, 1020)
+      this.fly.y = clamp(this.fly.y + (Number(i.up) - Number(i.low)) * m, yardGrade(this.fly.x, this.fly.z) + 1.1, 1020)
       return
     }
     if (this.seat) return
@@ -180,7 +180,7 @@ export class Walker {
       this.facing += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt))
       if (this.grounded) this.stride += (this.speed * dt * Math.PI) / stepLength(this.speed, this.crouch)
     }
-    let floor = 0,
+    let floor = groundLevel(this.x, this.z),
       ceiling = Infinity
     for (const b of blocks)
       if (overlaps(this.x, this.z, b)) {

@@ -6,6 +6,8 @@ import {
   dormEntrances,
   hallHeight,
   southCourt,
+  spineRoad,
+  southPools,
   southMouth,
   southFoot,
   yardGrade,
@@ -59,8 +61,8 @@ test('rear passages identify both campuses and do not label the solid walls as e
     assert.equal(locationName(side * 15.6, -113), side < 0 ? '西水院' : '东水院')
     assert.equal(locationName(side * 33.25, 153), '南区' + suffix)
     assert.equal(yardGrade(side * 33.25, -145), 0)
-    for (const z of [117, 129, 133.5, southMouth]) assert.equal(yardGrade(side * 33.25, z), southCourt.height)
-    for (const z of [southFoot, 153, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), 0)
+    for (const z of [117, 129, 133.5, southMouth]) assert.equal(yardGrade(side * 33.25, z), 0)
+    for (const z of [southFoot, 153, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), -southCourt.height)
     for (const x of [23.5, 46]) {
       const wing = buildings.find((b) => b.x === side * x && b.z > 129)
       assert.equal(wing.z - wing.d / 2, southCourt.back)
@@ -145,4 +147,23 @@ test('landmarks are unique and in the playable area', () => {
     const p = landmarks.find((l) => l.name === name)
     assert.equal(locationName(p.x, p.z), name)
   }
+})
+
+test('front arch and twin water gardens stay level above the south dorms', () => {
+  assert.equal(spineRoad.width, 4)
+  for (const x of [-9, 0, 9, 33]) {
+    for (let z = 68; z <= 128; z++) assert.equal(yardGrade(x, z), 0)
+  }
+  assert.equal(southPools.length, 2)
+  for (const basin of southPools) {
+    assert.equal(yardGrade(basin.x, basin.z), 0)
+    assert.equal(basin.bridge, basin.side * 33.25)
+  }
+  for (const x of [spineRoad.x, 79]) {
+    assert.equal(yardGrade(x, 104), 0)
+    assert.equal(yardGrade(x, 142), -southCourt.height)
+    for (let z = 108; z < 129; z++) assert(yardGrade(x, z) > yardGrade(x, z + 1))
+  }
+  for (const s of [-1, 1])
+    for (let z = 162; z <= 226; z++) assert.equal(surface(-9.5, s * z), '石板路')
 })

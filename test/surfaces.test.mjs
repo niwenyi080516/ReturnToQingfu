@@ -24,13 +24,12 @@ test('a window has one stable seed and physical dimensions on either side of a c
 })
 
 test('the south court stays lit while fixtures on either grade cast contact shadows', () => {
-  const h = southCourt.height
-  const platform = { x: 0, z: 113, w: 80, d: 24, bottom: 0, top: h }
+  const platform = { x: 0, z: 113, w: 80, d: 24, bottom: -southCourt.height, top: 0 }
   const blocks = [
     platform,
-    ...[-1, 1].map((sign) => {
-      const bottom = sign > 0 ? h : 0
-      return { x: 10, z: 113 * sign, w: 2, d: 2, bottom, top: bottom + 1 }
+    ...[113, 157].map((z) => {
+      const bottom = z === 113 ? 0 : -southCourt.height
+      return { x: 10, z, w: 2, d: 2, bottom, top: bottom + 1 }
     }),
   ]
   const { data, width } = siteLight(blocks, [[0, 113]]).image
@@ -39,5 +38,5 @@ test('the south court stays lit while fixtures on either grade cast contact shad
   assert.equal(read(0, 113, 0), 0)
   assert(read(0, 113, 1) > 200)
   assert(read(10, 113, 0) > 100)
-  assert.equal(read(10, 113, 0), read(10, -113, 0))
+  assert.equal(read(10, 113, 0), read(10, 157, 0))
 })

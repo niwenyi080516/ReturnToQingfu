@@ -15,8 +15,10 @@ import {
   westLinks,
   heritageGate,
   pools,
+  southPools,
+  southTrees,
+  spineRoad,
   passages,
-  southCourt,
   yardGrade,
   statue,
 } from './layout.ts'
@@ -78,10 +80,15 @@ if (custom && Object.keys(defaults).every((action) => validCode.test(custom[acti
 }
 let saved = load('position-layout')
 if (saved && !player.restore(saved)) {
-  // Revalidate pre-0.8.3 saves after swapping the high and low sides of the south link.
-  const oldCourt = saved.z >= southCourt.front && saved.z <= southCourt.back && saved.y === 0
-  const oldYard = saved.z >= 138 && saved.z <= 240 && Math.abs(saved.x) <= 70 && saved.y === southCourt.height
-  if (oldCourt || oldYard) saved = { ...saved, y: yardGrade(saved.x, saved.z) }
+  // Only migrate a formerly valid elevation within the rebuilt south precinct.
+  if (saved.z > 83 && saved.z <= 245 && Math.abs(saved.x) <= 88 && saved.y >= 0 && saved.y <= 4)
+    saved = { ...saved, y: yardGrade(saved.x, saved.z) }
+  // A save made beneath an old open link resumes on the nearer doorstep.
+  for (const link of westLinks) {
+    const dx = saved.x - link.x
+    if (Math.abs(dx) < link.w / 2 + 0.75 && Math.abs(Math.abs(saved.z) - link.z) < link.d / 2)
+      saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
+  }
   if (!player.restore(saved)) saved = null
 }
 player.reset()
@@ -413,14 +420,17 @@ function map() {
   }
   for (const { sign, front } of campuses) {
     rect(0, front, 30, 8, '#ab977c')
-    for (const link of westLinks) rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
-    for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
-    for (const side of [-1, 1]) {
-      if (sign < 0) continue
-      for (const offset of [13, 26]) rect(side * 18, front + offset * sign, 20, 9, '#7d995a')
+    for (const link of westLinks) {
+      rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
+      for (const side of [-1, 1]) rect(link.x + side * link.w / 2, sign * link.door, 0.9, 3, '#51473e')
     }
+    for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
+    if (sign > 0)
+      for (const side of [-1, 1])
+        for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
-  for (const x of [-290, 79, -78, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
+  rect(spineRoad.x, 0, spineRoad.width, 492, '#8a939a')
+  for (const x of [-290, 79, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
   rect(-138, -158, 100, 10, '#f5e6ce')
   rect(-70, 0, 500, 15, '#89918c')
@@ -442,10 +452,10 @@ function map() {
   rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
   rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
   for (const z of [-120, -98]) rect(71, z, 6.6, 18, '#b38b61')
-  for (const pool of pools) {
+  for (const pool of [...pools, ...southPools]) {
     rect(pool.x, pool.z, 32, 5, '#447881')
     rect(pool.bridge, pool.z, 2.2, 6, '#eae2ce')
-    rect(pool.side * 36, -50, 48, 4, '#d29c53')
+    if (pool.z < 0) rect(pool.side * 36, -50, 48, 4, '#d29c53')
   }
   c.beginPath()
   c.arc(statue.x, statue.z, statue.radius, 0, Math.PI * 2)
@@ -785,7 +795,7 @@ function view(dt: number) {
       const limit = zoom * armFraction(anchor, end, world.blocks)
       arm = Math.min(limit, T.MathUtils.damp(arm, limit, 10, dt))
       camera.position.copy(anchor).addScaledVector(forward, -arm)
-      camera.position.y = Math.max(0.16, camera.position.y)
+      camera.position.y = Math.max(yardGrade(camera.position.x, camera.position.z) + 0.16, camera.position.y)
       hero.root.visible = arm > 0.54
     }
   }

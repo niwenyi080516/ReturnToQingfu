@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { yardGrade } from './layout.ts'
 
 // A shallow puddle plane is shared by the plazas and roads. Its reflected
 // camera uses the original frustum with an oblique near plane at ground level.
@@ -31,6 +32,7 @@ export function reflectionView(source: T.PerspectiveCamera, mirror: T.Perspectiv
 export function wetPavement() {
   const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, minFilter: T.LinearFilter })
   const virtual = new T.PerspectiveCamera()
+  const planeY = { value: 0 }
   const wet = { value: 0 },
     strength = { value: 0 }
   const transform = { value: new T.Matrix4() }
@@ -45,14 +47,14 @@ export function wetPavement() {
     m.onBeforeCompile = (shader, renderer) => {
       before.call(m, shader, renderer)
       Object.assign(shader.uniforms, {
-        damp: wet,
+        damp: wet, planeY,
         reflectionIntensity: strength,
         reflectionView: transform,
         reflected: { value: target.texture },
       })
       shader.fragmentShader =
         `
-        uniform float damp,reflectionIntensity;
+        uniform float damp,reflectionIntensity,planeY;
         uniform sampler2D reflected;
         uniform mat4 reflectionView;
       ` +
@@ -74,12 +76,12 @@ export function wetPavement() {
             '#include <opaque_fragment>',
             `
         if(damp>.0 && reflectionIntensity>.001){
-          vec4 pos=reflectionView*vec4(vSite.x,0.,vSite.z,1.);
+          vec4 pos=reflectionView*vec4(vSite.x,planeY,vSite.z,1.);
           vec2 uv=.5+.5*pos.xy/max(.01,pos.w);
           vec2 grad=(wetNoise-.5);
           uv+=grad*vec2(.003,.012)*(.7+.5*(1.-puddle));
           float dist=length(cameraPosition-vSite);
-          float facing=clamp(cameraPosition.y/max(.1,dist),0.,1.);
+          float facing=clamp((cameraPosition.y-planeY)/max(.1,dist),0.,1.);
           float fresnel=.055+.77*pow(1.-facing,4.);
           float spread=.0011+.007*(1.-puddle);
           vec3 mirror=.4*texture2D(reflected,uv).rgb;
@@ -87,7 +89,7 @@ export function wetPavement() {
             vec2 off=vec2(.25,1.)*spread*float(j);
             mirror+=.2*texture2D(reflected,uv+off).rgb+.1*texture2D(reflected,uv-off*2.6).rgb;
           }
-          float amount=reflectionIntensity*fresnel*(.18+.76*puddle)*(1.-smoothstep(48.,105.,dist));
+          float amount=(1.-smoothstep(.1,.6,abs(vSite.y-planeY)))*reflectionIntensity*fresnel*(.18+.76*puddle)*(1.-smoothstep(48.,105.,dist));
           outgoingLight=mix(outgoingLight,min(mirror,vec3(4.)),amount);
         }
         #include <opaque_fragment>`,
@@ -105,21 +107,21 @@ export function wetPavement() {
       basins.push(new T.Box3().setFromCenterAndSize(new T.Vector3(x,waterline,z), new T.Vector3(32,.08,4.6)))
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
-        waterClock, reflectionIntensity: strength, reflected: {value: target.texture},
+        poolCenter: { value: pools[0].z }, waterClock, reflectionIntensity: strength, reflected: {value: target.texture},
         reflectionView: transform, rainy: wet,
       })
       shader.vertexShader = 'varying vec3 vPool;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\n vPool=(modelMatrix * vec4(position,1.)).xyz;')
       shader.fragmentShader = `
         varying vec3 vPool;
-        uniform float waterClock,reflectionIntensity,rainy;
+        uniform float poolCenter,waterClock,reflectionIntensity,rainy;
         uniform sampler2D reflected;
         uniform mat4 reflectionView;
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
         vec2 q=vPool.xz;
         vec2 smallWave=vec2(sin(q.x*12.4+q.y*3.5+waterClock*1.8),sin(q.y*17.-q.x*4.3+waterClock*1.15));
         vec2 ripple=smallWave + .38*vec2(cos(q.y*39.+waterClock*2.),sin(q.x*35.-waterClock*3.));
-        float edge=1.-smoothstep(1.91,2.25,abs(q.y+105.));
+        float edge=1.-smoothstep(1.91,2.25,abs(q.y-poolCenter));
         outgoingLight*=.54+.4*edge+.12*smallWave.x*smallWave.y;
         if(reflectionIntensity>.001 && vPool.y>.25) {
           vec4 p=reflectionView*vec4(q.x,mix(.2565,0.,rainy),q.y,1.);
@@ -140,7 +142,8 @@ export function wetPavement() {
   function update(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera, cinema: boolean) {
     strength.value = 0
     // Reuse one reflection pass. Rain uses the plaza plane for both surfaces.
-    const height = wet.value ? 0 : waterline
+    const height = wet.value ? yardGrade(camera.position.x, camera.position.z) : waterline
+    planeY.value = height
     const allow = cinema && camera.position.y < 24 && camera.position.y > height + 0.08
     if (allow) {
       camera.updateMatrixWorld()
