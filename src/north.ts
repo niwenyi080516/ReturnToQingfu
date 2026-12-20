@@ -503,8 +503,8 @@ export function northCampus({
   function court(south = false) {
     const basins = south ? southPools : pools
     const trees = south ? southTrees : courtTrees
-    const cz = south ? 113.75 : -105.7
-    const depth = south ? 30 : 32
+    const cz = south ? (southCourt.front + southCourt.back) / 2 : -105.7
+    const depth = south ? southCourt.back - southCourt.front - 0.5 : 32
     const pineZ = south ? 119 : -111
     const lampZ = south ? 105.8 : -97.8
     const wave = paint(512, 128, (c) => {
@@ -527,7 +527,7 @@ export function northCampus({
     for (let i = -8; i <= 8; i++) {
       box(edge, i * 6, 0.027, cz, 0.27, 0.013, depth)
     }
-    for (let j = 0; j < 6; j++) box(edge, 0, 0.027, south ? 99.5 + j * 5.7 : -91 - j * 6, 103, 0.013, 0.24)
+    for (let j = 0; j < (south ? 7 : 6); j++) box(edge, 0, 0.027, south ? southCourt.front + 1 + j * 6.1 : -91 - j * 6, 103, 0.013, 0.24)
     for (const { side: s, x, z, bridge } of basins) {
       for (const [u, v] of [...trees, [10, pineZ]]) {
         box(slate, u * s, 0.18, v, 4.6, 0.36, 3.25, true)
@@ -661,8 +661,12 @@ export function northCampus({
     for (const x of [-36, 36]) ground(grey, x, sign * 50, 53, 32, 0.015)
     for (const { x, z, length, width, angle } of yellowPaths) {
       if (Math.sign(z) !== sign) continue
-      const y = angle ? 0.024 + Math.sign(angle) * 0.001 : 0.033
-      ground(slate, x, z, length + (angle ? 0 : 0.1), width + 0.45, y - 0.0025, angle)
+      const y = angle ? 0.032 + Math.sign(angle) * 0.005 : 0.047
+      // Only draw the two kerbs. A second full plane under the bricks shimmered from above.
+      for (const side of [-1, 1]) {
+        const offset = side * (width / 2 + 0.11)
+        ground(slate, x + Math.sin(angle) * offset, z + Math.cos(angle) * offset, length, 0.22, y, angle)
+      }
       ground(pavers, x, z, length, width, y, angle)
     }
     if (sign > 0) return

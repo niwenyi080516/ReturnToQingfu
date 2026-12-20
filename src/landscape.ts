@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach, onYellowPath } from './layout.ts'
+import { campuses, westCourts, fields, buildings, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach, onYellowPath } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -79,7 +79,8 @@ export function shrubLayout() {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
     if (clearApproach(x, z, r + 0.48)) return
-    if (z > 0 && onYellowPath(x, z, r + 0.24)) return
+    if (onYellowPath(x, z, r + 0.24)) return
+    if (buildings.some(b => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return
     const tag = Math.floor((x + 60) / 110) + '/' + Math.floor(z / 110)
     if (!sets.has(tag)) sets.set(tag, [])
     sets
@@ -112,21 +113,19 @@ export function shrubLayout() {
   }
   for (const { sign: s } of campuses) {
     for (const side of [-1, 1]) {
-      for (const z of [35, 63, 91]) row(side === 1 ? 92 : 111, z * s, 21, false, 0.08, 2.35, 2.4)
+      if (s < 0) {
+        for (const [u,v] of [[22,45],[27,52],[33,39],[41,41],[43,59],[55,53],[59,47]])
+          row(side * u, -v, 4.8, true, .04, 1.16, .55)
+      }
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
-      if (s > 0)
-        for (const z of [34, 43, 54, 64])
-          for (const x of [18, 27, 36, 45, 54, 63])
-            bush(side * x, s * z, 0.02, 1.35, 0.42, Math.floor(rand() * 4))
     }
     for (const { z, half } of westCourts) {
-      for (const side of [-1, 1])
-        row(-234, s * (z + side * Math.min(half - 7, 8)), 32, true, 0.02, 1.18, 0.83)
+      if (half > 16) row(-237, s * (z + 10), 25, true, 0.02, 1.1, 0.63)
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
     for (const x of [-246, -111, 66]) row(x, s * 15, x === -111 ? 154 : 48, true, 0.01, 1, 0.8)
-    for (const z of [54, 121, 193]) row(85, s * z, 55, false, 0.01, 1.34, 1.76)
-    row(-270, s * 134, 210, false, 0, 0.94, 0.71)
+    for (const z of [121, 193]) row(85, s * z, 55, false, 0.01, 1.34, 1.76)
+    row(-277, s * 134, 210, false, 0, 1.6, 1.25)
     row(-88, s * 242, 366, true, 0, 1.4, 0.92)
     if (s === -1) {
       row(-199, -32, 11, false, 0, 0.85, 0.83)

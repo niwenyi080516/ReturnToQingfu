@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.9\.1/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.9\.2/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -183,10 +183,11 @@ try {
   const door = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
   console.log('穿过南区连廊', door)
   assert(door.z > 80 && door.z < 92 && Math.abs(door.y - yardGrade(door.x, door.z)) < 0.1)
-  for (const [x, z, oldY, expectedX, expected] of [
+  for (const [x, z, oldY, expectedX, expected, expectedZ = z] of [
     [33.25, 123, southCourt.height, 33.25, 0],
     [33.25, 157, 0, 33.25, -southCourt.height],
-    [-225, 82, 0, -220.9, 0],
+    [-225, 82, 0, -217.5, 0],
+    [32, 77, 0, 32, 0, 65.8],
   ]) {
     await click('返回主菜单')
     await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
@@ -199,7 +200,7 @@ try {
     await click('保存位置')
     const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
     assert.equal(restored.x, expectedX)
-    assert.equal(restored.z, z)
+    assert.equal(restored.z, expectedZ)
     assert.equal(restored.y, expected)
   }
   console.log('南区中庭、宿舍侧和西楼连廊旧存档校正通过')

@@ -149,11 +149,19 @@ const program = await build({
       from:{x:-9.5,z:sign*161,heading:sign>0?Math.PI:0},steps:1330,ok:p=>sign*p.z>225})
     for(const x of [-9,9])routes.push({name:'Level front passage '+x,
       from:{x,z:72,heading:Math.PI},steps:720,check:p=>{if(p.y!==0)throw Error('Uneven arch '+p.z)},ok:p=>p.z>106})
-    for(const {x,z,angle} of yellowPaths.filter(path=>path.z>0)){
+    for(const {x,z,angle,length} of yellowPaths.filter(path=>path.z>0)){
       const dx=Math.cos(angle), dz=-Math.sin(angle)
-      routes.push({name:'South yellow path '+x+' '+angle,
-        from:{x:x-21*dx,z:z-21*dz,heading:Math.atan2(dx,-dz)},steps:860,
-        ok:p=>Math.hypot(p.x-(x+21*dx),p.z-(z+21*dz))<3 && p.y===0})
+      for(const dir of [-1,1]){
+        const half=length/2-.6
+        routes.push({name:'South yellow path '+x+' '+angle+' '+dir,
+          from:{x:x-dir*half*dx,z:z-dir*half*dz,y:0,heading:Math.atan2(dir*dx,-dir*dz)},
+          steps:Math.ceil(half*2*120/6)+15,
+          ok:p=>Math.hypot(p.x-(x+dir*half*dx),p.z-(z+dir*half*dz))<2 && p.y===0})
+      }
+    }
+    for (const dir of [-1,1]) {
+      routes.push({name:'South open forecourt '+dir,from:{x:-58*dir,z:33.5,y:0,heading:dir*Math.PI/2},
+        steps:2400,ok:p=>dir*p.x>57 && p.y===0})
     }
     // Test both directions at the former doors and on the bridge centreline.
     // A second, independent ray check catches leftover glass or facade geometry.

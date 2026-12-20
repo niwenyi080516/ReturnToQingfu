@@ -26,6 +26,7 @@ import {
   frontageBeds,
   onYellowPath,
   yellowPaths,
+  plazaTrees,
   inBounds,
   landmarks,
   locationName,
@@ -212,4 +213,22 @@ test('both plazas share the same straight and diagonal yellow paving', () => {
     assert.equal(surface(x, z), '石板路')
     assert.equal(locationName(x, z), path.z < 0 ? '黄砖林荫路' : '南区黄砖路')
   }
+})
+
+test('south entrance is paved and the teaching wings meet the planted plaza edge', () => {
+  const south = campuses.find(c => c.sign === 1)
+  for (const side of [-1, 1]) {
+    for (const [x, z] of plazaTrees) {
+      assert(z > 36)
+      assert(!onYellowPath(x * side, z, 1.15), JSON.stringify([x,z]))
+    }
+    for (let x = 12; x <= 62; x++)
+      for (let z = 27; z <= 36; z++) assert.equal(surface(x * side, z), '石板路')
+    for (const x of [20, 40, 55]) {
+      const bed = gardens.find(g => Math.abs(x * side - g.x) < g.w/2 && g.z > 60 && g.z < 75)
+      const gap = south.front - south.depth/2 - (bed.z + bed.d/2)
+      assert(gap >= 1.5 && gap <= 3)
+    }
+  }
+  assert.equal(south.front + south.depth/2, southCourt.front)
 })

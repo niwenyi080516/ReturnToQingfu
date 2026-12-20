@@ -13,6 +13,7 @@ import {
   fields,
   gym,
   gardens,
+  terraces,
   yellowPaths,
   campuses,
   westCourts,
@@ -93,6 +94,9 @@ if (saved && !player.restore(saved)) {
     if (Math.abs(dx) < link.w / 2 + 0.75 && Math.abs(Math.abs(saved.z) - link.z) < link.d / 2)
       saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
   }
+  // The front wings now cover part of the old open plaza.
+  if (saved.z >= 72 && saved.z <= 91 && Math.abs(saved.x) <= 67)
+    saved = { ...saved, z: 65.8, y: 0 }
   if (!player.restore(saved)) saved = null
 }
 player.reset()
@@ -428,13 +432,14 @@ function map() {
       rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
       for (const side of [-1, 1]) rect(link.x + side * link.w / 2, sign * link.door, 0.9, 3, '#51473e')
     }
-    for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
+    for (const c of westCourts) rect(-231, sign * c.z, 52, 2 * c.half - 12, '#f5e6ce')
     if (sign > 0)
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
   rect(spineRoad.x, 0, spineRoad.width, 492, '#8a939a')
   for (const x of [-290, 79, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
+  for (const t of terraces) rect(t.x, t.z, t.w, t.d, '#d1bb99')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
   rect(-138, -158, 100, 10, '#f5e6ce')
   rect(-70, 0, 500, 15, '#89918c')

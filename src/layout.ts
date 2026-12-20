@@ -16,6 +16,15 @@ export const courtTrees = [
 ]
 export const pools = [-1, 1].map((side) => ({ side, x: side * 29, z: -105, bridge: side * 35 }))
 export const flagCourt = { name: '北区升旗台', x: -195.8, z: -92, w: 6.4, d: 11.2 }
+// Separate tree pits inside the south plaza. Leave the gate apron open.
+export const plazaTrees = [
+  [27, 38], [34, 38], [41, 38], [48, 38],
+  [15, 43], [34, 44], [39, 44], [56, 43], [61, 45],
+  [18, 46], [23, 46], [49, 46],
+  [18, 55], [23, 54], [50, 54], [58, 55],
+  [34, 56], [39, 56], [61, 59],
+  [26, 61], [33, 61], [42, 61], [49, 62],
+]
 export const yellowPaths = [-1, 1].flatMap((sign) =>
   [-36, 36].flatMap((x) => [
     { x, z: sign * 50, length: 55.4, width: 3.03, angle: -0.519 },
@@ -67,13 +76,13 @@ export const fields = [
 // The school's sports centre lists six basketball courts and one tennis court.
 // Their allocation between the two visible banks is an estimate.
 export const courts = [
-  ...[-187, -166, -145, -113].map((x) => ({ x, z: 41, w: 17, d: 31, tennis: false })),
+  ...[-184, -164, -144, -124].map((x) => ({ x, z: 41, w: 17, d: 31, tennis: false })),
   ...[-133, -101].map((z) => ({ x: -101, z, w: 17, d: 31, tennis: false })),
   { x: -101, z: -67, w: 18, d: 36, tennis: true },
 ]
 export const campuses = [
-  { sign: -1, front: -82, rear: -129, floors: 4, gap: 11.5, span: 64, returnDepth: 25 },
-  { sign: 1, front: 91, rear: 135.5, floors: 4, gap: 14, span: 66, returnDepth: 30.5 },
+  { sign: -1, front: -82, depth: 15, rear: -129, floors: 4, gap: 11.5, span: 64, returnDepth: 25 },
+  { sign: 1, front: 81.5, depth: 17, rear: 135.5, floors: 4, gap: 12, span: 66, returnDepth: 39 },
 ]
 // Through routes behind each court. The north opening follows the facade bays.
 const northBay = (2 * campuses[0].span) / 30
@@ -87,7 +96,7 @@ export const northPassage = {
   d: 13,
 }
 // From the dorms (-Z), climb one flight to the link, then cross level into the court.
-export const southCourt = { half: 54, front: 98.5, back: campuses[1].rear - 6.5, height: 2.48 }
+export const southCourt = { half: 54, front: campuses[1].front + campuses[1].depth / 2, back: campuses[1].rear - 6.5, height: 2.48 }
 export const southPassage = {
   inner: 28.5,
   outer: 38,
@@ -135,39 +144,44 @@ export const southPools = pools.map(({ side, x }) => ({
 export const southTrees = courtTrees.map(([x, z]) => [x, 8 - z])
 export const passages = [northPassage, southPassage]
 export const westCourts = [
-  { z: 44, half: 21, near: -220, far: -211 },
-  { z: 119, half: 15, near: -212, far: -212 },
-  { z: 195, half: 21, near: -211, far: -221 },
+  { z: 44, half: 21, near: -223, far: -209 },
+  { z: 119, half: 15, near: -210, far: -210 },
+  { z: 197, half: 22, near: -209, far: -223 },
 ]
 // Closed doors face the paths that terminate at the links.
 export const westLinks = westCourts.slice(1).map((court, i) => {
   const start = westCourts[i].z + westCourts[i].half + 6
   const end = court.z - court.half - 6
-  return { x: -225, z: (start + end) / 2, d: end - start, w: 4.2, door: i === 0 ? 82 : 157 }
+  return { x: -225, z: (start + end) / 2, d: end - start, w: 11, door: i === 0 ? 82 : 157 }
 })
 export type Footprint = { x: number; z: number; w: number; d: number; floors: number }
 export const buildings: Footprint[] = []
 function add(x: number, z: number, w: number, d: number, floors: number) {
   buildings.push({ x, z, w, d, floors })
 }
-for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campuses) {
+for (const { sign: s, floors: n, front, depth: frontDepth, rear, span, gap, returnDepth } of campuses) {
   // Continuous wings with a set-back outer return and inward-facing end bay.
   for (const side of [-1, 1]) {
-    add((side * (span + gap)) / 2, front, span - gap, 15, n)
+    add((side * (span + gap)) / 2, front, span - gap, frontDepth, n)
     if (s < 0) {
       add(side * (span - 6), (rear + 6.5 + front - 7.5) / 2, 12, front - rear - 14, n)
       add(side * 15.6, -118, 10, 9, 5)
       continue
     }
-    add(side * (span - 6), front + s * (7.5 + returnDepth / 2), 12, returnDepth, n)
+    add(side * (span - 6), southCourt.front + returnDepth / 2, 12, returnDepth, n)
     // Both wings start flush with the courtyard facade and project toward the dorms.
     const tip = rear + 14
     const depth = tip - southCourt.back
     const mid = southCourt.back + depth / 2
+    add(side * 60, southCourt.back + 5, 12, 10, n)
     add(side * 46, mid, 16, depth, n)
     add(side * 23.5, mid, 10, depth, n)
   }
-  add(0, rear, s < 0 ? span * 2 : 37, 13, n)
+  // The middle of each rear elevation projects past the two passage mouths.
+  if (s < 0) {
+    add(0, rear, span * 2, 13, n)
+    add(0, rear - 11.5, 54, 10, n)
+  } else add(0, southCourt.back + 11, 37, 22, n)
   // Three open courts per side in the west-facing aerial. Separate the
   // wings at the spine so roofs no longer pass through each other.
   for (const { z, half, near, far } of westCourts) {
@@ -182,14 +196,14 @@ for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campus
 }
 // Align each entrance with its own facade, including the lower southern wing.
 export const backHalls = [
-  { x: -39, z: -217, w: 51, d: 22, floors: 5 },
-  { x: 36, z: -216, w: 67, d: 25, floors: 5 },
-  { x: 36, z: -172, w: 68, d: 24, floors: 5 },
-  { x: -42, z: -174, w: 48, d: 21, floors: 2 },
-  { x: -43, z: 214, w: 49, d: 23, floors: 4 },
-  { x: 34, z: 219, w: 70, d: 21, floors: 5 },
-  { x: 34, z: 174, w: 70, d: 21, floors: 5 },
-  { x: -43, z: 174, w: 49, d: 18, floors: 2 },
+  { x: -40, z: -218, w: 56, d: 23, floors: 5 },
+  { x: 35, z: -217, w: 72, d: 25, floors: 5 },
+  { x: 35, z: -175, w: 72, d: 22, floors: 5 },
+  { x: -42, z: -174.5, w: 49, d: 19, floors: 2 },
+  { x: -41, z: 216, w: 55, d: 24, floors: 4 },
+  { x: 35, z: 218, w: 72, d: 24, floors: 5 },
+  { x: 35, z: 173, w: 72, d: 23, floors: 5 },
+  { x: -42, z: 173, w: 50, d: 20, floors: 2 },
 ]
 // Measure the entrance court from each dorm's end wall using its own window spacing.
 // Its one open volume reaches exactly two of the dorm facade's storeys.
@@ -235,39 +249,60 @@ for (const hall of diningHalls) landmarks.push({ name: hall.name, x: -13, z: hal
 for (const { name, z } of fieldLinks) landmarks.push({ name, z, x: spineRoad.x, heading: -Math.PI / 2 })
 landmarks.push(roseWalk)
 // Low eastern courtyard, shown separately from the two main quadrangles.
-add(181, -89, 87, 13, 3)
-add(142, -69, 12, 30, 3)
-add(174, -37, 59, 13, 3)
-add(214, -57, 14, 31, 3)
-export const gym = { x: -138, z: -196, w: 92, d: 67 }
+add(172, -95, 82, 13, 3)
+add(137.5, -72.5, 13, 32, 3)
+add(150, -54.5, 12, 19, 3)
+add(178, -38.5, 76, 13, 3)
+add(205, -57, 21, 24, 1)
+export const gym = { x: -138, z: -195, w: 94, d: 65 }
+// Areas distinguishable in the 50 m crops, registered to the street and tracks.
+// The pale stepped surfaces by the east gardens have uncertain heights.
+export const terraces = [
+  {x: 102, z: -42, w: 34, d: 42}, {x: 98, z: -72, w: 26, d: 18},
+  {x: 93, z: -86, w: 16, d: 10}, {x: 102, z: 44, w: 34, d: 46},
+  {x: 104, z: 75, w: 29, d: 16}, {x: 105, z: 88, w: 19, d: 10},
+]
 // Low, walkable planting islands in the open apron, with gaps for all
 // existing doors, crossings and links between the quadrangles.
 export const gardens: { x: number; z: number; w: number; d: number }[] = []
 for (const s of [-1, 1]) {
   for (const side of [-1, 1]) {
     for (const x of [24, 45]) gardens.push({ x: side * x, z: s * 232, w: 16, d: 3.4 })
-    for (const z of s < 0 ? [34, 62] : [31, 69]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
-    for (const z of s < 0 ? [34, 62] : [31, 69]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
-    if (side > 0) for (const j of [1, -1]) gardens.push({ x: 91.8, z: s * (177 + j * 32), w: 6, d: 47 })
+    // South gate opens directly onto paving. Planting on that side is confined
+    // to individual tree pits further inside the fans of yellow paths.
+    for (const z of s < 0 ? [32, 69] : [69]) {
+      gardens.push({ x: side * 46, z: s * z, w: 30, d: 4 })
+      gardens.push({ x: side * 21, z: s * z, w: 14, d: 4 })
+    }
   }
-  for (const z of [129, 168, 208]) gardens.push({ x: 111, z: s * z, w: 16, d: 29 })
+  // The inner western courts are paved. The planted pockets face the links.
+  for (const link of westLinks)
+    for (const dz of [-6, 6])
+      gardens.push({ x: -248, z: s * (link.door + dz), w: 25, d: 4 })
+  for (const z of [26, 216]) gardens.push({ x: -216, z: s * z, w: 9, d: 8 })
 }
+for (const x of [94, 112]) {
+  for (const z of [-212, -178]) gardens.push({ x, z, w: 12, d: 26 })
+  gardens.push({ x, z: 116, w: 14, d: 24 })
+}
+for (const x of [-59, -45, 45, 59]) gardens.push({ x, z: 152, w: 10, d: 4 })
+gardens.push({x: 93, z: 192, w: 5, d: 66}, {x: -102, z: 42, w: 12, d: 31})
 // Leave a paved gap between the bed and the facade. Break the beds at the doors.
 export const frontageBeds = [
-  { from: -61, to: -47, wall: -206, side: 1 },
-  { from: -32, to: -12, wall: -206, side: 1 },
-  { from: -63, to: -48, wall: -163.5, side: 1 },
-  { from: -36, to: -21, wall: -163.5, side: 1 },
-  { from: 5, to: 29, wall: -160, side: 1 },
-  { from: 43, to: 66, wall: -160, side: 1 },
+  { from: -64, to: -47, wall: -206.5, side: 1 },
+  { from: -33, to: -15, wall: -206.5, side: 1 },
+  { from: -64, to: -48, wall: -165, side: 1 },
+  { from: -36, to: -21, wall: -165, side: 1 },
+  { from: 3, to: 29, wall: -164, side: 1 },
+  { from: 41, to: 67, wall: -164, side: 1 },
   ...[-1, 1].flatMap((side) => [
-    { from: Math.min(side * 6, side * 28), to: Math.max(side * 6, side * 28), wall: -135.5, side: -1 },
+    { from: Math.min(side * 6, side * 26), to: Math.max(side * 6, side * 26), wall: -145.5, side: -1 },
     { from: Math.min(side * 41, side * 61), to: Math.max(side * 41, side * 61), wall: -135.5, side: -1 },
   ]),
   { from: -64, to: -49, wall: 183, side: 1 },
   { from: -37, to: -24, wall: 183, side: 1 },
-  { from: -61, to: -49, wall: 202.5, side: -1 },
-  { from: -37, to: -28, wall: 202.5, side: -1 },
+  { from: -61, to: -49, wall: 204, side: -1 },
+  { from: -37, to: -28, wall: 204, side: -1 },
 ].map(({ from, to, wall, side }) => {
   const d = wall > 0 ? 2.1 : 2.7
   const gap = 2.3
@@ -312,6 +347,7 @@ export function locationName(x: number, z: number) {
   return area + (Math.abs(z) < 151 ? '教学楼' : '后院')
 }
 export function surface(x: number, z: number) {
+  if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (clearApproach(x, z, 0)) return '石板路'
   if (onYellowPath(x, z)) return '石板路'
   if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
@@ -330,7 +366,7 @@ export function surface(x: number, z: number) {
       Math.abs(z - heritageGate.z) < heritageGate.d / 2) ||
     westLinks.some((l) => Math.abs(x - l.x) < l.w / 2 && Math.abs(az - l.z) < l.d / 2) ||
     (az > 9 && az < 29 && x > -279 && x < 115) ||
-    (x < -200 && westCourts.some((c) => Math.abs(az - c.z) < 4.5)) ||
+    (x >= -255 && x < -204 && westCourts.some((c) => Math.abs(az - c.z) < c.half - 6)) ||
     Math.abs(az - 82) < 4 ||
     Math.abs(az - 157) < 4 ||
     Math.abs(az - 237) < 4 ||
