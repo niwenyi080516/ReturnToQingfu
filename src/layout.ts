@@ -138,7 +138,27 @@ export const backHalls = [
   { x: 34, z: 174, w: 70, d: 21, floors: 5 },
   { x: -43, z: 174, w: 49, d: 18, floors: 2 },
 ]
-buildings.push(...backHalls)
+// Each dining room occupies the full shared span between the inner dorm walls.
+// Its one open volume reaches exactly two of the dorm facade's storeys.
+export const hallHeight = (floors: number) => floors * 3.68 + 0.78
+export const diningHalls = [-1, 1].map((sign) => {
+  const [a, b] = backHalls.filter((h) => h.x > 0 && Math.sign(h.z) === sign).sort((a, b) => a.z - b.z)
+  const left = Math.max(a.x - a.w / 2, b.x - b.w / 2),
+    right = Math.min(a.x + a.w / 2, b.x + b.w / 2)
+  const near = a.z + a.d / 2,
+    far = b.z - b.d / 2
+  return {
+    name: sign < 0 ? '北区食堂' : '南区食堂',
+    x: (left + right) / 2,
+    z: (near + far) / 2,
+    w: right - left,
+    d: far - near,
+    floors: 1,
+    height: (2 * hallHeight(a.floors)) / a.floors,
+  }
+})
+buildings.push(...backHalls, ...diningHalls)
+for (const hall of diningHalls) landmarks.push({ name: hall.name, x: -13, z: hall.z, heading: Math.PI / 2 })
 // Low eastern courtyard, shown separately from the two main quadrangles.
 add(181, -89, 87, 13, 3)
 add(142, -69, 12, 30, 3)
@@ -150,8 +170,7 @@ export const gym = { x: -138, z: -196, w: 92, d: 67 }
 export const gardens: { x: number; z: number; w: number; d: number }[] = []
 for (const s of [-1, 1]) {
   for (const side of [-1, 1]) {
-    for (const x of [20, 46]) gardens.push({ x: side * x, z: s * 193, w: 18, d: 6.6 })
-    if (side < 0) for (const z of [173, 193, 215]) gardens.push({ x: -9.5, z: s * z, w: 3.8, d: 13 })
+    if (side < 0) for (const z of [173, 215]) gardens.push({ x: -9.5, z: s * z, w: 3.8, d: 13 })
     for (const x of [24, 45]) gardens.push({ x: side * x, z: s * 232, w: 16, d: 3.4 })
     for (const z of [34, 62]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
     for (const z of [34, 62]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
@@ -165,6 +184,8 @@ export function inBounds(x: number, z: number) {
 export function locationName(x: number, z: number) {
   if (Math.abs(z) < 11) return '校区间道路'
   const area = z < 0 ? '北区' : '南区'
+  for (const hall of diningHalls)
+    if (x >= -15 && x <= hall.x + hall.w / 2 && Math.abs(z - hall.z) < hall.d / 2) return hall.name
   if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 11) return '南梁古树'
   for (const c of courts)
     if (Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 2)

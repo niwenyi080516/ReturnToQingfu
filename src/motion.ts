@@ -2,7 +2,7 @@ export type Point = { x: number; y: number; z: number }
 export type Block = { x: number; z: number; w: number; d: number; top: number; bottom: number }
 export type Seat = { x: number; z: number; heading: number }
 export type Input = { right: number; forward: number; run: boolean; low: boolean; up: boolean }
-import { limits, inBounds } from './layout.ts'
+import { limits, inBounds, yardGrade } from './layout.ts'
 export { landmarks, locationName, surface } from './layout.ts'
 import { landmarks } from './layout.ts'
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -55,6 +55,7 @@ export class Walker {
   reset(p = landmarks[0]) {
     Object.assign(this, new Walker(this.blocks, this.seats), {
       x: p.x,
+      y: yardGrade(p.x, p.z),
       z: p.z,
       heading: p.heading,
       facing: p.heading,

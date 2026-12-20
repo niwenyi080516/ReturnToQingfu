@@ -35,7 +35,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.7\.1/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.7\.2/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -103,7 +103,7 @@ try {
       return { x: a.left, y: a.top, width: a.width, height: a.height }
     }),
   )
-  assert.equal(markers.length, 23)
+  assert.equal(markers.length, 25)
   for (const [i, a] of markers.entries())
     for (const b of markers.slice(i + 1))
       assert(
@@ -113,7 +113,17 @@ try {
   await click('附中老校门')
   await page.locator('#loc').getByText('附中老校门').waitFor()
   await key('m')
-  for (const site of ['南区东通道', '北区西通道', '西水院', '东水院', '孔子像', '黄砖林荫路', '北区网球场']) {
+  for (const site of [
+    '北区食堂',
+    '南区食堂',
+    '南区东通道',
+    '北区西通道',
+    '西水院',
+    '东水院',
+    '孔子像',
+    '黄砖林荫路',
+    '北区网球场',
+  ]) {
     await click(site)
     await page.locator('#loc').getByText(site).waitFor()
     if (site !== '北区网球场') await key('m')

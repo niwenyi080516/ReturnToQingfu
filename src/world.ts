@@ -7,6 +7,8 @@ import {
   courts,
   ancientTree,
   backHalls,
+  diningHalls,
+  hallHeight,
   campuses,
   westCourts,
   westLinks,
@@ -154,7 +156,7 @@ export function campus(scene: T.Scene, editable = false) {
       new T.MeshBasicMaterial({ map: texture, transparent: true }),
     )
     mesh.name = section + '题字'
-    mesh.position.set(x, y, z)
+    mesh.position.set(x, y + baseY, z)
     scene.add(mesh)
     return mesh
   }
@@ -652,7 +654,7 @@ export function campus(scene: T.Scene, editable = false) {
   })
   classrooms(residenceMat, windowGlow, detail)
   function hall(x: number, z: number, w: number, d: number, n: number) {
-    const h = n * 3.68 + 0.78
+    const h = hallHeight(n)
     block(x, z, w, d, h + 1.8)
     const g = new T.BoxGeometry(w, h, d),
       uv = g.getAttribute('uv')
@@ -698,6 +700,141 @@ export function campus(scene: T.Scene, editable = false) {
   }
   const lamps: number[][] = []
   const north = northCampus({ part, box, block, paint, roof, roofMat, lamps })
+  const diningSign = paint(512, 128, (c) => {
+    c.fillStyle = '#723128'
+    c.fillRect(0, 0, 512, 128)
+    c.strokeStyle = '#e9c68d'
+    c.lineWidth = 3
+    c.strokeRect(7, 7, 498, 114)
+    c.fillStyle = '#ffedc2'
+    c.font = 'bold 78px "Microsoft YaHei",sans-serif'
+    c.textAlign = 'center'
+    c.fillText('学 生 食 堂', 256, 93)
+  })
+  const plaster = mat('#f1e5d0', null, { emissive: '#514435', emissiveIntensity: 0.58 })
+  function diningRoom({ x, z, w, d, height: h }: (typeof diningHalls)[number]) {
+    const front = x - w / 2,
+      rear = x + w / 2,
+      opening = 4.8
+    // The parapet, not a mid-floor slab, meets the second storey line.
+    box(plaster, x, h - 0.54, z, w, 0.34, d, true)
+    box('#54616a', x, h - 0.335, z, w, 0.08, d)
+    for (const side of [-1, 1]) {
+      box('#b7afa1', x, h - 0.15, z + side * (d / 2 - 0.14), w, 0.3, 0.28)
+      // Line the inward dorm elevations to conceal the lower two rows of windows.
+      box(plaster, x, 3.47, z + side * (d / 2 - 0.89), w, 6.94, 1.78, true)
+      box('#809c96', x, 0.68, z + side * (d / 2 - 1.8), w, 1.36, 0.12)
+      box('#b17a48', x, 1.38, z + side * (d / 2 - 1.81), w, 0.07, 0.15)
+      for (let i = 0; i < 8; i++)
+        box('#aab6c1', x - w / 2 + 4 + ((w - 8) * i) / 7, h - 0.27, z + side * d * 0.26, 0.08, 0.08, d * 0.47)
+    }
+    pavingAt(x, z, w, d, 0.021)
+    // A full-height glazed frontage and a quieter service facade toward the road.
+    for (const dir of [-1, 1]) {
+      const face = x + dir * (w / 2 - 0.19)
+      const strip = (
+        m: string | T.Material,
+        out: number,
+        y: number,
+        u: number,
+        t: number,
+        H: number,
+        l: number,
+      ) => box(m, face + dir * out, y, z + u, t, H, l)
+      strip(cream, 0.025, h - 0.6, 0, 0.58, 1.2, d)
+      strip('#b8ae9d', 0.28, h - 0.98, 0, 0.2, 0.09, d)
+      strip('#efe5d2', 0.12, h - 0.095, 0, 0.72, 0.19, d + 0.18)
+      strip(iron, 0.12, 5.99, 0, 0.29, 0.15, d)
+      const bay = (d - opening) / 4
+      for (const side of [-1, 1]) {
+        const length = (d - opening) / 2
+        block(face, z + (side * (opening + length)) / 2, 0.65, length, h)
+        for (let j = 0; j < 2; j++) {
+          const u = side * (opening / 2 + (j + 0.5) * bay)
+          strip(cream, 0, 3, u, 0.37, 6, bay)
+          strip('#978e81', 0.18, 0.44, u, 0.17, 0.88, bay)
+          if (dir > 0) {
+            strip(iron, 0.21, 2.15, u, 0.12, 2.58, bay * 0.49)
+            for (let i = 0; i < 12; i++) strip('#68757a', 0.29, 1.05 + i * 0.199, u, 0.1, 0.069, bay * 0.48)
+          } else {
+            strip(iron, 0.2, 3.5, u, 0.13, 5.28, bay - 0.59)
+            strip(north.glass, 0.29, 3.5, u, 0.062, 5.04, bay - 0.79)
+            for (const k of [-1, 1]) strip(iron, 0.34, 3.5, u + (k * (bay - 0.75)) / 6, 0.07, 5.13, 0.067)
+            strip(iron, 0.34, 4.91, u, 0.08, 0.085, bay - 0.71)
+            strip('#dfd7c5', 0.26, 0.86, u, 0.33, 0.11, bay - 0.5)
+          }
+          pier(face + dir * 0.13, z + side * (opening / 2 + j * bay), 0.6, 6.55, 0.56)
+        }
+      }
+      strip(iron, 0.02, 4.96, 0, 0.4, 2.75, opening)
+      strip(north.glass, 0.25, 4.99, 0, 0.08, 2.38, opening - 0.6)
+      for (const k of [-1, 0, 1]) strip(iron, 0.32, 4.99, k * 1.05, 0.09, 2.48, 0.076)
+      block(face, z, 0.69, opening, h, 3.56)
+      if (dir > 0) {
+        strip('#66747c', 0.03, 1.8, 0, 0.32, 3.61, opening)
+        for (let i = 0; i < 22; i++) strip('#89979e', 0.24, 0.12 + i * 0.161, 0, 0.08, 0.034, opening - 0.46)
+        block(face, z, 0.55, opening, 3.6)
+      }
+    }
+    box('#485962', front - 0.96, 3.54, z, 2.66, 0.24, 6.22, true)
+    box(cream, front - 0.96, 3.7, z, 2.79, 0.1, 6.35)
+    box('#733529', front - 0.68, 4.36, z, 0.17, 1.06, 4.17)
+    label(front - 0.78, 4.36, z, 4.12, 1.03, diningSign).rotation.y = -Math.PI / 2
+    for (const side of [-1, 1]) {
+      box('#fff6c6', front - 1.48, 3.407, z + side * 1.36, 0.3, 0.05, 1.67)
+      box(iron, front - 0.58, 1.67, z + side * 2.08, 1.46, 3.34, 0.1, true)
+      box(north.glass, front - 0.58, 1.72, z + side * 2.08, 1.3, 3.02, 0.14)
+      box('#a8b4bd', front - 1.06, 1.12, z + side * 1.97, 0.049, 0.73, 0.047)
+    }
+    // Approximate furniture, one continuous central aisle and no mezzanine.
+    for (let i = 0; i < 8; i++) {
+      const cx = front + 4.5 + (i * (w - 12)) / 8
+      box('#d2c5b4', cx, 6.75, z, 0.38, 0.49, d - 3.55)
+      for (const side of [-1, 1]) {
+        lamps.push([cx, z + side * d * 0.18])
+        box('#dda970', cx, 3.29, z + side * (d / 2 - 1.91), 0.44, 6.58, 0.36)
+        for (const row of [0.155, 0.33]) {
+          const cz = z + side * d * row
+          box('#78878a', cx, 6.05, cz, 0.091, 1.65, 0.091)
+          box('#65787a', cx, 5.29, cz, 2.86, 0.13, 0.39)
+          box('#fff6c6', cx, 5.19, cz, 2.78, 0.09, 0.32)
+        }
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const cx = front + 6 + (i * (w - 19)) / 11
+      for (const side of [-1, 1])
+        for (const row of [0.155, 0.31]) {
+          const cz = z + side * d * row
+          box('#dec8a3', cx, 0.77, cz, 0.88, 0.095, 2.38)
+          for (const dir of [-1, 1]) {
+            box(iron, cx, 0.38, cz + dir * 0.79, 0.1, 0.74, 0.12)
+            box(iron, cx, 0.21, cz + dir * 0.79, 1.92, 0.095, 0.098)
+            box('#477c80', cx + dir * 0.9, 0.43, cz, 0.37, 0.1, 2.23)
+            seats.push({ x: cx + dir * 0.9, z: cz, heading: (-dir * Math.PI) / 2 })
+            for (const k of [-1, 1]) box(iron, cx + dir * 0.9, 0.24, cz + k * 0.79, 0.09, 0.45, 0.095)
+          }
+          block(cx, cz, 2.17, 2.38, 0.82)
+        }
+    }
+    const counter = rear - 7
+    box(plaster, counter + 3.5, 3.44, z, 7, 6.88, d - 3.6, true)
+    for (let k = -2; k <= 2; k++) {
+      const bw = (d - 4.6) / 5,
+        cz = z + k * bw
+      box('#354455', counter - 0.08, 1.92, cz, 0.19, 2.13, bw - 0.3)
+      for (const level of [1.17, 1.88, 2.64])
+        box('#93a5a7', counter - 0.24, level, cz, 0.16, 0.045, bw - 0.34)
+      for (const n of [-1, 1]) {
+        box('#d1ddd9', counter - 0.24, 1.54, cz + n * bw * 0.34, 0.067, 0.75, 0.058)
+        box('#aab2b6', counter - 0.41, 1.126, cz + n * bw * 0.16, 0.41, 0.073, bw * 0.26)
+      }
+      box('#417778', counter - 0.14, 3.31, cz, 0.29, 0.64, bw - 0.26)
+      box('#fff6c6', counter - 0.22, 2.83, cz, 0.21, 0.06, bw - 0.54)
+      box('#9baba8', counter - 0.28, 0.51, cz, 0.56, 1.02, bw - 0.11, true)
+      box('#e1dcd2', counter - 0.37, 1.04, cz, 0.81, 0.09, bw - 0.1)
+    }
+  }
   buildings.forEach((b, i) => {
     section =
       (b.x > 130
@@ -705,7 +842,14 @@ export function campus(scene: T.Scene, editable = false) {
         : (b.z < 0 ? '北区' : '南区') + (b.x < -200 ? '西楼' : Math.abs(b.z) < 150 ? '教学组团' : '后院')) +
       '_' +
       String(i + 1).padStart(2, '0')
-    if ((b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) || (b.z > 115 && b.z < 138 && Math.abs(b.x) < 54))
+    const dining = diningHalls.find((h) => h === b)
+    if (dining) {
+      section = dining.name
+      atGrade(b.x, b.z, () => diningRoom(dining))
+    } else if (
+      (b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) ||
+      (b.z > 115 && b.z < 138 && Math.abs(b.x) < 54)
+    )
       north.hall(b)
     else if (backHalls.includes(b)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
     else hall(b.x, b.z, b.w, b.d, b.floors)
@@ -1772,7 +1916,8 @@ export function campus(scene: T.Scene, editable = false) {
     for (const { x: ex, z, d } of backHalls) {
       if (Math.sign(z) !== s) continue
       atGrade(ex, z, () => {
-        const dir = -s,
+        // Keep the dorm entrance on the outside of the dining-room footprint.
+        const dir = ex > 0 && Math.abs(z) > 200 ? s : -s,
           ez = z + (dir * d) / 2
         box(graniteLight, ex, 0.08, ez + dir * 0.6, 7.2, 0.16, 1.2, true)
         box(iron, ex, 1.85, ez + dir * 0.18, 5.4, 3.4, 0.36, true)

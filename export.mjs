@@ -11,14 +11,14 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,southYard} from './src/layout.ts'
+  import {heritageGate,westLinks,southYard,diningHalls,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
     const scene=new T.Scene()
     const {blocks,seats}=campus(scene,true)
     const player=new Walker(blocks,seats)
     for(const site of landmarks){
-      if(!player.restore({...site,y:0,pitch:0}))throw Error('Blocked landmark: '+site.name)
+      if(!player.restore({...site,y:yardGrade(site.x,site.z),pitch:0}))throw Error('Blocked landmark: '+site.name)
     }
     const tennis = landmarks.find(s=>s.name==='北区网球场')
     player.reset(tennis)
@@ -68,6 +68,23 @@ const program = await build({
     scene.updateMatrixWorld(true)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
+    for(const h of diningHalls){
+      const y=yardGrade(h.x,h.z),z=h.z,door=h.x-h.w/2,counter=h.x+h.w/2-7
+      const ray=new T.Raycaster(new T.Vector3(-65,y+1.6,z),new T.Vector3(1,0,0),0,counter+64)
+      if(ray.intersectObjects(walkableMeshes,false).length)throw Error('Blocked dining aisle '+h.name)
+      const check=p=>{if(Math.abs(p.y-y)>.001 || p.crouch)throw Error('Invalid grade '+h.name)}
+      routes.push({name:h.name+' approach and serve',from:{x:-65,y,z,heading:Math.PI/2},steps:2700,
+        check,ok:p=>p.x>counter-1 && p.x<counter-.5})
+      routes.push({name:h.name+' exit',from:{x:counter-2,y,z,heading:-Math.PI/2},steps:2500,
+        check,ok:p=>p.x<-60})
+      for(const dz of [-5,5])routes.push({name:h.name+' paved lane '+dz,
+        from:{x:-64,y,z:Math.sign(z)*193+dz,heading:Math.PI/2},steps:1130,check,ok:p=>p.x>-10})
+      const seatZ=z+h.d*.155
+      if(!player.restore({x:door+4,y,z:seatZ,pitch:0,heading:Math.PI/2}))throw Error('Blocked table approach')
+      player.interact()
+      if(!player.seat||player.y!==y)throw Error('Meal seat unavailable '+h.name)
+      player.interact()
+    }
     for(const side of [-1,1]){
       for(const area of [-1,1]){
         const north=area<0

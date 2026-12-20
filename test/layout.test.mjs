@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  backHalls,
+  diningHalls,
+  hallHeight,
   southYard,
   yardGrade,
   buildings,
@@ -55,6 +58,22 @@ test('rear passages identify both campuses and do not label the solid walls as e
     assert.equal(yardGrade(side * 33.25, -145), 0)
     for (const z of [138, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), southYard.height)
     for (const z of [-129, 133.5]) assert.equal(surface(35 * side, z), '石板路')
+  }
+})
+test('both dining halls fill the shared dorm span in a single double-height volume', () => {
+  assert.equal(diningHalls.length, 2)
+  for (const h of diningHalls) {
+    const dorms = backHalls.filter((b) => b.x > 0 && Math.sign(b.z) === Math.sign(h.z))
+    assert.equal(dorms.length, 2)
+    assert.equal(h.floors, 1)
+    for (const b of dorms) {
+      assert.equal(h.height, (2 * hallHeight(b.floors)) / b.floors)
+      assert.equal(Math.abs(h.z - b.z), (b.d + h.d) / 2)
+    }
+    assert.equal(h.x - h.w / 2, Math.max(...dorms.map((b) => b.x - b.w / 2)))
+    assert.equal(h.x + h.w / 2, Math.min(...dorms.map((b) => b.x + b.w / 2)))
+    for (let x = -66; x < h.x - h.w / 2; x++)
+      for (const offset of [-5, 0, 5]) assert.equal(surface(x, Math.sign(h.z) * 193 + offset), '石板路')
   }
 })
 test('main teaching wings meet the bridge and leave the centre clear', () => {

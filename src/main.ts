@@ -5,6 +5,7 @@ import { film } from './film.ts'
 import {
   bleachers,
   buildings,
+  diningHalls,
   courts,
   fields,
   gym,
@@ -207,6 +208,7 @@ function resume() {
 function teleport(i: number) {
   touch.reset()
   player.reset(landmarks[i])
+  if (landmarks[i].name.endsWith('食堂')) player.pitch = prefs.third ? 0.15 : 0.12
   if (landmarks[i].name === '南区东通道') player.pitch = prefs.third ? 0.19 : 0.31
   if (landmarks[i].name === '北区西通道') player.pitch = 0.11
   if (landmarks[i].name === '孔子像') player.pitch = prefs.third ? 0.064 : 0.056
@@ -415,6 +417,7 @@ function map() {
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  for (const h of diningHalls) rect(h.x, h.z, h.w, h.d, '#b46738')
   for (const p of passages) {
     const { inner, outer, z, d } = p
     for (const side of [-1, 1]) {
@@ -464,6 +467,8 @@ function map() {
     [heritageGate.name]: [-225, -48],
     北区长椅: [-46, -39],
     南区连廊: [0, 92],
+    北区食堂: [32, -202],
+    南区食堂: [32, 198],
     南区东通道: [44, 128],
     北区西通道: [-55, -165],
     南梁古树: [-83, -79],
