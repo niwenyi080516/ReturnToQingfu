@@ -1,3 +1,4 @@
+import { ankle, runWeight, stepScale } from './gait.ts'
 import { yardGrade } from './layout.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -81,13 +82,14 @@ export function student(scene: T.Scene) {
     soft(chest, edge, s * 0.154, 0.43, 0.01, 0.06, 0.228, 0.317, 0.029).rotation.z = s * 0.14
     soft(chest, bag, s * 0.163, 0.266, -0.11, 0.052, 0.28, 0.04).rotation.z = s * 0.15
   }
-  soft(chest, edge, 0, 0.31, 0.19, 0.334, 0.458, 0.19, 0.081)
-  soft(chest, bag, 0, 0.31, 0.208, 0.321, 0.442, 0.194, 0.08)
-  soft(chest, edge, 0, 0.234, 0.296, 0.276, 0.2, 0.08, 0.035)
-  soft(chest, '#405477', 0, 0.226, 0.304, 0.266, 0.17, 0.078, 0.032)
-  soft(chest, '#efab52', 0, 0.394, 0.307, 0.083, 0.052, 0.012, 0.006)
-  soft(chest, white, 0, 0.39, 0.315, 0.044, 0.009, 0.006)
-  soft(chest, '#e5893e', 0.103, 0.289, 0.35, 0.015, 0.065, 0.012)
+  const pack = joint(chest, 0, 0, 0)
+  soft(pack, edge, 0, 0.31, 0.19, 0.334, 0.458, 0.19, 0.081)
+  soft(pack, bag, 0, 0.31, 0.208, 0.321, 0.442, 0.194, 0.08)
+  soft(pack, edge, 0, 0.234, 0.296, 0.276, 0.2, 0.08, 0.035)
+  soft(pack, '#405477', 0, 0.226, 0.304, 0.266, 0.17, 0.078, 0.032)
+  soft(pack, '#efab52', 0, 0.394, 0.307, 0.083, 0.052, 0.012, 0.006)
+  soft(pack, white, 0, 0.39, 0.315, 0.044, 0.009, 0.006)
+  soft(pack, '#e5893e', 0.103, 0.289, 0.35, 0.015, 0.065, 0.012)
   const limbs = [-1, 1].map((s) => {
     const thigh = joint(hips, 0.095 * s, 0, 0),
       calf = joint(thigh, 0, -0.406, 0)
@@ -98,6 +100,7 @@ export function student(scene: T.Scene) {
     soft(thigh, white, s * 0.086, -0.193, 0, 0.009, 0.397, 0.023)
     soft(calf, white, s * 0.075, -0.178, 0, 0.009, 0.354, 0.023)
     const shoe = joint(calf, 0, -0.394, 0)
+    shoe.name = s < 0 ? 'leftAnkle' : 'rightAnkle'
     soft(shoe, white, 0, -0.007, -0.049, 0.156, 0.125, 0.269, 0.051)
     soft(shoe, edge, 0, -0.064, -0.05, 0.161, 0.038, 0.276, 0.016)
     soft(shoe, maroon, 0, 0.005, 0.077, 0.092, 0.036, 0.016)
@@ -122,45 +125,82 @@ export function student(scene: T.Scene) {
   scene.add(shadow)
   let pace = 0,
     low = 0,
-    jog = 0
+    jog = 0,
+    turn = 0,
+    previousAngle = 0
   function pose(p: Walker, t: number, dt: number, footY: number) {
     const sit = !!p.seat,
-      air = !p.grounded,
-      run = p.speed > 3.5
-    const approach = 1 - Math.exp(-dt * 14)
-    pace += ((air || sit ? 0 : Math.min(1, p.speed * 0.65)) - pace) * approach
-    low += ((p.crouch ? 1 : 0) - low) * approach
-    jog += ((run ? 1 : 0) - jog) * approach
+      air = !p.grounded
     const angle = p.seat?.heading ?? p.facing
+    const moving = !air && !sit && !p.fly && p.speed > 0.08
+    const run = p.crouch ? 0 : runWeight(p.speed)
+    const amount = moving ? stepScale(p.speed) * Math.min(1, p.speed / 0.7) : 0
+    const delta = angle - previousAngle
+    previousAngle = angle
+    const yawRate = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
+    if (sit || p.fly || (p.stride === 0 && !moving)) pace = jog = turn = 0
+    pace = T.MathUtils.damp(pace, amount, moving ? 19 : 16, dt)
+    jog = T.MathUtils.damp(jog, run, 15, dt)
+    low = T.MathUtils.damp(low, p.crouch ? 1 : 0, 16, dt)
+    turn = T.MathUtils.damp(turn, moving ? T.MathUtils.clamp(yawRate * 0.045, -0.18, 0.18) : 0, 12, dt)
     root.rotation.y = -angle
-    root.position.set(p.seat?.x ?? p.x, p.seat ? yardGrade(p.seat.x,p.seat.z) : footY, p.seat?.z ?? p.z)
+    root.position.set(p.seat?.x ?? p.x, p.seat ? yardGrade(p.seat.x, p.seat.z) : footY, p.seat?.z ?? p.z)
     shadow.visible = p.grounded && !sit
     shadow.position.set(p.x, p.y + 0.028, p.z)
-    const extension = pace * Math.sin(p.stride) ** 2
+
+    const cycle = (p.stride / (2 * Math.PI)) % 1
+    const swing = -Math.cos(p.stride + 0.09 + 0.39 * jog) * pace
+    const transfer = -Math.sin(p.stride + 0.18) * pace
+    const weight = air || sit ? 0 : pace
+    const strideHeight = T.MathUtils.lerp(
+      0.82 - 0.047 * Math.cos(2 * p.stride - 0.19),
+      0.812 - 0.063 * Math.cos(2 * p.stride - 1.16),
+      jog,
+    )
+    const pelvis = T.MathUtils.lerp(0.88, strideHeight, weight)
     hips.position.y = sit
       ? 0.57
-      : 0.88 - 0.375 * low - extension * (0.084 + 0.047 * jog) * (1 - low) + jog * 0.038 * (1 - extension)
+      : T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low)
     hips.position.z = low * 0.13
-    chest.rotation.x = sit ? -0.06 : -0.48 * low - (0.072 + 0.138 * jog) * pace
+    const left = ankle(cycle, weight, jog, low)
+    const right = ankle((cycle + 0.5) % 1, weight, jog, low)
+    const sway = transfer * (0.023 - 0.012 * jog)
+    chest.position.x = sway
     chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
-    head.rotation.x = -chest.rotation.x * 0.75 - p.pitch * 0.34
+    chest.rotation.x = sit ? -0.06 : -0.48 * low - (0.061 + 0.175 * jog) * pace
+    chest.rotation.y = -swing * (0.088 + 0.085 * jog)
+    chest.rotation.z = -turn * pace - transfer * 0.031
+    head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
+    head.rotation.y = -chest.rotation.y * 0.8
+    head.rotation.z = -chest.rotation.z * 0.65
+    pack.position.y = -weight * (0.007 + 0.014 * jog) * Math.cos(2 * p.stride - 0.65)
+    pack.rotation.x = weight * (0.013 + 0.022 * jog) * Math.sin(2 * p.stride - 0.53)
+    pack.rotation.y = -chest.rotation.y * 0.18
     for (const { s, thigh, calf, shoe, arm, forearm } of limbs) {
-      const swing = s * Math.sin(p.stride) * pace
-      // Solve hip and knee angles for the target foot position.
-      const reach = swing * (0.368 + 0.108 * jog - 0.129 * low) + hips.position.z
-      const lift = Math.max(0, s * Math.cos(p.stride)) * pace * (0.131 + 0.175 * jog)
-      const drop = hips.position.y - 0.083 - lift
-      const length = Math.min(0.8, Math.hypot(reach, drop))
+      const target = s < 0 ? left : right
+      const reach = target.reach + hips.position.z
+      // Keep the knee flexed as the swing foot passes under the body.
+      const maxLength = 0.798 - weight * (0.003 + 0.012 * jog)
+      const maxDrop = Math.sqrt(Math.max(0, maxLength ** 2 - reach ** 2))
+      const desired = hips.position.y - target.height
+      // Round the extension limit to avoid snapping the knee to full lock.
+      const margin = 0.015 + 0.016 * jog
+      const softness = Math.max(0, margin - Math.abs(desired - maxDrop))
+      const drop = Math.min(desired, maxDrop) - softness ** 2 / (4 * margin)
+      const length = Math.hypot(reach, drop)
       const knee = Math.acos(
         T.MathUtils.clamp((length ** 2 - 0.406 ** 2 - 0.394 ** 2) / (2 * 0.406 * 0.394), -1, 1),
       )
       const hip = Math.atan2(reach, drop) + Math.atan2(0.394 * Math.sin(knee), 0.406 + 0.394 * Math.cos(knee))
       thigh.rotation.x = sit ? 1.57 : air ? 0.57 + 0.35 * s : hip
       calf.rotation.x = sit ? -0.06 : air ? -0.88 : -knee
-      shoe.rotation.x = air ? 0 : -thigh.rotation.x - calf.rotation.x
-      arm.rotation.z = s * (0.078 + (air ? 0.74 : 0.03 * pace))
-      arm.rotation.x = sit ? 0.29 : air ? -0.48 * s : -swing * (0.56 + 0.27 * jog) - 0.11 - 0.41 * jog * pace
-      forearm.rotation.x = sit ? 1.21 : 0.23 + (0.31 + 0.77 * jog) * pace + low * 0.63
+      shoe.rotation.x = air ? 0 : target.pitch - thigh.rotation.x - calf.rotation.x
+      const drive = -s * swing
+      arm.rotation.z = s * (0.078 + (air ? 0.74 : 0.036 * pace))
+      arm.rotation.x = sit ? 0.29 : air ? -0.48 * s : drive * (0.4 + 0.33 * jog) - 0.11 - 0.205 * jog * pace
+      forearm.rotation.x = sit
+        ? 1.21
+        : 0.23 + (0.24 + 0.86 * jog) * pace + low * 0.63 + drive * (0.12 + 0.17 * jog)
     }
   }
   return { root, pose, shadow }

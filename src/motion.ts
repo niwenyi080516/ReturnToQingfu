@@ -1,3 +1,4 @@
+import { stepLength } from './gait.ts'
 export type Point = { x: number; y: number; z: number }
 export type Block = { x: number; z: number; w: number; d: number; top: number; bottom: number }
 export type Seat = { x: number; z: number; heading: number }
@@ -177,7 +178,7 @@ export class Walker {
     if (this.speed > 0.08) {
       const angle = Math.atan2(this.x - x0, z0 - this.z) - this.facing
       this.facing += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt))
-      if (this.grounded) this.stride += this.speed * dt * (i.run && !this.crouch ? 2 : 2.93)
+      if (this.grounded) this.stride += (this.speed * dt * Math.PI) / stepLength(this.speed, this.crouch)
     }
     let floor = 0,
       ceiling = Infinity

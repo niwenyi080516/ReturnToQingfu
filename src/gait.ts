@@ -1,0 +1,77 @@
+// One stride spans two heel strikes. All distances are metres in the character frame.
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+function ease(t: number) {
+  t = Math.min(1, Math.max(0, t))
+  return t * t * (3 - 2 * t)
+}
+
+export const runWeight = (speed: number) => ease((speed - 2.75) / 2.75)
+const walkStep = 0.91
+const runStep = 1.75
+const crouchStep = 0.58
+export const stepScale = (speed: number) => 0.38 + 0.62 * ease(speed / 1.45)
+export function stepLength(speed: number, low: boolean) {
+  const length = low ? crouchStep : mix(walkStep, runStep, runWeight(speed))
+  return length * stepScale(speed)
+}
+
+// Cubic segment with endpoint velocities, measured per full leg cycle.
+function curve(t: number, duration: number, a: number, b: number, va: number, vb: number) {
+  return mix(a, b, ease(t)) + duration * t * (1 - t) * ((1 - t) * va - t * vb)
+}
+
+function footPath(phase: number, running: boolean) {
+  // Walk with a short double support. Running leaves a flight interval between contacts.
+  const support = running ? 0.226 : 0.515
+  const distance = 2 * (running ? runStep : walkStep)
+  const front = running ? 0.31 : 0.419
+  const heel = running ? 0.048 : 0.192
+  const toe = running ? 0.91 : 0.55
+  if (phase <= support) {
+    const s = phase / support
+    return {
+      forward: front - distance * phase,
+      clearance: 0,
+      pitch: heel * (1 - ease(s / 0.21)) - toe * ease((s - 0.63) / 0.37),
+    }
+  }
+  const duration = 1 - support
+  const t = (phase - support) / duration
+  const behind = front - distance * support
+  // The runner folds the trailing leg earlier, then reaches the knee forward.
+  const passing = running ? 0.535 : 0.49
+  const back = running ? 0.16 : 0.095,
+    ahead = running ? 0.84 : 0.884
+  const farBack = running ? -0.65 : -0.497,
+    farFront = running ? 0.473 : 0.467
+  const speed = running ? 3.2 : 3.15
+  let forward
+  if (t < back) forward = curve(t / back, back * duration, behind, farBack, -distance, 0)
+  else if (t < passing)
+    forward = curve((t - back) / (passing - back), (passing - back) * duration, farBack, 0, 0, speed)
+  else if (t < ahead)
+    forward = curve((t - passing) / (ahead - passing), (ahead - passing) * duration, 0, farFront, speed, 0)
+  else forward = curve((t - ahead) / (1 - ahead), (1 - ahead) * duration, farFront, front, 0, -distance)
+  const peak = running ? 0.307 : 0.41
+  const lift = t < peak ? ease(t / peak) : 1 - ease((t - peak) / (1 - peak))
+  const pitch = -toe - (running ? 0.35 : 0.1) * lift + (toe + heel) * ease((t - 0.31) / 0.56)
+  return { forward, clearance: lift * (running ? 0.348 : 0.054), pitch }
+}
+
+export function ankle(phase: number, pace: number, run: number, low: number) {
+  const walk = footPath(phase, false),
+    sprint = footPath(phase, true)
+  const scale = pace * mix(1, crouchStep / walkStep, low)
+  const forward = mix(walk.forward, sprint.forward, run) * scale
+  const pitch = mix(walk.pitch, sprint.pitch, run) * scale
+  const clearance = mix(walk.clearance, sprint.clearance, run) * pace * mix(1, 0.66, low)
+  // Roll around the rounded sole's heel or toe instead of rotating through the floor.
+  const pivot = pitch > 0 ? -0.072 : 0.172
+  const sin = Math.sin(pitch),
+    cos = Math.cos(pitch)
+  return {
+    reach: forward + pivot * (1 - cos) - 0.067 * sin,
+    height: clearance + 0.016 + 0.067 * cos - pivot * sin,
+    pitch,
+  }
+}
