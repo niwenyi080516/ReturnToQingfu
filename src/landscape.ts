@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, heritageGate, courtTrees } from './layout.ts'
+import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -111,10 +111,10 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
       if (s > 0)
         for (const offset of [12, 25]) {
           const cz = front + offset * s
-          for (const j of [-1, 1]) row(21 * side, cz + j * 3.36, 24, true, 0.52, 0.78, 0.69)
+          for (const j of [-1, 1]) row(18 * side, cz + j * 3.36, 18, true, 0.52, 0.78, 0.69)
           for (let i = 0; i < 33; i++)
             bush(
-              (10 + rand() * 22) * side,
+              (10 + rand() * 16) * side,
               cz + rand() * 5 - 2.5,
               0.63,
               1.1 + rand() * 0.66,
@@ -146,9 +146,25 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
     row(-87, s * 120, 157, false, 0, 1.05, 1.1)
   }
   for (const { x, z, d, w } of gardens) {
-    row(x, z, Math.max(w, d) - 0.9, w > d, 0.065, Math.min(1.58, Math.min(w, d) * 0.34), 0.67)
+    row(
+      x,
+      z,
+      Math.max(w, d) - 0.9,
+      w > d,
+      yardGrade(x, z) + 0.065,
+      Math.min(1.58, Math.min(w, d) * 0.34),
+      0.67,
+    )
     if (Math.min(w, d) > 4)
-      row(x + (w > d ? 0 : 1.62), z + (w > d ? 1.62 : 0), Math.max(w, d) - 1.3, w > d, 0.065, 0.83, 0.48)
+      row(
+        x + (w > d ? 0 : 1.62),
+        z + (w > d ? 1.62 : 0),
+        Math.max(w, d) - 1.3,
+        w > d,
+        yardGrade(x, z) + 0.065,
+        0.83,
+        0.48,
+      )
   }
   for (const side of [-1, 1]) {
     const z = heritageGate.z + side * 9.8

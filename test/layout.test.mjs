@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  southYard,
+  yardGrade,
   buildings,
   pools,
   statue,
@@ -40,8 +42,20 @@ test('North court is centered on the statue with two bridges and paired gables',
     assert.equal(locationName(pool.x, pool.z), pool.side < 0 ? '西水院' : '东水院')
     assert(towers.some((t) => Math.sign(t.x) === pool.side && t.z < pool.z))
   }
-  for (const site of landmarks.slice(-4)) assert.equal(locationName(site.x, site.z), site.name)
+  for (const site of landmarks.slice(17)) assert.equal(locationName(site.x, site.z), site.name)
   assert(courts.find((c) => c.tennis).z < 0)
+})
+test('rear passages identify both campuses and do not label the solid walls as entrances', () => {
+  for (const side of [-1, 1]) {
+    const suffix = side < 0 ? '西通道' : '东通道'
+    assert.equal(locationName(side * 35, -129), '北区' + suffix)
+    assert.equal(locationName(side * 35, 133.5), '南区' + suffix)
+    assert.equal(locationName(side * 15.6, -113), side < 0 ? '西水院' : '东水院')
+    assert.equal(locationName(side * 33.25, 123), '南区' + suffix)
+    assert.equal(yardGrade(side * 33.25, -145), 0)
+    for (const z of [138, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), southYard.height)
+    for (const z of [-129, 133.5]) assert.equal(surface(35 * side, z), '石板路')
+  }
 })
 test('main teaching wings meet the bridge and leave the centre clear', () => {
   for (const { front, gap, span, floors } of campuses) {

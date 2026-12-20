@@ -37,6 +37,8 @@ export const landmarks = [
   { name: '西水院', x: -15, z: -100, heading: -1.25 },
   { name: '东水院', x: 15, z: -100, heading: 1.25 },
   { name: '黄砖林荫路', x: 12.6, z: -50, heading: Math.PI / 2 },
+  { name: '南区东通道', x: 33.25, z: 117, heading: Math.PI },
+  { name: '北区西通道', x: -35, z: -112, heading: 0 },
 ]
 export const bleachers = [
   { name: '北区操场看台', x: -195.8, z: -92, w: 5.2, d: 44, tiers: 3 },
@@ -57,6 +59,32 @@ export const campuses = [
   { sign: -1, front: -82, rear: -129, floors: 4, gap: 11.5, span: 64, returnDepth: 25 },
   { sign: 1, front: 91, rear: 143, floors: 4, gap: 14, span: 66, returnDepth: 29 },
 ]
+// Through routes behind each court. The north opening follows the facade bays.
+const northBay = (2 * campuses[0].span) / 30
+export const northPassage = {
+  steps: 0,
+  tread: 0,
+  width: 2 * northBay,
+  inner: 7 * northBay,
+  outer: 9 * northBay,
+  z: campuses[0].rear,
+  d: 13,
+}
+// One flight per side. The bridge and the entire rear yard share a single grade.
+export const southYard = { half: 70, front: 138, back: 240, height: 2.48 }
+export function yardGrade(x: number, z: number) {
+  return Math.abs(x) <= southYard.half && z >= southYard.front && z <= southYard.back ? southYard.height : 0
+}
+export const southPassage = {
+  inner: 28.5,
+  outer: 38,
+  z: southYard.front - 4.5,
+  d: 9,
+  steps: 16,
+  tread: 0.39,
+  width: 5.28,
+}
+export const passages = [northPassage, southPassage]
 export const westCourts = [
   { z: 44, half: 21, near: -220, far: -211 },
   { z: 119, half: 15, near: -212, far: -212 },
@@ -83,7 +111,8 @@ for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campus
       continue
     }
     add(side * (span - 6), front + s * (7.5 + returnDepth / 2), 12, returnDepth, n)
-    add(side * (span - 20), front + s * (returnDepth + 1.5), 16, 12, n - 1)
+    add(side * 46, 126.75, 16, 22.5, n)
+    add(side * 23.5, 129.25, 10, 14.5, n)
   }
   add(0, rear, s < 0 ? span * 2 : 57, 13, n)
   // Three open courts per side in the west-facing aerial. Separate the
@@ -141,6 +170,15 @@ export function locationName(x: number, z: number) {
     if (Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 2)
       return area + (c.tennis ? '网球场' : '篮球场')
   if (Math.abs(x - heritageGate.x) < 16 && Math.abs(z - heritageGate.z) < 9) return heritageGate.name
+  if (
+    passages.some(
+      (p) =>
+        z <= p.z + p.d / 2 + (p.steps ? 1 : 10.5) &&
+        z >= p.z - p.d / 2 - (p.steps ? p.steps * p.tread + 6 : 1) &&
+        Math.abs(Math.abs(x) - (p.inner + p.outer) / 2) < p.width / 2,
+    )
+  )
+    return area + (x < 0 ? '西通道' : '东通道')
   if (z < -90 && z > -122.5 && Math.abs(x) < 52)
     return Math.abs(x) < 10 ? '孔子像' : x < 0 ? '西水院' : '东水院'
   if (x > 66 && x < 76 && z < -88 && z > -130) return '东侧花架'

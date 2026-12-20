@@ -1,3 +1,4 @@
+import { yardGrade } from './layout.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Walker } from './motion.ts'
@@ -132,7 +133,7 @@ export function student(scene: T.Scene) {
     jog += ((run ? 1 : 0) - jog) * approach
     const angle = p.seat?.heading ?? p.facing
     root.rotation.y = -angle
-    root.position.set(p.seat?.x ?? p.x, sit ? 0 : footY, p.seat?.z ?? p.z)
+    root.position.set(p.seat?.x ?? p.x, p.seat ? yardGrade(p.seat.x,p.seat.z) : footY, p.seat?.z ?? p.z)
     shadow.visible = p.grounded && !sit
     shadow.position.set(p.x, p.y + 0.028, p.z)
     const extension = pace * Math.sin(p.stride) ** 2

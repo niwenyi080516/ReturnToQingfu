@@ -11,7 +11,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks} from './src/layout.ts'
+  import {heritageGate,westLinks,southYard} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
     const scene=new T.Scene()
@@ -48,7 +48,7 @@ const program = await build({
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
       {name:'North bleacher walk-up',from:{x:-192,z:-92,heading:-Math.PI/2},steps:360,ok:p=>Math.abs(p.y-0.6)<0.01&&p.x<-196},
       {name:'North rear yard east-west',from:{x:-78,z:-157,heading:Math.PI/2},steps:3200,ok:p=>p.x>70&&p.y===0},
-      {name:'South rear yard east-west',from:{x:-78,z:157,heading:Math.PI/2},steps:3200,ok:p=>p.x>70&&p.y===0},
+      {name:'South rear yard east-west',from:{x:-78,z:157,heading:Math.PI/2},steps:3260,ok:p=>p.x>77&&p.y===0},
       {name:'West spine full north-south',from:{x:-204,z:-230,heading:Math.PI},steps:9600,ok:p=>p.z>220&&p.y===0},
       {name:'West dorm courtyard entry',from:{x:-204,z:119,heading:-Math.PI/2},steps:1200,ok:p=>p.x<-248&&p.x>-254},
       {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
@@ -63,9 +63,58 @@ const program = await build({
       routes.push({name:'West link '+z,from:{x:link.x+21,z,heading:-Math.PI/2},
         steps:590,ok:p=>p.y===0 && p.x<link.x-6})
     }
+    // Test both directions at the former doors and on the bridge centreline.
+    // A second, independent ray check catches leftover glass or facade geometry.
+    scene.updateMatrixWorld(true)
+    const walkableMeshes=[]
+    scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
+    for(const side of [-1,1]){
+      for(const area of [-1,1]){
+        const north=area<0
+        const near=north?-113:117,far=north?-143:153
+        const grade=north?0:southYard.height
+        // A lateral ray must hit each closed door before the structural wall.
+        const axis=side*(north?128/30*8:33.25)
+        const wall=north?128/30:2.95,doorZ=north?-124.85:131.35
+        for(const dir of [-1,1]){
+          const label='Side door at '+axis+' facing '+dir
+          const ray=new T.Raycaster(new T.Vector3(axis,grade+1.56,doorZ+.55),new T.Vector3(dir,0,0),0,wall)
+          const hit=ray.intersectObjects(walkableMeshes,false)[0]
+          if(!hit || Math.abs(hit.distance-(wall-.322))>.02)throw Error(label+' missing glazing')
+          routes.push({name:label,from:{x:axis,z:doorZ,y:grade,heading:dir*Math.PI/2},
+            steps:130,ok:p=>Math.abs(dir*(p.x-axis)-(wall-.705))<.08&&Math.abs(p.y-grade)<.001})
+        }
+        for(const distance of north?[31,35,37]:[31.65,33.25,34.85]){
+          const x=side*distance
+          for(const dir of [area,-area]){
+            const z=dir===area?near:far
+            const end=dir===area?far:near
+            const label='Passage x='+x+' z='+z+' to '+end
+            const ray=new T.Raycaster(new T.Vector3(x,grade+1.6,z),new T.Vector3(0,0,dir),0,Math.abs(end-z))
+            const hit=ray.intersectObjects(walkableMeshes,false)[0]
+            if(hit)throw Error(label+' still has a wall at '+hit.point.z+' in '+hit.object.parent.name)
+            routes.push({name:label,from:{x,z,y:dir===area?0:grade,heading:dir<0?0:Math.PI},
+              steps:Math.ceil(Math.abs(end-z)*120/6)+12,
+              check:p=>{
+                if(p.crouch || ((north||p.z>=129)&&Math.abs(p.y-grade)>.001))throw Error(label+' wrong clearance/grade '+p.z+' '+p.y)
+              },
+              ok:p=>dir*(p.z-end)>-.35&&Math.abs(p.y-(dir===area?grade:0))<.001})
+          }
+        }
+      }
+      routes.push({name:'Window below north gable '+side,from:{x:side*15.6,z:-109,heading:0},
+        steps:165,ok:p=>Math.abs(p.z+113)<.12&&p.y===0})
+      routes.push({name:'South wall '+side,from:{x:side*15.6,z:126,heading:Math.PI},
+        steps:255,ok:p=>Math.abs(p.z-136.2)<.15&&p.y===0})
+    }
     for(const r of routes){
-      player.reset(r.from)
-      for(let i=0;i<r.steps;i++)player.step(1/120,input)
+      if(r.from.y!==undefined) {
+        if(!player.restore({...r.from,pitch:0}))throw Error('Blocked start: '+r.name)
+      } else player.reset(r.from)
+      for(let i=0;i<r.steps;i++){
+        player.step(1/120,input)
+        r.check?.(player)
+      }
       if(!r.ok(player))throw Error('Route failed: '+r.name+' ended at '+JSON.stringify({x:player.x,y:player.y,z:player.z}))
     }
     console.log('Full-map walkability and collision routes passed ('+routes.length+' routes)')
@@ -155,6 +204,7 @@ try {
     '北区附中老校门',
     '北区西楼连廊',
     '南区西楼连廊',
+    '北区穿楼通道','南区穿楼通道',
     '北区西便门',
     '南区西便门',
   ]) {

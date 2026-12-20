@@ -14,6 +14,7 @@ import {
   westLinks,
   heritageGate,
   pools,
+  passages,
   statue,
 } from './layout.ts'
 import * as T from 'three'
@@ -206,6 +207,8 @@ function resume() {
 function teleport(i: number) {
   touch.reset()
   player.reset(landmarks[i])
+  if (landmarks[i].name === '南区东通道') player.pitch = prefs.third ? 0.19 : 0.31
+  if (landmarks[i].name === '北区西通道') player.pitch = 0.11
   if (landmarks[i].name === '孔子像') player.pitch = prefs.third ? 0.064 : 0.056
   if (landmarks[i].name === heritageGate.name) player.pitch = prefs.third ? 0.07 : 0.17
   footY = player.y
@@ -397,14 +400,13 @@ function map() {
     rect(0, s * 20, 73, 9, '#718da1')
     rect(0, s * 54, 8, 15, '#d97639')
   }
-  for (const { sign, front, rear } of campuses) {
+  for (const { sign, front } of campuses) {
     rect(0, front, 30, 8, '#ab977c')
     for (const link of westLinks) rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
     for (const c of westCourts) rect(-231, sign * c.z, 52, 9, '#f5e6ce')
     for (const side of [-1, 1]) {
       if (sign < 0) continue
-      rect(side * 36, rear - 6 * sign, 22, 5, '#ab977c')
-      for (const offset of [13, 26]) rect(side * 21, front + offset * sign, 25, 9, '#7d995a')
+      for (const offset of [13, 26]) rect(side * 18, front + offset * sign, 20, 9, '#7d995a')
     }
   }
   for (const x of [-290, 79, -78, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
@@ -413,6 +415,18 @@ function map() {
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  for (const p of passages) {
+    const { inner, outer, z, d } = p
+    for (const side of [-1, 1]) {
+      const x = (side * (inner + outer)) / 2
+      rect(x, z, outer - inner, d + 0.6, '#d2c3a6')
+      rect(x, z, 6, d + 1, '#f9f0dc')
+      if (p.steps) {
+        for (let i = 0; i < p.steps; i += 4)
+          rect(x, z - d / 2 - (i + 2) * p.tread, p.width, p.tread * 4, i % 8 ? '#f9f0dc' : '#baa98b')
+      }
+    }
+  }
   rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
   rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
   for (const z of [-120, -98]) rect(71, z, 6.6, 18, '#b38b61')
@@ -449,7 +463,9 @@ function map() {
   const anchors: Record<string, number[]> = {
     [heritageGate.name]: [-225, -48],
     北区长椅: [-46, -39],
-    南区连廊: [13, 94],
+    南区连廊: [0, 92],
+    南区东通道: [44, 128],
+    北区西通道: [-55, -165],
     南梁古树: [-83, -79],
     北区拱廊: [3, -85],
     孔子像: [3, -123],

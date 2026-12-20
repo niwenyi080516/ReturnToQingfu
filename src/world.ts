@@ -12,6 +12,9 @@ import {
   westLinks,
   heritageGate,
   courtTrees,
+  southYard,
+  northPassage,
+  yardGrade,
 } from './layout.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -109,6 +112,14 @@ export function campus(scene: T.Scene, editable = false) {
   }
   const colors = new Map<string, T.Material>()
   const batches = new Map<T.Material, T.BufferGeometry[]>()
+  // Elevate a whole object together, including geometry which extends past its footprint.
+  let baseY = 0
+  function atGrade(x: number, z: number, build: () => void) {
+    const previous = baseY
+    baseY = yardGrade(x, z)
+    build()
+    baseY = previous
+  }
   function part(g: T.BufferGeometry, m: string | T.Material, x: number, y: number, z: number) {
     if (typeof m === 'string') {
       if (!colors.has(m)) colors.set(m, mat(m))
@@ -116,10 +127,10 @@ export function campus(scene: T.Scene, editable = false) {
     }
     if (!batches.has(m)) batches.set(m, [])
     g.name = section
-    batches.get(m)!.push(g.translate(x, y, z))
+    batches.get(m)!.push(g.translate(x, y + baseY, z))
   }
   function block(x: number, z: number, w: number, d: number, top: number, bottom = 0) {
-    blocks.push({ x, z, w, d, top, bottom })
+    blocks.push({ x, z, w, d, top: top + baseY, bottom: bottom + baseY })
   }
   function box(
     m: string | T.Material,
@@ -317,11 +328,12 @@ export function campus(scene: T.Scene, editable = false) {
   lawn.add(groundCover)
   section = '校园绿岛'
   for (const { x, z, w, d } of gardens) {
-    box('#968e7f', x, 0.012, z, w + 0.39, 0.085, d + 0.39)
+    const grade = yardGrade(x, z)
+    box('#968e7f', x, grade + 0.012, z, w + 0.39, 0.085, d + 0.39)
     const surface = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)
     const uv = surface.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 5, (uv.getY(i) * d) / 5)
-    part(surface, groundCover, x, 0.068, z)
+    part(surface, groundCover, x, grade + 0.068, z)
   }
   section = '场地与道路'
   box('#656a6e', -15, -0.047, 0, editable ? 560 : 2300, 0.09, 17)
@@ -693,7 +705,9 @@ export function campus(scene: T.Scene, editable = false) {
         : (b.z < 0 ? '北区' : '南区') + (b.x < -200 ? '西楼' : Math.abs(b.z) < 150 ? '教学组团' : '后院')) +
       '_' +
       String(i + 1).padStart(2, '0')
-    if (b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) north.hall(b)
+    if ((b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) || (b.z > 115 && b.z < 138 && Math.abs(b.x) < 54))
+      north.hall(b)
+    else if (backHalls.includes(b)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
     else hall(b.x, b.z, b.w, b.d, b.floors)
   })
   // The east parcel is beyond the walking boundary. The curved glazed front and
@@ -827,7 +841,7 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillText('北京师范大学庆阳实验学校', 768, 98)
   })
   // Symmetrical gate canopies, school signage, open galleries and the two central courtyards.
-  for (const { sign: s, front, rear, gap } of campuses) {
+  for (const { sign: s, front, gap } of campuses) {
     section = s < 0 ? '北区正门' : '南区正门'
     const z = s * 21
     arcade.canopy(z)
@@ -911,9 +925,9 @@ export function campus(scene: T.Scene, editable = false) {
       // Inner courtyard planters with granite curbs and solid collision.
       for (const dz of [12, 25]) {
         const hz = front + dz * s
-        box('#c5baa4', side * 21, 0.16, hz, 26.2, 0.32, 9.2, true)
-        box('#3a5028', side * 21, 0.42, hz, 25.2, 0.52, 8.2, true)
-        box('#527237', side * 21, 0.64, hz, 24.4, 0.16, 7.4)
+        box('#c5baa4', side * 18, 0.16, hz, 20.2, 0.32, 9.2, true)
+        box('#3a5028', side * 18, 0.42, hz, 19.2, 0.52, 8.2, true)
+        box('#527237', side * 18, 0.64, hz, 18.4, 0.16, 7.4)
       }
       for (const u of [-1, 1]) {
         const band = new T.BoxGeometry(59, 0.022, 2.5).rotateY(u * 0.54)
@@ -948,13 +962,44 @@ export function campus(scene: T.Scene, editable = false) {
         box('#52778a', i * 2.48, 8.44, bridge + face * 1.61, 2.15, 2.22, 0.1)
         box(iron, i * 2.48, 8.44, bridge + face * 1.68, 0.07, 2.22, 0.06)
       }
-    if (s < 0) continue
-    // Symmetrical open pillared connectors on the side of the inner court.
-    for (const side of [-1, 1]) {
-      const cx = side * 36,
-        cz = rear - 6 * s
-      box('#f3e6c9', cx, 4.6, cz, 22, 1.1, 5, true)
-      for (const dx of [-7, 0, 7]) box(gold, cx + side * dx, 2, cz, 0.78, 4, 0.78, true)
+  }
+  section = '北区穿楼通道'
+  for (const side of [-1, 1]) {
+    const { inner, outer, z, d } = northPassage
+    const x = (side * (inner + outer)) / 2
+    pavingAt(x, z, outer - inner, d + 6, 0.043)
+    for (const dx of [-2.2, 2.2]) box('#968e7f', x + dx, 0.048, z, 0.14, 0.009, d + 6)
+  }
+  section = '南区穿楼通道'
+  for (const side of [-1, 1]) north.stairBridge(side)
+  section = '南区后院高台'
+  const { half: yardHalf, front: lip, back, height } = southYard
+  const yardZ = (lip + back) / 2
+  box('#968e7f', 0, height / 2, yardZ, yardHalf * 2, height, back - lip, true)
+  pavingAt(0, yardZ, yardHalf * 2, back - lip, height + 0.012)
+  // Tie the higher rear yard into existing perimeter paths, away from the two landings.
+  function parapet(x: number, z: number, w: number, d: number) {
+    box('#908a80', x, height + 0.48, z, w, 0.96, d, true)
+    box(cream, x, height + 0.97, z, w + 0.09, 0.12, d + 0.09)
+  }
+  parapet(0, back - 0.16, yardHalf * 2, 0.32)
+  for (const s of [-1, 1]) {
+    for (const [lo, hi] of [
+      [lip, 153],
+      [161, 189],
+      [197, 233],
+    ])
+      parapet(s * (yardHalf - 0.16), (lo + hi) / 2, 0.32, hi - lo)
+    for (let i = 0; i < 16; i++) {
+      const y = (height * (16 - i)) / 16
+      const offset = (i + 0.5) * 0.33
+      for (const [z, length] of [
+        [157, 8],
+        [193, 8],
+        [236.5, 7],
+      ])
+        box('#bdb8af', s * (yardHalf + offset), y / 2, z, 0.33, y, length, true)
+      box('#bdb8af', (s * (54 + yardHalf)) / 2, y / 2, lip - offset, yardHalf - 54, y, 0.33, true)
     }
   }
   section = '北区孔子像'
@@ -1726,13 +1771,15 @@ export function campus(scene: T.Scene, editable = false) {
     section = s < 0 ? '北区后院入口' : '南区后院入口'
     for (const { x: ex, z, d } of backHalls) {
       if (Math.sign(z) !== s) continue
-      const dir = -s,
-        ez = z + (dir * d) / 2
-      box(graniteLight, ex, 0.08, ez + dir * 0.6, 7.2, 0.16, 1.2, true)
-      box(iron, ex, 1.85, ez + dir * 0.18, 5.4, 3.4, 0.36, true)
-      for (const dx of [-1.6, 0, 1.6]) box('#5d869b', ex + dx, 1.75, ez + dir * 0.38, 1.38, 2.9, 0.08)
-      box(cream, ex, 3.72, ez + dir * 0.72, 6.8, 0.26, 1.44, true)
-      for (const side of [-1, 1]) box(cream, ex + side * 2.9, 1.9, ez + dir * 1.05, 0.34, 3.48, 0.34, true)
+      atGrade(ex, z, () => {
+        const dir = -s,
+          ez = z + (dir * d) / 2
+        box(graniteLight, ex, 0.08, ez + dir * 0.6, 7.2, 0.16, 1.2, true)
+        box(iron, ex, 1.85, ez + dir * 0.18, 5.4, 3.4, 0.36, true)
+        for (const dx of [-1.6, 0, 1.6]) box('#5d869b', ex + dx, 1.75, ez + dir * 0.38, 1.38, 2.9, 0.08)
+        box(cream, ex, 3.72, ez + dir * 0.72, 6.8, 0.26, 1.44, true)
+        for (const side of [-1, 1]) box(cream, ex + side * 2.9, 1.9, ez + dir * 1.05, 0.34, 3.48, 0.34, true)
+      })
     }
     section = s < 0 ? '北区西楼入口' : '南区西楼入口'
     for (const { z: cz } of westCourts) {
@@ -1782,8 +1829,7 @@ export function campus(scene: T.Scene, editable = false) {
   for (const x of [-166, -145]) bench(x, 22.8, Math.PI)
   for (const s of [-1, 1]) {
     for (const { z: cz } of westCourts) bench(-222, s * (cz - 6.5), s < 0 ? Math.PI : 0)
-    bench(-10, s * 154.5, s < 0 ? 0 : Math.PI)
-    bench(10, s * 154.5, s < 0 ? 0 : Math.PI)
+    for (const x of [-10, 10]) atGrade(x, s * 154.5, () => bench(x, s * 154.5, s < 0 ? 0 : Math.PI))
   }
   bench(-125, -161.2, Math.PI)
   bench(-151, -161.2, Math.PI)
@@ -2036,7 +2082,7 @@ export function campus(scene: T.Scene, editable = false) {
   function tuft(x: number, y: number, z: number, r: number, shade: string) {
     const key = Math.floor(x / 52) + '/' + Math.floor(z / 52)
     if (!sprays.has(key)) sprays.set(key, [])
-    o.position.set(x, y, z)
+    o.position.set(x, y + baseY, z)
     o.rotation.set(rand() * 3, rand() * 6, rand() * 6)
     o.scale.setScalar(r)
     o.updateMatrix()
@@ -2084,7 +2130,11 @@ export function campus(scene: T.Scene, editable = false) {
     // Shared crown across distances, with extra leaf sprays close to the camera.
     for (let j = 0; j < 4; j++) {
       const a = j * 2.4
-      o.position.set(x + Math.cos(a) * h * 0.16, h * (0.71 + rand() * 0.24), z + Math.sin(a) * h * 0.16)
+      o.position.set(
+        x + Math.cos(a) * h * 0.16,
+        baseY + h * (0.71 + rand() * 0.24),
+        z + Math.sin(a) * h * 0.16,
+      )
       o.scale.set(h * 0.25, h * 0.307, h * 0.263)
       o.rotation.set(0, a, 0.16)
       o.updateMatrix()
@@ -2269,7 +2319,7 @@ export function campus(scene: T.Scene, editable = false) {
     for (const side of [-1, 1]) {
       if (sign < 0) continue
       for (const offset of [12, 25])
-        for (const x of [12, 20, 29]) tree(side * x, front + offset * sign, 5.6 + rand() * 2, false)
+        for (const x of [12, 18, 25]) tree(side * x, front + offset * sign, 5.6 + rand() * 2, false)
       for (const x of [24, 43]) {
         box(graniteMid, x * side, 0.078, sign * 48, 15.3, 0.15, 5.85)
         box('#738b42', x * side, 0.15, sign * 48, 15, 0.14, 5.5)
@@ -2298,8 +2348,18 @@ export function campus(scene: T.Scene, editable = false) {
     const n = Math.floor(Math.max(w, d) / 6.7)
     for (let k = 0; k < n; k++) {
       const u = (k - (n - 1) / 2) * 6.7
-      tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + rand() * 3.3, k % 4 === 2)
+      atGrade(x, z, () => tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + rand() * 3.3, k % 4 === 2))
     }
+  }
+  // The tree visible through the upper landing sits off the walking line.
+  for (const side of [-1, 1]) {
+    const x = side * 30.25,
+      z = 151.5
+    atGrade(x, z, () => {
+      box(graniteMid, x, 0.08, z, 1.65, 0.16, 1.65)
+      box('#504537', x, 0.17, z, 1.39, 0.05, 1.39)
+      tree(x, z, 5.1, false)
+    })
   }
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
