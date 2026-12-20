@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { kitPlugin } from './bundle.mjs'
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -8,12 +9,14 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
   import * as T from 'three'
+  import {loadCourt} from './src/court-kit.ts'
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
   import {heritageGate,westLinks,southYard,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
+    await loadCourt()
     const scene=new T.Scene()
     const {blocks,seats}=campus(scene,true)
     const player=new Walker(blocks,seats)
@@ -175,6 +178,9 @@ const program = await build({
         return
       }
       o.material=new T.MeshStandardMaterial({
+        name:m.name,
+        normalMap:m.normalMap??null,
+        normalScale:m.normalScale??new T.Vector2(1,1),
         map:m.map,
         vertexColors:m.vertexColors,
         color:m.color,
@@ -202,6 +208,7 @@ const program = await build({
   }
   `,
   },
+  plugins: [kitPlugin],
   bundle: true,
   write: false,
   format: 'iife',
@@ -258,6 +265,8 @@ try {
     json.meshes.some((m) => m.primitives.some((p) => p.attributes.COLOR_0 !== undefined)),
     'Flower vertex colours',
   )
+  assert(json.materials.some(m=>m.normalTexture && m.name==='Fangshan'), 'Blender statue normal map')
+  assert(json.nodes.some(n=>n.name?.startsWith('Bridge_')), 'Blender bridge')
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {
   await browser.close()

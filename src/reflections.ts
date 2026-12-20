@@ -2,16 +2,17 @@ import * as T from 'three'
 
 // A shallow puddle plane is shared by the plazas and roads. Its reflected
 // camera uses the original frustum with an oblique near plane at ground level.
-export function reflectionView(source: T.PerspectiveCamera, mirror: T.PerspectiveCamera) {
+export function reflectionView(source: T.PerspectiveCamera, mirror: T.PerspectiveCamera, height = 0) {
   source.updateMatrixWorld()
   mirror.matrixAutoUpdate = false
   mirror.matrix
-    .makeScale(1, -1, 1)
+    .makeTranslation(0, 2 * height, 0)
+    .scale(new T.Vector3(1, -1, 1))
     .multiply(source.matrixWorld)
     .scale(new T.Vector3(-1, 1, 1))
   mirror.updateMatrixWorld(true)
   const p = mirror.projectionMatrix.copy(source.projectionMatrix)
-  const plane = new T.Plane(new T.Vector3(0, 1, 0), -0.045).applyMatrix4(mirror.matrixWorldInverse)
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -height - 0.045).applyMatrix4(mirror.matrixWorldInverse)
   const cp = new T.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
   const corner = new T.Vector4(Math.sign(cp.x), Math.sign(cp.y), 1, 1).applyMatrix4(
     source.projectionMatrixInverse,
@@ -72,7 +73,7 @@ export function wetPavement() {
           .replace(
             '#include <opaque_fragment>',
             `
-        if(reflectionIntensity>.001){
+        if(damp>.0 && reflectionIntensity>.001){
           vec4 pos=reflectionView*vec4(vSite.x,0.,vSite.z,1.);
           vec2 uv=.5+.5*pos.xy/max(.01,pos.w);
           vec2 grad=(wetNoise-.5);
@@ -93,6 +94,44 @@ export function wetPavement() {
           )
     }
   }
+  const waterClock = { value: 0 }
+  const basins: T.Box3[] = []
+  const frustum = new T.Frustum()
+  const current = new T.Matrix4()
+  const waterline = 0.2565
+  function attachPools(m: T.MeshStandardMaterial, pools: {x: number; z: number}[]) {
+    materials.push(m)
+    for (const {x, z} of pools)
+      basins.push(new T.Box3().setFromCenterAndSize(new T.Vector3(x,waterline,z), new T.Vector3(32,.08,4.6)))
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
+        waterClock, reflectionIntensity: strength, reflected: {value: target.texture},
+        reflectionView: transform, rainy: wet,
+      })
+      shader.vertexShader = 'varying vec3 vPool;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n vPool=(modelMatrix * vec4(position,1.)).xyz;')
+      shader.fragmentShader = `
+        varying vec3 vPool;
+        uniform float waterClock,reflectionIntensity,rainy;
+        uniform sampler2D reflected;
+        uniform mat4 reflectionView;
+      ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        vec2 q=vPool.xz;
+        vec2 smallWave=vec2(sin(q.x*12.4+q.y*3.5+waterClock*1.8),sin(q.y*17.-q.x*4.3+waterClock*1.15));
+        vec2 ripple=smallWave + .38*vec2(cos(q.y*39.+waterClock*2.),sin(q.x*35.-waterClock*3.));
+        float edge=1.-smoothstep(1.91,2.25,abs(q.y+105.));
+        outgoingLight*=.54+.4*edge+.12*smallWave.x*smallWave.y;
+        if(reflectionIntensity>.001 && vPool.y>.25) {
+          vec4 p=reflectionView*vec4(q.x,mix(.2565,0.,rainy),q.y,1.);
+          vec2 coord=.5+.5*p.xy/max(.01,p.w)+ripple*vec2(.002,.006);
+          float facing=clamp(normalize(cameraPosition-vPool).y,0.,1.);
+          float fresnel=.13+.78*pow(1.-facing,3.);
+          vec3 sky=texture2D(reflected,clamp(coord,.001,.999)).rgb;
+          outgoingLight=mix(outgoingLight,sky,reflectionIntensity*fresnel*(.64+.36*edge));
+        }
+        #include <opaque_fragment>`)
+    }
+  }
   function select(value: boolean) {
     wet.value = value ? 1 : 0
     valid = false
@@ -100,7 +139,16 @@ export function wetPavement() {
   }
   function update(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera, cinema: boolean) {
     strength.value = 0
-    if (!wet.value || !cinema || camera.position.y >= 24 || camera.position.y <= 0.08) {
+    // Reuse one reflection pass. Rain uses the plaza plane for both surfaces.
+    const height = wet.value ? 0 : waterline
+    const allow = cinema && camera.position.y < 24 && camera.position.y > height + 0.08
+    if (allow) {
+      camera.updateMatrixWorld()
+      current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      frustum.setFromProjectionMatrix(current)
+    }
+    if (!allow || (!wet.value && !basins.some(b =>
+        b.distanceToPoint(camera.position) < 36 && frustum.intersectsBox(b)))) {
       if (target.width !== 1) target.setSize(1, 1)
       valid = false
       return
@@ -108,8 +156,6 @@ export function wetPavement() {
     const canvas = renderer.domElement
     const w = Math.min(1024, Math.ceil(canvas.width * 0.55)),
       h = Math.ceil((w * canvas.height) / canvas.width)
-    camera.updateMatrixWorld()
-    const current = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     strength.value = 1 - T.MathUtils.smoothstep(camera.position.y, 10, 24)
     if (
       valid &&
@@ -119,7 +165,7 @@ export function wetPavement() {
       !renderer.shadowMap.needsUpdate
     )
       return
-    if (!reflectionView(camera, virtual)) {
+    if (!reflectionView(camera, virtual, height)) {
       strength.value = 0
       valid = false
       return
@@ -140,5 +186,5 @@ export function wetPavement() {
       renderer.setRenderTarget(previous)
     }
   }
-  return { attach, select, update }
+  return { attach, attachPools, waterClock, select, update }
 }

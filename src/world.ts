@@ -6,6 +6,7 @@ import {
   gym,
   courts,
   ancientTree,
+  statue,
   backHalls,
   diningHalls,
   dormEntrances,
@@ -25,6 +26,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { flowerGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
+import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
@@ -701,7 +703,8 @@ export function campus(scene: T.Scene, editable = false) {
     volumes.hall(x, z, w, d, n, h)
   }
   const lamps: number[][] = []
-  const north = northCampus({ part, box, block, paint, roof, roofMat, lamps })
+  const kit = courtKit(() => section)
+  const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps })
   const diningSign = paint(512, 128, (c) => {
     c.fillStyle = '#723128'
     c.fillRect(0, 0, 512, 128)
@@ -1270,6 +1273,16 @@ export function campus(scene: T.Scene, editable = false) {
         .rotateZ(0.24 * Math.sin(a + x))
       part(sprig, petals, px, y - 0.164, pz)
     }
+  }
+  // Flower heads grow from the raised bed. Avoid consuming the tree placement seed.
+  section = '北区孔子像'
+  for (let j = 0; j < 255; j++) {
+    const angle = j * 2.4
+    const radius = 1.17 + 1.57 * Math.sqrt(j / 255)
+    const stem = blossoms[j % 9 < 5 ? 2 : j % 4].clone()
+    stem.scale(0.86, 0.86 + 0.19 * Math.cos(33 * angle), 0.86)
+      .rotateY(angle).rotateZ(0.19 * Math.sin(angle * 7))
+    part(stem, petals, statue.x + Math.cos(angle) * radius, 0.54, statue.z + Math.sin(angle) * radius)
   }
   // North plaza centerpiece: granite plinth, motto stone, traditional bronze bell, and stone-curbed planters.
   section = '北区校训石'
@@ -2592,6 +2605,7 @@ export function campus(scene: T.Scene, editable = false) {
       groups.get(name)!.add(mesh)
     }
   }
+  kit.mount(scene, groups, editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
@@ -2622,6 +2636,8 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
+    kit.update(eye, detail.value)
+    pavement.waterClock.value = t
     breeze.value = t
     for (const row of flowerRows)
       row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)

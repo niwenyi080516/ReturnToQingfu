@@ -1,9 +1,12 @@
 import * as T from 'three'
 import { courtTrees, pools, statue, type Footprint, northPassage, southPassage, southYard } from './layout.ts'
+import type { PlaceKit } from './court-kit.ts'
 import { carveStatue } from './sage.ts'
 
 type Finish = string | T.Material
 type Parts = {
+  attachPools: (m: T.MeshStandardMaterial, ponds: typeof pools) => void
+  place: PlaceKit
   part: (g: T.BufferGeometry, m: Finish, x: number, y: number, z: number) => void
   box: (m: Finish, x: number, y: number, z: number, w: number, h: number, d: number, solid?: boolean) => void
   block: (x: number, z: number, w: number, d: number, top: number, bottom?: number) => void
@@ -12,7 +15,9 @@ type Parts = {
   roofMat: T.Material
   lamps: number[][]
 }
-export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: Parts) {
+export function northCampus({
+  attachPools, place, part, box, block, paint, roof, roofMat, lamps,
+}: Parts) {
   const limestone = '#d7cdbb',
     slate = '#424a4f',
     steel = '#303c42',
@@ -253,7 +258,11 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
             if (!tower)
               for (const mullion of [-0.28, 0, 0.28])
                 strip(steel, center + mullion * width, y, 0.149, mullion === 0 ? 0.12 : 0.052, 2, 0.056)
-            strip(edge, center, y - 1.036, 0.155, width + 0.12, 0.094, 0.3)
+            const inside = z < 0 && (tower || (end ? side * x < 0 : side * (z + 105) < 0))
+            const angle = end ? side * Math.PI / 2 : side > 0 ? 0 : Math.PI
+            if (!inside || !place('Bay', px(center, 0), y, pz(center, 0), angle, width / 3)) {
+              strip(edge, center, y - 1.036, 0.155, width + 0.12, 0.094, 0.3)
+            }
           }
         }
       }
@@ -472,7 +481,7 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
       block(x + u, z, 0.45, 2 * Math.sqrt(2.89 ** 2 - u ** 2), 0.68)
     }
     block(x, z, 1.64, 1.12, 3.95)
-    carveStatue(part)
+    if (!place('Figure', x, 0, z)) carveStatue(part)
   }
   function pine(x: number, z: number, h: number) {
     box('#584333', x, h * 0.37, z, 0.26, h * 0.74, 0.26, true)
@@ -503,6 +512,7 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
       metalness: 0.27,
       roughness: 0.15,
     })
+    attachPools(water, pools)
     const rock = '#252e33'
     ground(grey, 0, -105.7, 104, 32, 0.018)
     for (let i = -8; i <= 8; i++) {
@@ -527,24 +537,17 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
         [0.34, 0.01, 0.56, rock],
         [0.052, 0.35, 0.43, edge],
       ] as const) {
-        const outline = new T.Shape()
-        for (let j = 0; j <= 100; j++) {
-          const u = 13 + (20.92 * j) / 100
-          if (j === 0) outline.moveTo(s * u, -bend(u) - width / 2)
-          else outline.lineTo(s * u, -bend(u) - width / 2)
+        // Sweep paired edges instead of triangulating a long, nearly collinear
+        // outline. Local UVs stay regular even on the straight part of the rill.
+        const length = 20.92
+        const strip = new T.BoxGeometry(length, height, width, 80)
+        const positions = strip.attributes.position
+        for (let i = 0; i < positions.count; i++) {
+          const u = 13 + length / 2 + s * positions.getX(i)
+          positions.setZ(i, positions.getZ(i) + bend(u))
         }
-        for (let j = 100; j >= 0; j--) {
-          const u = 13 + (20.92 * j) / 100
-          outline.lineTo(s * u, -bend(u) + width / 2)
-        }
-        outline.closePath()
-        part(
-          new T.ExtrudeGeometry(outline, { depth: height, bevelEnabled: false }).rotateX(-Math.PI / 2),
-          finish,
-          0,
-          base,
-          z,
-        )
+        strip.computeVertexNormals()
+        part(strip, finish, s * (13 + length / 2), base + height / 2, z)
       }
       for (let k = 0; k < 12; k++)
         part(
@@ -554,32 +557,31 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
           0.45,
           z + bend(14.4 + k * 1.62),
         )
-      for (const dz of [-1.22, 1.22])
-        for (let i = 0; i < 6; i++) {
-          const g = new T.TorusGeometry(0.24 + 0.056 * (i % 3), 0.009, 4, 24).rotateX(Math.PI / 2)
-          part(g, '#6a9694', s * (16 + i * 2.62), 0.262, z + dz)
-        }
       block(s * 23.39, z, 20.78, 4.72, 0.36)
       block(s * 40.61, z, 8.78, 4.72, 0.36)
       // Graduated treads stay below the player's 22 cm step limit.
+      const deck = place('Bridge', bridge, 0, z)
       for (let k = -7; k <= 7; k++) {
         const h = 0.15 + 0.46 * Math.cos((Math.PI * k) / 14)
-        box(limestone, bridge, h / 2, z + k * 0.49, 2.45, h, 0.472, true)
+        if (deck) block(bridge, z + k * 0.49, 2.45, 0.472, h)
+        else box(limestone, bridge, h / 2, z + k * 0.49, 2.45, h, 0.472, true)
       }
-      for (let k = 0; k < 3; k++) {
-        const height = 0.91 + 0.41 * k
-        const g = new T.IcosahedronGeometry(1, 2)
-        const pos = g.getAttribute('position')
-        for (let j = 0; j < pos.count; j++) {
-          const u = pos.getX(j),
-            v = pos.getY(j),
-            w = pos.getZ(j)
-          const rough = 1 + 0.15 * Math.sin(u * 7 + v * 6 + k) * Math.cos(w * 12)
-          pos.setXYZ(j, u * 0.36 * rough * (1 - 0.32 * v), v * height * 0.52, w * 0.41 * rough)
+      if (!place('Rock', s * 40.2, 0.24, z, s === 1 ? 0 : Math.PI)) {
+        for (let k = 0; k < 3; k++) {
+          const height = 0.91 + 0.41 * k
+          const g = new T.IcosahedronGeometry(1, 2)
+          const pos = g.getAttribute('position')
+          for (let j = 0; j < pos.count; j++) {
+            const u = pos.getX(j),
+              v = pos.getY(j),
+              w = pos.getZ(j)
+            const rough = 1 + 0.15 * Math.sin(u * 7 + v * 6 + k) * Math.cos(w * 12)
+            pos.setXYZ(j, u * 0.36 * rough * (1 - 0.32 * v), v * height * 0.52, w * 0.41 * rough)
+          }
+          g.computeVertexNormals()
+          g.rotateZ(0.16 - 0.12 * k)
+          part(g, edge, (39 + k * 1.26) * s, 0.245 + height * 0.49, z - 0.7 + 0.5 * k)
         }
-        g.computeVertexNormals()
-        g.rotateZ(0.16 - 0.12 * k)
-        part(g, edge, (39 + k * 1.26) * s, 0.245 + height * 0.49, z - 0.7 + 0.5 * k)
       }
       for (const dz of [-3.32, 3.32]) {
         box('#6f736f', s * 23, 0.05, z + dz, 20, 0.04, 1.66)

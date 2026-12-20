@@ -1,0 +1,8 @@
+/Binaries/
+/Content/*
+!/Content/Qingfu/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.vs/
+*.sln

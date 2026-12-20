@@ -69,3 +69,37 @@ test('the extra view is limited to wet cinematic ground shots and restores mater
   assert.equal(current, null)
   assert(mat.visible)
 })
+
+test('the two courtyard basins share one view, clipped to the waterline, only when visible', () => {
+  const views = wetPavement()
+  const camera = new T.PerspectiveCamera(52, 2, 0.1, 200)
+  const surface = new T.MeshStandardMaterial()
+  const scene = new T.Scene()
+  views.attachPools(surface, [{ x: -29, z: -105 }, { x: 29, z: -105 }])
+  let passes = 0
+  const renderer = {
+    domElement: { width: 960, height: 408 },
+    shadowMap: { needsUpdate: false },
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(_world, mirrored) {
+      assert.equal(surface.visible, false)
+      const h = mirrored.getWorldPosition(new T.Vector3()).y
+      assert(Math.abs(h - (passes ? -1.6 : -1.6 + 2 * 0.2565)) < 1e-6)
+      passes++
+    },
+  }
+  camera.position.set(24, 1.6, -100)
+  camera.lookAt(24, 1, -80)
+  views.update(renderer, scene, camera, true)
+  camera.lookAt(24, 1, -105)
+  views.update(renderer, scene, camera, false)
+  assert.equal(passes, 0)
+  views.update(renderer, scene, camera, true)
+  views.update(renderer, scene, camera, true)
+  assert.equal(passes, 1)
+  views.select(true)
+  views.update(renderer, scene, camera, true)
+  assert.equal(passes, 2)
+  assert(surface.visible)
+})

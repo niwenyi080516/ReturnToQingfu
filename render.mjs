@@ -1,6 +1,7 @@
 // Render the same Three.js scene and camera tracks as the in-game tour.
 // No screen recording or real-time frame pacing is needed.
 import { build } from 'esbuild'
+import { kitPlugin } from './bundle.mjs'
 import { chromium } from 'playwright-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +21,7 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
     import * as T from 'three'
+    import {loadCourt} from './src/court-kit.ts'
     import {campus} from './src/world.ts'
     import {daylight} from './src/light.ts'
     import {film} from './src/film.ts'
@@ -40,8 +42,16 @@ const program = await build({
       ['夜航',[-255,86,-155],[-44,0,-21],2],
       ['校门',[7,1.74,-2],[0,4.2,-21],0],
       ['拱廊灯下',[1.1,1.3,-70],[0,4.1,-82],3],
-      ['雨后正门',[-2.2,1.35,1],[1,4.5,-21],3]
+      ['雨后正门',[-2.2,1.35,1],[1,4.5,-21],3],
+      ['中庭回望',[-3,1.7,-113],[0,2.15,-105],1],
+      ['西水院',[-39,1.61,-101.2],[-35,0.65,-105],0],
+      ['东桥头',[35,1.68,-99.7],[35,0.38,-106],1],
+      ['窗沿',[24,1.7,-120],[21,3.4,-122.5],0],
+      ['雕像细节',[1.76,2.89,-101.6],[0,2.87,-105],1],
+      ['水院夜色',[26.3,0.86,-103.35],[36,1.55,-105.7],2],
+      ['雕像原位',[5.8,1.59,-94.6],[-1.1,5.37,-105],0]
     ]) shots.push({name,start,end:start,target,fov:52,light})
+    window.ready=loadCourt().then(()=>{
     const renderer=new T.WebGLRenderer({antialias:true})
     renderer.info.autoReset=false
     renderer.setSize(innerWidth,innerHeight)
@@ -52,6 +62,7 @@ const program = await build({
     const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,2000)
     const lighting=daylight(scene)
     const world=campus(scene)
+    if(inspect) console.log('Blender',JSON.stringify(scene.userData.court))
     const picture=film(renderer,scene,camera,world.pavement)
     backdrop(scene)
     picture.resize(2)
@@ -76,8 +87,10 @@ const program = await build({
         console.log(shot.name, calls, triangles)
       }
       return renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1]
-    }`,
+    }
+    })`,
   },
+  plugins: [kitPlugin],
   bundle: true,
   write: false,
   format: 'iife',
@@ -93,6 +106,7 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.addScriptTag({ content: program.outputFiles[0].text })
+  await page.evaluate(() => window.ready)
   const { names, seconds } = await page.evaluate(() => ({ names: window.shotNames, seconds: window.duration }))
   if (!names) throw Error(errors.join('\n') || 'Scene initialization failed')
   const frames = seconds * fps
