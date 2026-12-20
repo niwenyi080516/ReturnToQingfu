@@ -24,7 +24,8 @@ export function northCampus({
     stone = '#88847c',
     edge = '#bcb8ad'
   const glass = new T.MeshStandardMaterial({
-    color: '#57727e',
+    color: '#56788a',
+    envMapIntensity: 2.3,
     roughness: 0.22,
     metalness: 0.39,
     emissive: '#ffdca1',
@@ -720,5 +721,5 @@ export function northCampus({
           box(j % 2 ? '#647e33' : '#899648', x + j * 1.84, 0.53, z, 1.32, 0.23, 6.2)
       }
   }
-  return { hall, glazedDoor, stairBridge, gateway, monument, court, avenue, glass, gardenWalk }
+  return { hall, glazedDoor, stairBridge, gateway, monument, court, avenue, glass, tile, pavers, grey, gardenWalk }
 }

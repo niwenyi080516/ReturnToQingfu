@@ -6,12 +6,12 @@ const looks = [
     dir: [-82, 94, 64],
     sun: '#fff2d9',
     power: 3.15,
-    zenith: '#1b70c3',
-    haze: '#abd7f7',
+    zenith: '#1f63af',
+    haze: '#bfdff3',
     cloud: '#fff8ea',
     ground: '#ac917b',
-    ambient: 0.72,
-    env: 0.49,
+    ambient: 0.66,
+    env: 0.48,
     exposure: 0.95,
     glow: 0,
   },
@@ -19,13 +19,13 @@ const looks = [
     dir: [97, 57, 59],
     sun: '#ffd19a',
     power: 4.35,
-    zenith: '#3979b2',
-    haze: '#f3d8b1',
+    zenith: '#3169a6',
+    haze: '#f0d9c2',
     cloud: '#ffe4c7',
     ground: '#a67857',
-    ambient: 0.84,
-    env: 0.54,
-    exposure: 1.1,
+    ambient: 0.72,
+    env: 0.48,
+    exposure: 1.03,
     glow: 0.09,
   },
   {
@@ -105,15 +105,32 @@ export function daylight(scene: T.Scene) {
         vec3 d=normalize(ray);
         float h=max(0.,d.y+altitude), r=distance(d,direction);
         vec3 col=mix(haze, zenith, 1.-exp(-h*4.45));
-        vec2 p=d.xz*vec2(1.35,2.5)/(h+.075);
+        vec2 p=d.xz*vec2(1.42,2.25)/(h+.092);
         float n=billow(p+vec2(13.,-2.));
-        float mask=smoothstep(.485,.675,n)*smoothstep(.005,.115,h);
-        float shade=smoothstep(.40,.72,n+.45*(noise(p*.8)-.5));
+        float mask=smoothstep(.493,.655,n)*smoothstep(.005,.115,h);
+        float shade=smoothstep(.44,.81,n+.34*(noise(p*.8)-.5)-.19*h);
+        float rim=(1.-smoothstep(.46,.61,n))*(.35+.65*exp(-3.*r));
         vec3 scattering=sunlight*power;
         col+=scattering*(.019/(r+.06)+.21*exp(-6.*r));
-        col=mix(col, mix(cloud*1.46,haze*.66,shade)+scattering*.15*exp(-r), mask*.91);
+        col=mix(col, mix(cloud*(1.58+rim),haze*.62,shade)+scattering*.15*exp(-r), mask*.91);
         col+=scattering*(.78*exp(-35.*r)+9.*(1.-smoothstep(.006,.012,r)))*(1.-mask*.85);
-        gl_FragColor=vec4(mix(earth,col,smoothstep(-.32,-.02,d.y+altitude)),1.);
+        col=mix(earth*.68,col,smoothstep(-.32,-.02,d.y+altitude));
+        #ifdef CAMPUS_HORIZON
+          // A stylised distant roofline in the lighting probe only. No per-window render pass.
+          float az=atan(d.z,d.x)*.15915494+.5;
+          float wing=floor(az*12.);
+          float rise=.14+.28*hash(vec2(wing,3.));
+          vec2 cell=vec2(az*96.,(d.y-rise)*12.);
+          vec2 bay=abs(fract(cell)-.5);
+          float pane=(1.-smoothstep(.29,.34,bay.x))*(1.-smoothstep(.23,.28,bay.y));
+          vec3 building=mix(cloud*vec3(.45,.38,.32),zenith*.34,pane);
+          building+=vec3(.73,.42,.18)*step(.55,hash(floor(cell)))*pane*(1.-smoothstep(.8,2.,power));
+          float block=step(.18,hash(vec2(wing,8.)))*step(d.y,rise)*step(-.16,d.y);
+          col=mix(col,building,block);
+          float trees=.22*noise(d.xz*16.)+.09*noise(d.xz*63.)-.055;
+          col=mix(col,earth*vec3(.22,.38,.26),step(d.y,trees)*step(-.19,d.y));
+        #endif
+        gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -127,6 +144,12 @@ export function daylight(scene: T.Scene) {
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.00018
   scene.add(sky, sun.target, sun, fill)
+  const studio = new T.Scene()
+  const probe = sky.clone(false)
+  probe.material = sky.material.clone()
+  probe.material.defines = { CAMPUS_HORIZON: 1 }
+  probe.material.uniforms = uniforms
+  studio.add(probe)
   let environment: T.WebGLRenderTarget | undefined
   let look = looks[1]
   function select(renderer: T.WebGLRenderer, index: number) {
@@ -145,12 +168,9 @@ export function daylight(scene: T.Scene) {
     fog.color.set(look.haze)
     renderer.toneMappingExposure = look.exposure
     // Bake just the dome, once per change. Keep the play scene out of the cubemap.
-    const studio = new T.Scene()
-    studio.add(sky.clone(false))
-    studio.children[0].position.setScalar(0)
     const pmrem = new T.PMREMGenerator(renderer)
     environment?.dispose()
-    environment = pmrem.fromScene(studio, 0.025, 0.1, 1600)
+    environment = pmrem.fromScene(studio, 0, 0.1, sky.geometry.parameters.radius + 1)
     scene.environment = environment.texture
     scene.environmentIntensity = look.env
     pmrem.dispose()
@@ -162,13 +182,13 @@ export function daylight(scene: T.Scene) {
       wide = p.y > 58,
       focus = sun.target.position
     sky.position.copy(p)
-    const r = wide ? 389 : 78,
+    const r = wide ? 389 : 66,
       shadow = sun.shadow.camera
-    const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 21)
+    const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 15)
     if (changed) {
       Object.assign(shadow, { left: -r, right: r, top: r, bottom: -r, near: 1, far: wide ? 1140 : 360 })
       shadow.updateProjectionMatrix()
-      sun.shadow.normalBias = wide ? 0.21 : 0.035
+      sun.shadow.normalBias = wide ? 0.21 : 0.027
       focus.set(wide ? -66 : Math.round(p.x), 0, wide ? 0 : Math.round(p.z))
     }
     sun.position

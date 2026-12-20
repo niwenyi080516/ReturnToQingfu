@@ -68,7 +68,8 @@ export function film(
       float contact(vec3 p) {
         vec3 n=cross(dFdx(p),dFdy(p));
         n/=max(length(n),1.e-8);
-        float radius=clamp(-p.z*.04,.36,6.);
+        if(p.z < -230.) return 1.;
+        float radius=clamp(-p.z*.04,.36,4.);
         float span=clamp(radius*focus/max(.2,-p.z),2.,42.);
         vec2 dir=vec2(.92388,.38268);
         float sum=0.;
@@ -78,13 +79,19 @@ export function film(
           sum+=max(dot(n,q)/max(r,.001)-.098,0.)*(1.-smoothstep(.05*radius,radius,r));
           dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
         }
-        return 1.-min(.42,sum*.154);
+        return 1.-min(.41,sum*.16)*(1.-smoothstep(55.,230.,-p.z));
       }
       void main(){
         vec3 p=unproject(vUv);
         vec3 c=texture2D(frame,vUv).rgb;
+        // Recover fine edges after MSAA. Limit contrast so bright trim won't halo.
+        vec2 dx=vec2(pixel.x,0.), dy=vec2(0.,pixel.y);
+        vec3 mean=.25*(texture2D(frame,vUv+dx).rgb+texture2D(frame,vUv-dx).rgb+
+                       texture2D(frame,vUv+dy).rgb+texture2D(frame,vUv-dy).rgb);
+        vec3 limit=.068*c+.001;
+        c+=clamp((c-mean)*.265,-limit,limit);
         if(lens>0. && lens<100.) {
-          float coc=clamp(abs(1.+lens/p.z)*2.1,0.,6.)*focus/740.;
+          float coc=clamp(abs(1.+lens/p.z)*1.05,0.,1.65)*focus/970.;
           if(coc>.65){
             vec2 dir=vec2(1.,0.);
             float weight=1.;
@@ -99,14 +106,14 @@ export function film(
           }
         }
         c*=contact(p);
-        c+=.115*texture2D(glow,vUv).rgb;
+        c+=.092*texture2D(glow,vUv).rgb;
         vec2 q=vUv-.5;
         c*=1.-.62*dot(q,q);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         float l=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-        gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.055);
+        gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.018);
         gl_FragColor.rgb+=vec3(-.012,.004,.022)*(1.-smoothstep(.06,.52,l));
         gl_FragColor.rgb+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/255.;
       }`,

@@ -31,7 +31,7 @@ import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
-import { classrooms, siteLight, stoneFinish } from './surfaces.ts'
+import { classrooms, glazing, siteLight, stoneFinish } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
 function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, linear = false) {
@@ -41,7 +41,7 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   draw(canvas.getContext('2d')!)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace
-  tex.anisotropy = 4
+  tex.anisotropy = 8
   return tex
 }
 
@@ -67,7 +67,7 @@ export function campus(scene: T.Scene, editable = false) {
   )
   grainBump.wrapS = grainBump.wrapT = T.RepeatWrapping
   const glassSet = new Set(['#528198', '#6c90a2', '#668d9f', '#638496', '#5e8296', '#52778a', '#5d869b'])
-  const bronzeSet = new Set(['#513d31', '#3b2d24', '#271f22', '#967042', '#8e6a3f'])
+  const bronzeSet = new Set(['#513d31', '#3b2d24', '#271f22', '#634435', '#967042', '#8e6a3f'])
   const metalSet = new Set([
     '#354455',
     '#7e8b94',
@@ -77,6 +77,10 @@ export function campus(scene: T.Scene, editable = false) {
     '#3f6b56',
     '#8d979f',
     '#31566b',
+    '#303c42',
+    '#93a5a7',
+    '#aab2b6',
+    '#65787a',
   ])
   const stoneSet = new Set([
     '#e7d4b3',
@@ -102,17 +106,24 @@ export function campus(scene: T.Scene, editable = false) {
     if (!map) {
       if (glassSet.has(key)) Object.assign(base, { roughness: 0.14, metalness: 0.35, envMapIntensity: 1.55 })
       else if (bronzeSet.has(key))
-        Object.assign(base, { roughness: 0.36, metalness: 0.72, bumpMap: grainBump, bumpScale: 0.018 })
+        Object.assign(base, {
+          roughness: 0.31,
+          metalness: 0.69,
+          envMapIntensity: 1.6,
+          bumpMap: grainBump,
+          bumpScale: 0.018,
+        })
       else if (metalSet.has(key))
         Object.assign(base, { roughness: 0.36, metalness: 0.62, envMapIntensity: 1.1 })
       else if (key === '#d4281a')
         Object.assign(base, { roughness: 0.24, metalness: 0.28, envMapIntensity: 1.25 })
       else if (key === '#fff6c6')
         Object.assign(base, { roughness: 0.22, emissive: '#ffe6a0', emissiveIntensity: 0.45 })
+      else if (key === '#dec8a3' || key === '#477c80') Object.assign(base, { roughness: 0.43 })
       else if (stoneSet.has(key))
         Object.assign(base, { roughness: 0.84, metalness: 0.02, bumpMap: grainBump, bumpScale: 0.012 })
       else if (key === '#93502e' || key === '#684936')
-        Object.assign(base, { roughness: 0.78, bumpMap: grainBump, bumpScale: 0.016 })
+        Object.assign(base, { roughness: 0.65, bumpMap: grainBump, bumpScale: 0.016 })
     }
     return new T.MeshStandardMaterial({ ...base, ...opts })
   }
@@ -255,7 +266,7 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillStyle = '#254a70'
     c.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 16; i++) {
-      c.fillStyle = i % 2 ? '#396fae' : '#32629e'
+      c.fillStyle = i % 2 ? '#42688c' : '#38597b'
       c.fillRect(i * 16, 0, 14, 256)
       c.fillStyle = '#204a6f'
       c.fillRect(i * 16 + 14, 0, 2, 256)
@@ -1376,7 +1387,7 @@ export function campus(scene: T.Scene, editable = false) {
   // In the school's front view the dark monument is an open, tapered
   // framework with three suspended registers, visible above the stone.
   const bellZ = -60,
-    bronze = '#271f22'
+    bronze = '#634435'
   for (let level = 0; level < 3; level++) {
     const radius = 2.72 - level * 0.36
     part(
@@ -1407,7 +1418,7 @@ export function campus(scene: T.Scene, editable = false) {
       const x = Math.sin(t) * radius,
         z = bellZ + Math.cos(t) * radius
       pole(bronze, x, y - 0.91, z, 0.02, 0.75)
-      part(new T.CylinderGeometry(0.091, 0.159, 0.29, 10), '#3b2d24', x, y - 0.94, z)
+      part(new T.CylinderGeometry(0.091, 0.159, 0.29, 10), '#967042', x, y - 0.94, z)
       pole('#967042', x, y - 1.14, z, 0.045, 0.075)
     }
   }
@@ -1505,13 +1516,13 @@ export function campus(scene: T.Scene, editable = false) {
           c.fill()
         } else c.stroke()
       }
-      oval(r, '#bb4048')
+      oval(r, '#a54b46')
       c.lineWidth = 0.095
       c.strokeStyle = '#ffded0'
       for (let i = 0; i <= lanes; i++) oval(r - 0.2 - i * 1.12, '')
       oval(r - lanes * 1.12 - 0.32, z < 0 ? '#528758' : '#b63238')
       for (let i = 0; i < 16; i++) {
-        c.fillStyle = i % 2 ? '#7daa42' : '#40853b'
+        c.fillStyle = i % 2 ? '#67934e' : '#427c47'
         c.fillRect(-fw / 2, -fd / 2 + (i * fd) / 16, fw, fd / 16 + 0.02)
       }
       c.strokeStyle = '#fbffdf'
@@ -2220,8 +2231,8 @@ export function campus(scene: T.Scene, editable = false) {
       c.ellipse(
         128 + Math.cos(a) * r,
         128 + Math.sin(a) * r,
-        5 + rand() * 10,
-        2.5 + rand() * 5.3,
+        3.5 + rand() * 8.1,
+        1.9 + rand() * 4.1,
         a + rand(),
         0,
         Math.PI * 2,
@@ -2556,22 +2567,31 @@ export function campus(scene: T.Scene, editable = false) {
     )
   }
   if (!editable) {
-    const atlas = siteLight(blocks, lamps)
-    for (const m of lawn) stoneFinish(m, atlas, windowGlow, 'grass')
-    for (const [m, field] of tracks) stoneFinish(m, atlas, windowGlow, 'track', field)
-    for (const m of stones) stoneFinish(m, atlas, windowGlow, 'stone')
+    const finishes = { atlas: siteLight(blocks, lamps), glow: windowGlow, detail }
+    for (const m of lawn) stoneFinish(m, finishes, 'grass')
+    for (const [m, field] of tracks) stoneFinish(m, finishes, 'track', field)
+    for (const m of stones) stoneFinish(m, finishes, 'stone')
     for (const [name, m] of colors)
       if (m instanceof T.MeshStandardMaterial) {
         if (stoneSet.has(name) || name === '#ded3bd' || name === '#66838a')
-          stoneFinish(m, atlas, windowGlow, 'stone')
-        if (name === '#684936') stoneFinish(m, atlas, windowGlow, 'bark')
+          stoneFinish(m, finishes, 'stone')
+        if (name === wood || name === '#dec8a3' || name === '#96613b') stoneFinish(m, finishes, 'wood')
+        if (metalSet.has(name) || bronzeSet.has(name)) stoneFinish(m, finishes, 'metal')
+        if (['#99918a', '#809c96', '#477c80', '#dda970', '#d2c5b4'].includes(name))
+          stoneFinish(m, finishes, 'plaster')
+        if (name === '#684936' || name === '#584332') stoneFinish(m, finishes, 'bark')
       }
-    stoneFinish(asphalt, atlas, windowGlow, 'road')
-    stoneFinish(ochre, atlas, windowGlow, 'pillar')
-    stoneFinish(paving, atlas, windowGlow, 'tile')
+    glazing(north.glass, batches.get(north.glass)!, detail)
+    stoneFinish(north.tile, finishes, 'pillar')
+    stoneFinish(north.pavers, finishes, 'brick')
+    stoneFinish(north.grey, finishes, 'brick')
+    stoneFinish(plaster, finishes, 'plaster')
+    stoneFinish(asphalt, finishes, 'road')
+    stoneFinish(ochre, finishes, 'pillar')
+    stoneFinish(paving, finishes, 'tile')
     pavement.attach(paving)
     pavement.attach(asphalt)
-    stoneFinish(roofMat, atlas, windowGlow, 'roof')
+    stoneFinish(roofMat, finishes, 'roof')
   }
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
@@ -2631,7 +2651,7 @@ export function campus(scene: T.Scene, editable = false) {
     gymGlass.emissiveIntensity = glow * 0.85
     monument.intensity = 80 * glow
     const bulbs = colors.get('#fff6c6') as T.MeshStandardMaterial
-    bulbs.emissiveIntensity = 0.25 + glow * 6
+    bulbs.emissiveIntensity = 1.3 + glow * 6
     lampLight.opacity = glow * 0.17
   }
   function animate(t: number, eye: T.Vector3) {

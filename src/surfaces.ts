@@ -1,8 +1,16 @@
 import * as T from 'three'
-import { fields } from './layout.ts'
+import { fields, yardGrade, southYard, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
 type Strength = { value: number }
+const yard = { value: new T.Vector4(southYard.half, southYard.front, southYard.back, southYard.height) }
+const halls = { value: diningHalls.map((h) => new T.Vector4(h.x, h.z, h.w, h.d)) }
+const gradeShader = `
+  uniform vec4 yard;
+  float localHeight(vec3 site) {
+    return site.y-step(abs(site.x),yard.x)*step(yard.y,site.z)*step(site.z,yard.z)*yard.w;
+  }
+`
 const worldPosition = `
   varying vec3 vSite;
   varying vec3 vFace;
@@ -19,15 +27,85 @@ function project(shader: T.WebGLProgramParametersWithUniforms) {
   shader.fragmentShader = worldPosition + shader.fragmentShader
 }
 
+// Keep a constant room identity across each pane, independent of its orientation
+// and of the subsequent mesh batching. The box UVs still span the full pane.
+export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometry[], quality: Strength) {
+  for (const pane of panes) {
+    pane.computeBoundingBox()
+    const center = pane.boundingBox!.getCenter(new T.Vector3())
+    const size = pane.boundingBox!.getSize(new T.Vector3())
+    const seed = Math.abs(Math.sin(center.x * 21.17 + center.y * 93.45 + center.z * 17.3) * 4321) % 1
+    const values = new T.BufferAttribute(new Float32Array(pane.getAttribute('position').count * 3), 3)
+    for (let i = 0; i < values.count; i++) values.setXYZ(i, Math.max(size.x, size.z), size.y, seed)
+    pane.setAttribute('bay', values)
+  }
+  material.onBeforeCompile = (shader) => {
+    project(shader)
+    shader.uniforms.detail = quality
+    const vary = 'varying vec2 paneUV; varying vec3 room;\n'
+    shader.vertexShader =
+      vary +
+      'attribute vec3 bay;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        paneUV=uv;
+        room=bay;`,
+      )
+    shader.fragmentShader =
+      vary +
+      'uniform float detail;\n' +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+      vec2 edge=min(paneUV,1.-paneUV)*room.xy;
+      float inset=smoothstep(0.,.135,min(edge.x,edge.y));
+      float id=room.z;
+      vec3 view=normalize(cameraPosition-vSite);
+      float facing=max(.12,dot(view,vFace));
+      vec2 parallax=vec2(dot(view,vec3(vFace.z,0.,-vFace.x)),view.y)/facing;
+      vec2 local=(paneUV-.5)*room.xy;
+      float ceiling=clamp((room.y*.5+.35-local.y)/max(.001,-parallax.y),0.,8.);
+      float across=local.x-ceiling*parallax.x;
+      float shade=.38+.28*id+.21*paneUV.y;
+      float spill=0.;
+      if(detail>.5){
+        float tube=1.-smoothstep(.032,.089,abs(fract(across*.48)-.5));
+        tube*=1.-smoothstep(.27,.34,abs(fract(ceiling*.415)-.5));
+        tube*=1.-smoothstep(4.5,5.5,ceiling);
+        float drape=step(.55,id)*(1.-smoothstep(.12,.19,edge.x/room.x));
+        float folds=.74+.19*cos((local.x-parallax.x*.09)*30.);
+        float blind=step(id,.25)*smoothstep(.46+id,.48+id,paneUV.y);
+        float fabric=mix(folds,.72+.14*sin(103.*local.y),blind);
+        float cover=max(drape,blind);
+        shade=mix(shade+.25*(1.-smoothstep(3.2,5.,ceiling)),fabric,cover);
+        spill=tube*(1.-cover);
+        diffuseColor.rgb+=vec3(.09,.084,.066)*cover*fabric;
+      }
+      float activeRoom=mix(.025,.68+id*.77,smoothstep(.26,.29,id));
+      if(room.y>2.5) activeRoom=1.;
+      totalEmissiveRadiance*=activeRoom*vec3(1.,.76+.23*id,.52+.4*id)*
+        (shade+spill*3.7)*(.51+.49*inset)*(.45+.55*facing);
+      diffuseColor.rgb*=shade*(.52+.48*inset);
+      totalEmissiveRadiance+=vec3(.023,.036,.053)*(.33+paneUV.y)*inset+
+        vec3(.17,.165,.15)*spill*activeRoom;
+      roughnessFactor=.088+.07*id;
+      metalnessFactor=.31+.13*id;`,
+      )
+  }
+}
+
 // Intersect the viewing ray with a virtual room behind each set of four panes.
 // No additional rooms, lights or draw calls are needed for the distant buildings.
 export function classrooms(material: T.MeshStandardMaterial, glow: Strength, quality: Strength) {
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.windowGlow = glow
+    shader.uniforms.yard = yard
     shader.uniforms.detail = quality
     shader.fragmentShader =
       `
+    ${gradeShader}
     uniform float windowGlow,detail;
     float randomBay(vec2 key) {
       vec3 q=fract(key.xyx*vec3(.137,.259,.197));
@@ -51,7 +129,7 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       vec3 ray=vec3(dot(viewRay,tangentX),viewRay.y,-dot(viewRay,vFace))/distanceToEye;
       float edge=min(pane.x,1.-pane.x);
       float ao=smoothstep(.085,.21,edge)*smoothstep(.015,.2,pane.y);
-      diffuseColor.rgb*=mix(.68,1.,ao)*(.96+.07*room)*mix(.64,1.,smoothstep(.5,2.65,vSite.y));
+      diffuseColor.rgb*=mix(.68,1.,ao)*(.96+.07*room)*mix(.64,1.,smoothstep(.5,2.65,localHeight(vSite)));
       vec2 uv=vec2(pane.x,1.-pane.y)*512.;
       float inFrame=edgeBand(uv.x-256.,202.,pixel.x*256.)*edgeBand(uv.y-197.,144.,pixel.y*256.);
       float mullion=edgeBand(mod(uv.x-57.+49.,98.)-49.,4.8,pixel.x*230.);
@@ -82,14 +160,14 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         float clearPane=(1.-curtain)*(1.-slat);
         float frameShadow=smoothstep(.09,.2,edge)*smoothstep(.32,.39,pane.y);
         vec3 roomCol=(shade*.59+tube*clearPane*2.7)*lightColor;
-        vec3 daytime=mix(vec3(.057,.094,.13),vec3(.24,.33,.37),facing)*shade;
-        daytime+=vec3(.065,.069,.064)*(curtain*fold+slat*blind+.36*tube*clearPane);
+        vec3 daytime=mix(vec3(.066,.108,.149),vec3(.21,.30,.36),facing)*shade;
+        daytime+=vec3(.136,.144,.146)*(curtain*fold+slat*blind+.73*tube*clearPane);
         diffuseColor.rgb=mix(diffuseColor.rgb,daytime,glass*closeView*.84);
         float cool=1.-.66*windowGlow;
         totalEmissiveRadiance+=glass*lit*mix(vec3(.4,.275,.146),roomCol,closeView)*
           (.45+room*1.25)*(.56+.44*frameShadow)*(1.-.6*facing);
         totalEmissiveRadiance+=glass*vec3(.016,.024,.039)*cool*ceiling*closeView*clearPane;
-        roughnessFactor=mix(roughnessFactor,.125+.12*room,glass*closeView);
+        roughnessFactor=mix(roughnessFactor,.078+.1*room,glass*closeView);
       }`,
       )
   }
@@ -122,9 +200,10 @@ export function siteLight(blocks: Block[], lamps: number[][]) {
     }
   }
   for (const { x, z, w, d, top, bottom } of blocks) {
-    if (bottom > 0.42 || top < 0.13) continue
-    const broad = Math.min(w, d) > 2 && top > 3
-    stamp(x, z, w, d, broad ? 5.7 : Math.min(2.1, 0.64 + top * 0.43), broad ? 132 : 103, 0)
+    const grade = yardGrade(x, z)
+    if (bottom > grade + 0.42 || top < grade + 0.13) continue
+    const broad = Math.min(w, d) > 2 && top - grade > 3
+    stamp(x, z, w, d, broad ? 5.7 : Math.min(2.1, 0.64 + (top - grade) * 0.43), broad ? 132 : 103, 0)
     stamp(x, z, w, d, broad ? 1.35 : 0.55, 170, 0)
   }
   for (const [x, z] of lamps) stamp(x, z, 0.22, 0.22, 5.6, 255, 1)
@@ -134,19 +213,82 @@ export function siteLight(blocks: Block[], lamps: number[][]) {
   return atlas
 }
 
+// One seamless relief map, shared by all finishes. RG encodes height slopes,
+// B irregular mineral clusters and A the fine aggregate. Mips filter subpixel grit.
+function reliefMap() {
+  const n = 256,
+    mask = n - 1
+  const pixels = new Uint8Array(n * n * 4)
+  let seed = 43167
+  const heights = Float32Array.from(
+    { length: n * n },
+    () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+  )
+  const at = (x: number, y: number) => heights[(x & mask) + n * (y & mask)]
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const k = 4 * (x + n * y)
+      const u = at(x + 1, y),
+        v = at(x - 1, y),
+        a = at(x, y + 1),
+        b = at(x, y - 1)
+      pixels[k] = 128 + 127 * (v - u)
+      pixels[k + 1] = 128 + 127 * (b - a)
+      pixels[k + 2] = 255 * (0.48 * at(x, y) + 0.13 * (u + v + a + b))
+      pixels[k + 3] = 255 * at(x, y)
+    }
+  const map = new T.DataTexture(pixels, n, n)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+let relief: T.DataTexture | undefined
+
 export function stoneFinish(
   material: T.MeshStandardMaterial,
-  atlas: T.Texture,
-  glow: Strength,
-  kind: 'road' | 'tile' | 'grass' | 'stone' | 'track' | 'pillar' | 'roof' | 'bark',
+  { atlas, glow, detail }: { atlas: T.Texture; glow: Strength; detail: Strength },
+  kind:
+    | 'road'
+    | 'tile'
+    | 'grass'
+    | 'stone'
+    | 'track'
+    | 'pillar'
+    | 'roof'
+    | 'bark'
+    | 'wood'
+    | 'metal'
+    | 'plaster'
+    | 'brick',
   pitch?: (typeof fields)[number],
 ) {
-  const surface = { road: 0, tile: 1, grass: 2, stone: 3, track: 4, pillar: 5, roof: 6, bark: 7 }[kind]
+  const surface = {
+    road: 0,
+    tile: 1,
+    grass: 2,
+    stone: 3,
+    track: 4,
+    pillar: 5,
+    roof: 6,
+    bark: 7,
+    wood: 8,
+    metal: 9,
+    plaster: 10,
+    brick: 11,
+  }[kind]
   material.customProgramCacheKey = () => 'site-detail-' + surface
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.lightField = { value: atlas }
     shader.uniforms.lampPower = glow
+    shader.uniforms.relief = { value: (relief ??= reliefMap()) }
+    shader.uniforms.halls = halls
+    shader.uniforms.yard = yard
+    shader.uniforms.detail = detail
     if (pitch)
       shader.uniforms.pitchBounds = { value: new T.Vector4(pitch.x, pitch.z, pitch.w * 0.5, pitch.d * 0.5) }
     shader.fragmentShader =
@@ -154,7 +296,10 @@ export function stoneFinish(
       #define SURFACE ` +
       surface +
       `
-      uniform sampler2D lightField;
+      uniform sampler2D lightField,relief;
+      ${gradeShader}
+      uniform vec4 halls[2];
+      uniform float detail;
       uniform float lampPower;
       uniform vec4 pitchBounds;
       float seedValue(vec2 q){
@@ -176,30 +321,68 @@ export function stoneFinish(
       if(abs(vFace.y)<.6) p=vec2(abs(vFace.x)>.6?vSite.z:vSite.x,vSite.y);
       vec2 occ=texture2D(lightField,(vSite.xz+vec2(336.,320.))/640.).rg;
       float grain=field(p*1.49)*.28+field(p*.273)*.42+field(p*.097)*.3;
-      float fade=1.-smoothstep(.018,.09,length(fwidth(p)));
-      float speckle=(seedValue(floor(p*111.))-.5)*fade;
+      float elevation=localHeight(vSite);
+      vec2 uvFine=p*.51;
+      #if SURFACE == 2 || SURFACE == 4
+        uvFine=p*vec2(.32,.18);
+      #elif SURFACE == 7 || SURFACE == 8 || SURFACE == 9
+        uvFine=p*vec2(1.35,.14);
+      #endif
+      vec4 grit=vec4(0.);
+      float cluster=0.;
+      if(detail>.5) grit=texture2D(relief,uvFine)-.5;
+      if(detail>1.5) cluster=texture2D(relief,p*.085).b-.5;
+      float speckle=grit.a*.9+cluster*.82;
+      float reliefDepth=.115;
       float variation=.91+.17*grain;
       #if SURFACE == 2 || SURFACE == 4
-        variation=.74+.5*grain+speckle*.26;
-        diffuseColor.rgb*=mix(vec3(.86,.96,.9),vec3(1.11,1.02,.8),grain);
-      #elif SURFACE == 1 || SURFACE == 0
-        variation=.77+.36*grain+.17*speckle;
+        variation=.63+.69*grain+speckle*.63+.26*cluster;
+        reliefDepth=.38;
+        diffuseColor.rgb*=mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain);
+      #elif SURFACE == 1 || SURFACE == 0 || SURFACE == 11
+        variation=.72+.44*grain+.33*speckle;
+        reliefDepth=.21;
         #if SURFACE == 1
-          vec2 tileID=floor(vec2(p.x+mod(floor(p.y*1.5),2.)*.5,p.y*1.5));
-          variation+=.12*(seedValue(tileID)-.5);
+          vec2 grid=vec2(p.x+mod(floor(p.y*1.5),2.)*.5,p.y*1.5);
+          float slab=seedValue(floor(grid))-.5;
+          variation+=.23*slab;
+          diffuseColor.rgb*=vec3(1.+slab*.05,1.,1.-slab*.105);
+          vec2 dist=abs(fract(grid)-.5);
+          vec2 aa=clamp(fwidth(p)*vec2(.55,.82),vec2(.001),vec2(.24));
+          vec2 seam=smoothstep(.483-aa,.497+aa,dist);
+          variation*=1.-.25*max(seam.x,seam.y)*(1.-smoothstep(.04,.18,max(aa.x,aa.y)));
+        #elif SURFACE == 0
+          variation+=.4*speckle;
+          reliefDepth=.35;
         #endif
       #elif SURFACE == 3 || SURFACE == 5
         float layer=field(p*vec2(.5,4.)+grain*2.);
-        variation=.75+.22*grain+.18*layer+.16*speckle;
-        variation*=mix(.58,1.,smoothstep(-.04,.66+grain*.31,vSite.y));
+        variation=.71+.27*grain+.24*layer+.29*speckle;
+        variation-=.12*field(p*vec2(6.,.22))*smoothstep(.75,.98,layer);
+        variation*=mix(.58,1.,smoothstep(-.04,.66+grain*.31,elevation));
         #if SURFACE == 3
           float vein=abs(fract(layer*.8+grain*1.2)-.5);
           variation-=.115*(1.-smoothstep(.003,.029,vein));
         #endif
       #elif SURFACE == 6
-        variation=.64+grain*.61+.14*field(p*vec2(4.,.1));
+        variation=.58+grain*.61+.2*field(p*vec2(4.,.1))+.22*speckle;
       #elif SURFACE == 7
         variation=.44+.59*grain+.63*field(p*vec2(31.,2.4)+grain*4.);
+        reliefDepth=.32;
+      #elif SURFACE == 8
+        float ring=p.x*52.+field(p*vec2(2.,.95))*3.+grain*6.;
+        float fibre=sin(ring)*.075+sin(ring*2.07)*.044;
+        variation=.71+.44*grain+.26*grit.b+fibre*(1.-smoothstep(.02,.065,fwidth(p.x)));
+        diffuseColor.rgb*=vec3(1.04,.97,.89);
+      #elif SURFACE == 9
+        reliefDepth=.048;
+        variation=.83+.29*grain+.16*grit.b;
+        if(diffuseColor.r>diffuseColor.b*1.18) {
+          float patina=smoothstep(.54,.89,grain+.20*cluster);
+          diffuseColor.rgb=mix(diffuseColor.rgb*1.45,vec3(.076,.112,.097),patina);
+        }
+      #elif SURFACE == 10
+        variation=.75+.3*grain+.18*speckle;
       #endif
       diffuseColor.rgb*=variation;
       #if SURFACE == 4
@@ -211,15 +394,37 @@ export function stoneFinish(
         float fieldLight=1.-smoothstep(size.x*.83,size.x+2.,radial);
         totalEmissiveRadiance+=lampPower*diffuseColor.rgb*vec3(.86,.94,1.)*fieldLight*(.09+.75*exp(-dot(beam,beam)));
       #endif
-      float nearGround=1.-smoothstep(.035,.95,vSite.y);
+      #if SURFACE == 1 || SURFACE == 8 || SURFACE == 10 || SURFACE == 9 || SURFACE == 5
+        // Approximate diffuse bounce below the pendant rows, in both dining halls.
+        vec4 hallBounds=vSite.z<0.?halls[0]:halls[1];
+        vec2 hallPos=vSite.xz-hallBounds.xy;
+        if(all(lessThan(abs(hallPos),hallBounds.zw*.5)) && elevation<7.25) {
+          float pitch=(hallBounds.z-12.)/8.;
+          float dx=mod(hallPos.x+hallBounds.z*.5-4.5+pitch*.5,pitch)-pitch*.5;
+          float dz=abs(hallPos.y)-.155*hallBounds.w;
+          dz=min(abs(dz),abs(dz-.175*hallBounds.w));
+          float pool=exp(-.21*dx*dx-.15*dz*dz);
+          float bounce=.102+.38*pool;
+          if(elevation<1.4) bounce*=mix(.46,1.,smoothstep(.0,.78,elevation));
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.88,.72)*bounce*(1.-.43*occ.r);
+        }
+      #endif
+      float nearGround=1.-smoothstep(.035,1.12,elevation);
       diffuseColor.rgb*=1.-occ.r*nearGround*.84;
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.57,.21)*occ.g*lampPower*1.65*
-          (1.-smoothstep(.3,3.2,vSite.y));`,
+          (1.-smoothstep(.3,3.2,elevation));`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+.26*(grain-.5)+.04*speckle,.13,.99);`,
+        roughnessFactor=clamp(roughnessFactor+.32*(grain-.5)+.21*speckle,.13,.99);`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          vec3 slope=abs(vFace.y)>.6?vec3(grit.r,0.,grit.g):
+            (abs(vFace.x)>.6?vec3(0.,grit.g,grit.r):vec3(grit.r,grit.g,0.));
+          normal=normalize(normal+mat3(viewMatrix)*slope*reliefDepth);`,
         )
   }
 }

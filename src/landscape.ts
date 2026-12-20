@@ -19,22 +19,22 @@ export function groveMaterial() {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   // Lobes, then individual sprays. Lighten the upper envelope and leave
   // negative space around the edges so the skyline doesn't look spherical.
-  const lobes = Array.from({ length: 116 }, (_, i) => {
+  const lobes = Array.from({ length: 132 }, (_, i) => {
     const theta = i * 2.39996
     const r = Math.sqrt(rand()) * 152
-    return [192 + Math.cos(theta) * r, 190 + Math.sin(theta) * r, 14 + rand() * 31, rand()]
+    return [192 + Math.cos(theta) * r, 190 + Math.sin(theta) * r, 12 + rand() * 28, rand()]
   }).sort((a, b) => b[1] - a[1])
   for (const [x, y, r, f] of lobes) {
-    for (let j = 0; j < 94; j++) {
+    for (let j = 0; j < 119; j++) {
       const a = rand() * 6.28,
         t = r * Math.sqrt(rand())
       const k = Math.min(
         255,
-        Math.round(105 + f * 45 + rand() * 32 + (384 - y) * 0.23 - Math.sin(a) * t * 0.8),
+        Math.round(82 + f * 49 + rand() * 61 + (384 - y) * 0.26 - Math.sin(a) * t * 0.8),
       )
       c.fillStyle = 'rgb(' + k + ',' + k + ',' + k + ')'
       c.beginPath()
-      c.ellipse(x + t * Math.cos(a), y + t * Math.sin(a), 3 + rand() * 8, 2 + rand() * 5, a, 0, 6.29)
+      c.ellipse(x + t * Math.cos(a), y + t * Math.sin(a), 2 + rand() * 5.5, 1.3 + rand() * 3.4, a, 0, 6.29)
       c.fill()
     }
   }
@@ -43,6 +43,7 @@ export function groveMaterial() {
   const mat = new T.MeshStandardMaterial({
     map,
     alphaTest: 0.31,
+    alphaToCoverage: true,
     roughness: 1,
     side: T.DoubleSide,
     shadowSide: T.FrontSide,
@@ -54,14 +55,16 @@ export function groveMaterial() {
         `#include <alphatest_fragment>
       // Fade crown cards edge-on at street height.
       float edgeView=abs(dot(normalize(vNormal),normalize(vViewPosition)));
-      if(diffuseColor.a*smoothstep(.08,.25,edgeView)<.31) discard;`,
+      if(diffuseColor.a*smoothstep(.08,.25,edgeView)<.19) discard;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
       vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
       vec2 xy=vMapUv*2.-1.;
-      normal=normalize(up*.88+normal*.16+vec3(xy*.51,.05));`,
+      float blade=texture2D(map,vMapUv).g;
+      normal=normalize(up*.77+normal*.24+vec3(xy*.77,blade-.46));
+      diffuseColor.rgb*=mix(vec3(.72,.88,.91),vec3(1.12,1.05,.87),blade);`,
       )
   }
   return mat
