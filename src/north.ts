@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
+import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, yellowPaths, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
 import { carveStatue } from './sage.ts'
 
@@ -657,16 +657,16 @@ export function northCampus({
       }
     lamps.push([x, z])
   }
-  function avenue() {
+  function avenue(sign: number) {
+    for (const x of [-36, 36]) ground(grey, x, sign * 50, 53, 32, 0.015)
+    for (const { x, z, length, width, angle } of yellowPaths) {
+      if (Math.sign(z) !== sign) continue
+      const y = angle ? 0.024 + Math.sign(angle) * 0.001 : 0.033
+      ground(slate, x, z, length + (angle ? 0 : 0.1), width + 0.45, y - 0.0025, angle)
+      ground(pavers, x, z, length, width, y, angle)
+    }
+    if (sign > 0) return
     for (const s of [-1, 1]) {
-      ground(grey, s * 36, -50, 53, 32, 0.015)
-      for (const t of [-1, 1]) {
-        const a = s * t * 0.519
-        ground(slate, 36 * s, -50, 55.4, 3.49, 0.021, a)
-        ground(pavers, 36 * s, -50, 55.4, 3.03, 0.024 + t * 0.001, a)
-      }
-      ground(slate, s * 36, -50, 53.1, 4.5, 0.028)
-      ground(pavers, s * 36, -50, 53, 4.08, 0.033)
       for (const n of [0, 1, 2]) {
         const u = [18.7, 36, 55][n] * s
         lantern(u, -53.35)

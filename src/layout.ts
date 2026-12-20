@@ -16,6 +16,22 @@ export const courtTrees = [
 ]
 export const pools = [-1, 1].map((side) => ({ side, x: side * 29, z: -105, bridge: side * 35 }))
 export const flagCourt = { name: '北区升旗台', x: -195.8, z: -92, w: 6.4, d: 11.2 }
+export const yellowPaths = [-1, 1].flatMap((sign) =>
+  [-36, 36].flatMap((x) => [
+    { x, z: sign * 50, length: 55.4, width: 3.03, angle: -0.519 },
+    { x, z: sign * 50, length: 55.4, width: 3.03, angle: 0.519 },
+    { x, z: sign * 50, length: 53, width: 4.08, angle: 0 },
+  ]),
+)
+export function onYellowPath(x: number, z: number, margin = 0) {
+  return yellowPaths.some((path) => {
+    if (Math.sign(z) !== Math.sign(path.z)) return false
+    const dx = x - path.x, dz = z - path.z
+    const cos = Math.cos(path.angle), sin = Math.sin(path.angle)
+    return Math.abs(dx * cos - dz * sin) <= path.length / 2 + margin &&
+      Math.abs(dx * sin + dz * cos) <= path.width / 2 + margin
+  })
+}
 export const landmarks = [
   { name: '北区广场', x: 2.6, z: -33, heading: 0 },
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
@@ -230,12 +246,34 @@ export const gardens: { x: number; z: number; w: number; d: number }[] = []
 for (const s of [-1, 1]) {
   for (const side of [-1, 1]) {
     for (const x of [24, 45]) gardens.push({ x: side * x, z: s * 232, w: 16, d: 3.4 })
-    for (const z of [34, 62]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
-    for (const z of [34, 62]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
+    for (const z of s < 0 ? [34, 62] : [31, 69]) gardens.push({ x: side * 46, z: s * z, w: 27, d: 5.2 })
+    for (const z of s < 0 ? [34, 62] : [31, 69]) gardens.push({ x: side * 22, z: s * z, w: 13, d: 5.2 })
     if (side > 0) for (const j of [1, -1]) gardens.push({ x: 91.8, z: s * (177 + j * 32), w: 6, d: 47 })
   }
   for (const z of [129, 168, 208]) gardens.push({ x: 111, z: s * z, w: 16, d: 29 })
 }
+// Leave a paved gap between the bed and the facade. Break the beds at the doors.
+export const frontageBeds = [
+  { from: -61, to: -47, wall: -206, side: 1 },
+  { from: -32, to: -12, wall: -206, side: 1 },
+  { from: -63, to: -48, wall: -163.5, side: 1 },
+  { from: -36, to: -21, wall: -163.5, side: 1 },
+  { from: 5, to: 29, wall: -160, side: 1 },
+  { from: 43, to: 66, wall: -160, side: 1 },
+  ...[-1, 1].flatMap((side) => [
+    { from: Math.min(side * 6, side * 28), to: Math.max(side * 6, side * 28), wall: -135.5, side: -1 },
+    { from: Math.min(side * 41, side * 61), to: Math.max(side * 41, side * 61), wall: -135.5, side: -1 },
+  ]),
+  { from: -64, to: -49, wall: 183, side: 1 },
+  { from: -37, to: -24, wall: 183, side: 1 },
+  { from: -61, to: -49, wall: 202.5, side: -1 },
+  { from: -37, to: -28, wall: 202.5, side: -1 },
+].map(({ from, to, wall, side }) => {
+  const d = wall > 0 ? 2.1 : 2.7
+  const gap = 2.3
+  return { x: (from + to) / 2, w: to - from, z: wall + side * (gap + d / 2), d }
+})
+gardens.push(...frontageBeds)
 export function inBounds(x: number, z: number) {
   return x >= limits.left && x <= limits.right && z >= limits.north && z <= limits.south
 }
@@ -266,7 +304,7 @@ export function locationName(x: number, z: number) {
   if (z < -90 && z > -122.5 && Math.abs(x) < 52)
     return Math.abs(x) < 10 ? '孔子像' : x < 0 ? '西水院' : '东水院'
   if (x > 66 && x < 76 && z < -88 && z > -130) return '东侧花架'
-  if (Math.abs(z + 50) < 2.8 && Math.abs(x) > 11 && Math.abs(x) < 62) return '黄砖林荫路'
+  if (onYellowPath(x, z)) return z < 0 ? '黄砖林荫路' : '南区黄砖路'
   if (x < -204) return area + '西楼群'
   if (x < -78) return z < -154 ? '体育馆' : area + '运动场'
   if (Math.abs(z) < 30) return area + '校门'
@@ -275,6 +313,7 @@ export function locationName(x: number, z: number) {
 }
 export function surface(x: number, z: number) {
   if (clearApproach(x, z, 0)) return '石板路'
+  if (onYellowPath(x, z)) return '石板路'
   if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
   if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2))
     return '石板路'

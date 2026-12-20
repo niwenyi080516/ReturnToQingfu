@@ -13,6 +13,7 @@ import {
   fields,
   gym,
   gardens,
+  yellowPaths,
   campuses,
   westCourts,
   westLinks,
@@ -458,7 +459,13 @@ function map() {
   for (const pool of [...pools, ...southPools]) {
     rect(pool.x, pool.z, 32, 5, '#447881')
     rect(pool.bridge, pool.z, 2.2, 6, '#eae2ce')
-    if (pool.z < 0) rect(pool.side * 36, -50, 48, 4, '#d29c53')
+  }
+  for (const { x, z, length, width, angle } of yellowPaths) {
+    c.save()
+    c.translate(x, z)
+    c.rotate(-angle)
+    rect(0, 0, length, width, '#d29c53')
+    c.restore()
   }
   c.beginPath()
   c.arc(statue.x, statue.z, statue.radius, 0, Math.PI * 2)

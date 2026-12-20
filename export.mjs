@@ -13,7 +13,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,spineRoad,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   import {fieldLinks,flagCourt,fieldEdge} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
@@ -149,6 +149,12 @@ const program = await build({
       from:{x:-9.5,z:sign*161,heading:sign>0?Math.PI:0},steps:1330,ok:p=>sign*p.z>225})
     for(const x of [-9,9])routes.push({name:'Level front passage '+x,
       from:{x,z:72,heading:Math.PI},steps:720,check:p=>{if(p.y!==0)throw Error('Uneven arch '+p.z)},ok:p=>p.z>106})
+    for(const {x,z,angle} of yellowPaths.filter(path=>path.z>0)){
+      const dx=Math.cos(angle), dz=-Math.sin(angle)
+      routes.push({name:'South yellow path '+x+' '+angle,
+        from:{x:x-21*dx,z:z-21*dz,heading:Math.atan2(dx,-dz)},steps:860,
+        ok:p=>Math.hypot(p.x-(x+21*dx),p.z-(z+21*dz))<3 && p.y===0})
+    }
     // Test both directions at the former doors and on the bridge centreline.
     // A second, independent ray check catches leftover glass or facade geometry.
     scene.updateMatrixWorld(true)
@@ -338,7 +344,7 @@ try {
     '运动场与校园绿篱',
     '南区操场看台',
     '东侧弧形楼远景',
-    '北区东侧花架','北区孔子像','北区双水院','北区黄砖林荫路','北区门厅与坡道',
+    '北区东侧花架','北区孔子像','北区双水院','北区黄砖林荫路','南区黄砖路','北区门厅与坡道',
     '北区附中老校门',
     '北区西楼连廊',
     '南区西楼连廊',

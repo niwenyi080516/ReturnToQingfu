@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach } from './layout.ts'
+import { campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach, onYellowPath } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -79,6 +79,7 @@ export function shrubLayout() {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
     if (clearApproach(x, z, r + 0.48)) return
+    if (z > 0 && onYellowPath(x, z, r + 0.24)) return
     const tag = Math.floor((x + 60) / 110) + '/' + Math.floor(z / 110)
     if (!sets.has(tag)) sets.set(tag, [])
     sets
@@ -111,7 +112,6 @@ export function shrubLayout() {
   }
   for (const { sign: s } of campuses) {
     for (const side of [-1, 1]) {
-      if (s > 0) for (const x of [24, 43]) row(side * x, 48 * s, 14, true, 0.22, 1.22, 1.64)
       for (const z of [35, 63, 91]) row(side === 1 ? 92 : 111, z * s, 21, false, 0.08, 2.35, 2.4)
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
       if (s > 0)

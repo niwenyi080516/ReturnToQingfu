@@ -23,6 +23,9 @@ import {
   fields,
   gym,
   gardens,
+  frontageBeds,
+  onYellowPath,
+  yellowPaths,
   inBounds,
   landmarks,
   locationName,
@@ -189,4 +192,24 @@ test('front arch and twin water gardens stay level above the south dorms', () =>
   }
   for (const s of [-1, 1])
     for (let z = 162; z <= 226; z++) assert.equal(surface(-9.5, s * z), '石板路')
+})
+
+test('marked frontage beds leave the paved strip between planting and walls clear', () => {
+  for (const bed of frontageBeds) {
+    const wall = buildings
+      .filter((b) => Math.abs(b.x - bed.x) < b.w / 2)
+      .map((b) => Math.abs(b.z - bed.z) - (b.d + bed.d) / 2)
+      .filter((gap) => gap >= 0)
+      .sort((a, b) => a - b)[0]
+    assert(Math.abs(wall - 2.3) < 0.01, JSON.stringify(bed))
+  }
+})
+test('both plazas share the same straight and diagonal yellow paving', () => {
+  for (const path of yellowPaths) {
+    const x = path.x + Math.cos(path.angle) * 18
+    const z = path.z - Math.sin(path.angle) * 18
+    assert(onYellowPath(x, z))
+    assert.equal(surface(x, z), '石板路')
+    assert.equal(locationName(x, z), path.z < 0 ? '黄砖林荫路' : '南区黄砖路')
+  }
 })

@@ -3,6 +3,7 @@ import {
   flagCourt,
   clearApproach,
   gardens,
+  onYellowPath,
   buildings,
   fields,
   gym,
@@ -1117,10 +1118,6 @@ export function campus(scene: T.Scene, editable = false) {
       for (const depth of [13, 18])
         box(gold, side * 49, 2.54, front + depth, 1.16, 5.08, 1.16, true)
       box(cream, side * 49, 5, front + 16, 4.4, 0.88, 18, true)
-      for (const u of [-1, 1]) {
-        const band = new T.BoxGeometry(59, 0.022, 2.5).rotateY(u * 0.54)
-        part(band, '#f4d9b5', side * 36, 0.027, s * 50)
-      }
       for (const x of [12, 26, 40, 54]) {
         const px = x * side
         pole('#536776', px, 0, s * 65, 0.13, 6.8)
@@ -1174,7 +1171,9 @@ export function campus(scene: T.Scene, editable = false) {
   section = '北区门厅与坡道'
   north.gateway()
   section = '北区黄砖林荫路'
-  north.avenue()
+  north.avenue(-1)
+  section = '南区黄砖路'
+  north.avenue(1)
   section = '北区东侧花架'
   north.gardenWalk()
   // Abstract red ribbons on the tapered plinth seen in the four-storey plaza.
@@ -2004,7 +2003,7 @@ export function campus(scene: T.Scene, editable = false) {
       block(x + backX, z + backZ, 2.35, 0.08, 0.97)
     }
   }
-  for (const x of [-15, 15]) for (const z of [x < 0 ? -49 : -44, -60, 49, 60]) bench(x, z)
+  for (const x of [-15, 15]) for (const z of [x < 0 ? -49 : -44, -60, 45, 55]) bench(x, z)
   // Additional campus resting benches: courtside, west dorm courtyards, rear yards, and gym forecourt.
   for (const z of [-133, -101, -69]) bench(-84.5, z, -Math.PI / 2)
   for (const x of [-166, -145]) bench(x, 22.8, Math.PI)
@@ -2272,6 +2271,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function treeClear(x: number, z: number) {
     if (clearApproach(x, z, 2.35)) return false
+    if (z > 0 && onYellowPath(x, z, 1.15)) return false
     if (Math.abs(x - spineRoad.x) < spineRoad.width / 2 + 0.5) return false
     if (x > 67 && x < 75 && z < -88 && z > -130) return false
     if (Math.hypot(x - ancientTree.x, z - ancientTree.z) < 6) return false
@@ -2508,19 +2508,6 @@ export function campus(scene: T.Scene, editable = false) {
     for (const side of [-1, 1]) {
       if (sign < 0) continue
       for (const [x, z] of southTrees) tree(side * x, z, 5.9 + rand(), true)
-      for (const x of [24, 43]) {
-        box(graniteMid, x * side, 0.078, sign * 48, 15.3, 0.15, 5.85)
-        box('#738b42', x * side, 0.15, sign * 48, 15, 0.14, 5.5)
-        for (let k = 0; k < 16; k++)
-          part(
-            new T.IcosahedronGeometry(0.56 + rand() * 0.4, 1),
-            k % 2 ? '#537438' : '#6d8c40',
-            side * x + k * 0.86 - 6.45,
-            0.6,
-            sign * (47.3 + rand() * 1.5),
-          )
-        block(x * side, sign * 48, 14.2, 2.6, 1.14)
-      }
     }
     for (const { z } of westCourts)
       for (const dz of [-8, 8])
