@@ -138,12 +138,14 @@ export const backHalls = [
   { x: 34, z: 174, w: 70, d: 21, floors: 5 },
   { x: -43, z: 174, w: 49, d: 18, floors: 2 },
 ]
-// Each dining room occupies the full shared span between the inner dorm walls.
+// Measure the entrance court from each dorm's end wall using its own window spacing.
 // Its one open volume reaches exactly two of the dorm facade's storeys.
+export const facadeBays = (length: number) => Math.round(length / 4)
 export const hallHeight = (floors: number) => floors * 3.68 + 0.78
+const thirdBay = (b: Footprint) => b.x - b.w / 2 + (3 * b.w) / facadeBays(b.w)
 export const diningHalls = [-1, 1].map((sign) => {
   const [a, b] = backHalls.filter((h) => h.x > 0 && Math.sign(h.z) === sign).sort((a, b) => a.z - b.z)
-  const left = Math.max(a.x - a.w / 2, b.x - b.w / 2),
+  const left = Math.max(thirdBay(a), thirdBay(b)),
     right = Math.min(a.x + a.w / 2, b.x + b.w / 2)
   const near = a.z + a.d / 2,
     far = b.z - b.d / 2

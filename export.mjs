@@ -79,6 +79,17 @@ const program = await build({
         check,ok:p=>p.x<-60})
       for(const dz of [-5,5])routes.push({name:h.name+' paved lane '+dz,
         from:{x:-64,y,z:Math.sign(z)*193+dz,heading:Math.PI/2},steps:1130,check,ok:p=>p.x>-10})
+      // Walk up to both recessed windows and across the newly exposed forecourt.
+      for(const side of [-1,1]){
+        const lane=z+side*(h.d/2-2)
+        const sightline=new T.Raycaster(new T.Vector3(door-13,y+1.6,lane),new T.Vector3(1,0,0),0,14)
+        const hit=sightline.intersectObjects(walkableMeshes,false)[0]
+        if(!hit||Math.abs(hit.point.x-door)>.4)throw Error('Incorrect dining frontage '+h.name)
+        routes.push({name:h.name+' front '+side,from:{x:door-13,y,z:lane,heading:Math.PI/2},steps:310,
+          check,ok:p=>p.x>door-.55&&p.x<door-.33})
+        routes.push({name:h.name+' forecourt '+side,from:{x:door-6,y,z:z-7*side,heading:side>0?Math.PI:0},
+          steps:288,check,ok:p=>(p.z-z)*side>6.8})
+      }
       const seatZ=z+h.d*.155
       if(!player.restore({x:door+4,y,z:seatZ,pitch:0,heading:Math.PI/2}))throw Error('Blocked table approach')
       player.interact()

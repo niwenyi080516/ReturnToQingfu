@@ -9,6 +9,7 @@ import {
   backHalls,
   diningHalls,
   hallHeight,
+  facadeBays,
   campuses,
   westCourts,
   westLinks,
@@ -658,8 +659,8 @@ export function campus(scene: T.Scene, editable = false) {
     block(x, z, w, d, h + 1.8)
     const g = new T.BoxGeometry(w, h, d),
       uv = g.getAttribute('uv')
-    const nx = Math.round(w / 4),
-      nz = Math.round(d / 4)
+    const nx = facadeBays(w),
+      nz = facadeBays(d)
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? nz : nx), uv.getY(i) * n)
     part(g, x < -200 ? residenceMat : facade, x, h / 2, z)
     box('#968e7f', x, 0.34, z, w + 0.27, 0.68, d + 0.27)

@@ -60,7 +60,7 @@ test('rear passages identify both campuses and do not label the solid walls as e
     for (const z of [-129, 133.5]) assert.equal(surface(35 * side, z), '石板路')
   }
 })
-test('both dining halls fill the shared dorm span in a single double-height volume', () => {
+test('both single-storey dining halls leave a three-bay entrance court between the dorms', () => {
   assert.equal(diningHalls.length, 2)
   for (const h of diningHalls) {
     const dorms = backHalls.filter((b) => b.x > 0 && Math.sign(b.z) === Math.sign(h.z))
@@ -70,7 +70,11 @@ test('both dining halls fill the shared dorm span in a single double-height volu
       assert.equal(h.height, (2 * hallHeight(b.floors)) / b.floors)
       assert.equal(Math.abs(h.z - b.z), (b.d + h.d) / 2)
     }
-    assert.equal(h.x - h.w / 2, Math.max(...dorms.map((b) => b.x - b.w / 2)))
+    for (const dorm of dorms) {
+      const pitch = dorm.w / Math.round(dorm.w / 4)
+      const exposed = (h.x - h.w / 2 - (dorm.x - dorm.w / 2)) / pitch
+      assert.ok(Math.abs(exposed - 3) < 0.1, h.name + ' visible bays: ' + exposed)
+    }
     assert.equal(h.x + h.w / 2, Math.min(...dorms.map((b) => b.x + b.w / 2)))
     for (let x = -66; x < h.x - h.w / 2; x++)
       for (const offset of [-5, 0, 5]) assert.equal(surface(x, Math.sign(h.z) * 193 + offset), '石板路')
