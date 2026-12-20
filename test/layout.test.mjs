@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   backHalls,
   diningHalls,
+  dormEntrances,
   hallHeight,
   southYard,
   yardGrade,
@@ -78,6 +79,29 @@ test('both single-storey dining halls leave a three-bay entrance court between t
     assert.equal(h.x + h.w / 2, Math.min(...dorms.map((b) => b.x + b.w / 2)))
     for (let x = -66; x < h.x - h.w / 2; x++)
       for (const offset of [-5, 0, 5]) assert.equal(surface(x, Math.sign(h.z) * 193 + offset), '石板路')
+  }
+})
+test('each dorm has a street entrance and an entrance within the three exposed bays', () => {
+  assert.equal(dormEntrances.length, 8)
+  for (const hall of diningHalls) {
+    for (const b of backHalls.filter((b) => b.x > 0 && Math.sign(b.z) === Math.sign(hall.z))) {
+      const end = b.x - b.w / 2
+      const direction = Math.sign(hall.z - b.z)
+      assert.equal(
+        dormEntrances.filter((p) => p.dx === -1 && p.x === end && Math.abs(p.z - b.z) < b.d / 2 - 2).length,
+        1,
+      )
+      assert.equal(
+        dormEntrances.filter(
+          (p) =>
+            p.dz === direction &&
+            p.z === b.z + (direction * b.d) / 2 &&
+            p.x > end + 2 &&
+            p.x < hall.x - hall.w / 2 - 2,
+        ).length,
+        1,
+      )
+    }
   }
 })
 test('main teaching wings meet the bridge and leave the centre clear', () => {

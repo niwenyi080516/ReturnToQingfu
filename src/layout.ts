@@ -159,6 +159,24 @@ export const diningHalls = [-1, 1].map((sign) => {
     height: (2 * hallHeight(a.floors)) / a.floors,
   }
 })
+// Each dorm has one entrance on the street end and one facing the dining court.
+// Centre each doorway within a window bay so it clears the structural piers.
+export const dormEntrances = diningHalls.flatMap((hall) =>
+  backHalls
+    .filter((b) => b.x > 0 && Math.sign(b.z) === Math.sign(hall.z))
+    .flatMap((b) => {
+      const nx = facadeBays(b.w),
+        nz = facadeBays(b.d)
+      const end = b.x - b.w / 2,
+        towardCourt = Math.sign(hall.z - b.z)
+      const wall = b.z + (towardCourt * b.d) / 2
+      const streetBay = Math.floor((nz - 1) / 2) + 0.5
+      return [
+        { x: end, z: wall - (towardCourt * streetBay * b.d) / nz, dx: -1, dz: 0 },
+        { x: end + (1.5 * b.w) / nx, z: wall, dx: 0, dz: towardCourt },
+      ]
+    }),
+)
 buildings.push(...backHalls, ...diningHalls)
 for (const hall of diningHalls) landmarks.push({ name: hall.name, x: -13, z: hall.z, heading: Math.PI / 2 })
 // Low eastern courtyard, shown separately from the two main quadrangles.

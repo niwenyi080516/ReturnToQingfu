@@ -127,32 +127,50 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
       )
     }
   }
-  // Opposite side entrances face into the covered passage, clear of its centreline.
-  function sideDoors(cx: number, entrance: number, opening: number, grade: number, dir: number) {
-    const z = entrance + dir * 2.35
-    for (const j of [-1, 1]) {
-      const wall = cx + (j * opening) / 2
-      const panel = (m: Finish, offset: number, y: number, dz: number, depth: number, h: number, w: number) =>
-        box(m, wall - j * offset, grade + y, z + dz, depth, h, w)
-      // Deep stone reveals with a glazed transom, two leaves and brushed metal pulls.
-      panel('#252e33', 0.13, 1.46, 0, 0.32, 2.92, 2.84)
-      panel(limestone, 0.19, 2.965, 0, 0.48, 0.15, 3.18)
-      panel(stone, 0.23, 0.046, 0, 0.56, 0.092, 3.09)
-      panel(steel, 0.33, 2.365, 0, 0.08, 0.094, 2.82)
-      for (const leaf of [-1, 1]) {
-        const dz = leaf * 0.682
-        panel(edge, 0.18, 1.48, leaf * 1.475, 0.44, 2.96, 0.16)
-        panel(steel, 0.31, 1.47, leaf * 1.37, 0.12, 2.86, 0.1)
-        panel(glass, 0.302, 2.65, dz, 0.04, 0.397, 1.235)
-        panel(glass, 0.302, 1.26, dz, 0.04, 2.03, 1.218)
-        panel(steel, 0.334, 1.2, leaf * 0.042, 0.074, 2.32, 0.065)
-        panel('#a8b4bd', 0.335, 0.184, dz, 0.048, 0.142, 1.28)
-        panel('#b8c4bf', 0.329, 1.36, dz, 0.012, 0.051, 1.216)
-        panel(rail, 0.454, 1.124, leaf * 0.146, 0.042, 0.76, 0.046)
-        for (const y of [0.794, 1.454]) panel(rail, 0.397, y, leaf * 0.146, 0.129, 0.033, 0.035)
-      }
-      block(wall - j * 0.2, z, 0.43, 3.12, grade + 3.04, grade)
+  // Place the same door assembly on an X or Z wall, facing along its outward normal.
+  function glazedDoor(x: number, z: number, dx: number, dz: number, grade: number, canopy = false) {
+    const panel = (m: Finish, offset: number, y: number, u: number, depth: number, h: number, w: number) =>
+      box(m, x + dx * offset - dz * u, grade + y, z + dz * offset + dx * u, dx ? depth : w, h, dx ? w : depth)
+    if (canopy) {
+      // Cover the sill and the window baked into the dorm facade.
+      panel(limestone, 0.085, 1.77, 0, 0.19, 3.54, 3.38)
+      panel(steel, 0.21, 3.14, 0, 0.16, 0.24, 2.88)
+      panel(slate, 0.74, 3.34, 0, 1.64, 0.17, 3.72)
+      panel(edge, 0.74, 3.46, 0, 1.69, 0.07, 3.8)
+      panel('#fff6c6', 0.95, 3.23, 0, 0.18, 0.05, 1.62)
+      panel(stone, 0.63, 0.048, 0, 1.28, 0.096, 3.17)
+      block(x + dx * 0.63, z + dz * 0.63, dx ? 1.28 : 3.17, dx ? 3.17 : 1.28, grade + 0.096, grade)
+      block(x + dx * 0.74, z + dz * 0.74, dx ? 1.68 : 3.8, dx ? 3.8 : 1.68, grade + 3.5, grade + 3.2)
     }
+    // Deep stone reveals with a glazed transom, two leaves and brushed metal pulls.
+    panel('#252e33', 0.13, 1.46, 0, 0.32, 2.92, 2.84)
+    panel(limestone, 0.19, 2.965, 0, 0.48, 0.15, 3.18)
+    panel(stone, 0.23, 0.046, 0, 0.56, 0.092, 3.09)
+    panel(steel, 0.33, 2.365, 0, 0.08, 0.094, 2.82)
+    for (const leaf of [-1, 1]) {
+      const center = leaf * 0.682
+      panel(edge, 0.18, 1.48, leaf * 1.475, 0.44, 2.96, 0.16)
+      panel(steel, 0.31, 1.47, leaf * 1.37, 0.12, 2.86, 0.1)
+      panel(glass, 0.302, 2.65, center, 0.04, 0.397, 1.235)
+      panel(glass, 0.302, 1.26, center, 0.04, 2.03, 1.218)
+      panel(steel, 0.334, 1.2, leaf * 0.042, 0.074, 2.32, 0.065)
+      panel('#a8b4bd', 0.335, 0.184, center, 0.048, 0.142, 1.28)
+      panel('#b8c4bf', 0.329, 1.36, center, 0.012, 0.051, 1.216)
+      panel(rail, 0.454, 1.124, leaf * 0.146, 0.042, 0.76, 0.046)
+      for (const y of [0.794, 1.454]) panel(rail, 0.397, y, leaf * 0.146, 0.129, 0.033, 0.035)
+    }
+
+    block(
+      x + dx * 0.2,
+      z + dz * 0.2,
+      dx ? 0.43 : 3.12,
+      dx ? 3.12 : 0.43,
+      grade + (canopy ? 3.3 : 3.04),
+      grade,
+    )
+  }
+  function sideDoors(cx: number, entrance: number, opening: number, grade: number, dir: number) {
+    for (const j of [-1, 1]) glazedDoor(cx + (j * opening) / 2, entrance + dir * 2.35, -j, 0, grade)
   }
   function hall({ x, z, w, d, floors }: Footprint) {
     const tower = floors === 5,
@@ -700,5 +718,5 @@ export function northCampus({ part, box, block, paint, roof, roofMat, lamps }: P
           box(j % 2 ? '#647e33' : '#899648', x + j * 1.84, 0.53, z, 1.32, 0.23, 6.2)
       }
   }
-  return { hall, stairBridge, gateway, monument, court, avenue, glass, gardenWalk }
+  return { hall, glazedDoor, stairBridge, gateway, monument, court, avenue, glass, gardenWalk }
 }

@@ -8,6 +8,7 @@ import {
   ancientTree,
   backHalls,
   diningHalls,
+  dormEntrances,
   hallHeight,
   facadeBays,
   campuses,
@@ -1910,6 +1911,10 @@ export function campus(scene: T.Scene, editable = false) {
       box(graniteMid, side * 5.2, 0.62, edge - s * 3.1, 0.4, 1.24, 2.6, true)
       box(graniteCap, side * 5.2, 1.27, edge - s * 3.1, 0.46, 0.06, 2.66)
     }
+  }
+  for (const { x, z, dx, dz } of dormEntrances) {
+    section = z < 0 ? '北区食堂旁宿舍门' : '南区食堂旁宿舍门'
+    atGrade(x, z, () => north.glazedDoor(x, z, dx, dz, 0, true))
   }
   // [APPROXIMATE/REPLACEABLE] Exterior entrance canopies & doors for rear yard halls and west dormitory courtyards.
   for (const s of [-1, 1]) {

@@ -11,7 +11,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,southYard,diningHalls,yardGrade} from './src/layout.ts'
+  import {heritageGate,westLinks,southYard,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
     const scene=new T.Scene()
@@ -68,6 +68,15 @@ const program = await build({
     scene.updateMatrixWorld(true)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
+    for(const {x,z,dx,dz} of dormEntrances){
+      const y=yardGrade(x,z), label='Dorm door '+x+','+z
+      const ray=new T.Raycaster(new T.Vector3(x+4*dx-.55*dz,y+1.56,z+4*dz+.55*dx),
+        new T.Vector3(-dx,0,-dz),0,4)
+      const hit=ray.intersectObjects(walkableMeshes,false)[0]
+      if(!hit||Math.abs(hit.distance-(4-.322))>.02)throw Error(label+' missing glazing')
+      routes.push({name:label,from:{x:x+4*dx,z:z+4*dz,y,heading:Math.atan2(-dx,dz)},steps:110,
+        ok:p=>Math.abs(Math.hypot(p.x-x,p.z-z)-.705)<.08&&Math.abs(p.y-y-.096)<.001})
+    }
     for(const h of diningHalls){
       const y=yardGrade(h.x,h.z),z=h.z,door=h.x-h.w/2,counter=h.x+h.w/2-7
       const ray=new T.Raycaster(new T.Vector3(-65,y+1.6,z),new T.Vector3(1,0,0),0,counter+64)
