@@ -13,7 +13,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,southYard,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {heritageGate,westLinks,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   window.writeModel=async function(){
     await loadCourt()
@@ -46,7 +46,7 @@ const program = await build({
         {name:'Around statue '+s,from:{x:s*4.45,z:-91,heading:0},steps:410,ok:p=>p.z<-110&&p.y===0},
         {name:'Yellow path '+s,from:{x:s*17,z:-50,heading:s*Math.PI/2},steps:870,ok:p=>s*p.x>54&&p.y===0},
       ]),
-      {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
+      {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===southCourt.height},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
       {name:'North bleacher walk-up',from:{x:-192,z:-92,heading:-Math.PI/2},steps:360,ok:p=>Math.abs(p.y-0.6)<0.01&&p.x<-196},
@@ -112,10 +112,10 @@ const program = await build({
       for(const area of [-1,1]){
         const north=area<0
         const near=north?-113:117,far=north?-143:153
-        const grade=north?0:southYard.height
+        const grade=north?0:southCourt.height
         // A lateral ray must hit each closed door before the structural wall.
         const axis=side*(north?128/30*8:33.25)
-        const wall=north?128/30:2.95,doorZ=north?-124.85:131.35
+        const wall=north?128/30:2.95,doorZ=north?-124.85:southMouth-2.35
         for(const dir of [-1,1]){
           const label='Side door at '+axis+' facing '+dir
           const ray=new T.Raycaster(new T.Vector3(axis,grade+1.56,doorZ+.55),new T.Vector3(dir,0,0),0,wall)
@@ -133,19 +133,21 @@ const program = await build({
             const ray=new T.Raycaster(new T.Vector3(x,grade+1.6,z),new T.Vector3(0,0,dir),0,Math.abs(end-z))
             const hit=ray.intersectObjects(walkableMeshes,false)[0]
             if(hit)throw Error(label+' still has a wall at '+hit.point.z+' in '+hit.object.parent.name)
-            routes.push({name:label,from:{x,z,y:dir===area?0:grade,heading:dir<0?0:Math.PI},
+            routes.push({name:label,from:{x,z,y:yardGrade(x,z),heading:dir<0?0:Math.PI},
               steps:Math.ceil(Math.abs(end-z)*120/6)+12,
               check:p=>{
-                if(p.crouch || ((north||p.z>=129)&&Math.abs(p.y-grade)>.001))throw Error(label+' wrong clearance/grade '+p.z+' '+p.y)
+                const expected=grade*Math.min(1,Math.max(0,(southFoot-p.z)/(southFoot-southMouth)))
+                const stairs=!north && p.z>southMouth && p.z<southFoot+.32
+                if(p.crouch || Math.abs(p.y-expected)>(stairs ? .30 : .001))throw Error(label+' wrong clearance/grade '+p.z+' '+p.y)
               },
-              ok:p=>dir*(p.z-end)>-.35&&Math.abs(p.y-(dir===area?grade:0))<.001})
+              ok:p=>dir*(p.z-end)>-.35&&Math.abs(p.y-yardGrade(x,end))<.001})
           }
         }
       }
       routes.push({name:'Window below north gable '+side,from:{x:side*15.6,z:-109,heading:0},
         steps:165,ok:p=>Math.abs(p.z+113)<.12&&p.y===0})
       routes.push({name:'South wall '+side,from:{x:side*15.6,z:126,heading:Math.PI},
-        steps:255,ok:p=>Math.abs(p.z-136.2)<.15&&p.y===0})
+        steps:255,ok:p=>Math.abs(p.z-128.47)<.15&&p.y===southCourt.height})
     }
     for(const r of routes){
       if(r.from.y!==undefined) {
@@ -161,7 +163,7 @@ const program = await build({
     for(const s of [-1,1]){
       player.reset({x:0,z:s*110,heading:s<0?0:Math.PI})
       for(let i=0;i<600;i++)player.step(1/120,input)
-      if(player.y!==1.02||Math.abs(Math.abs(player.z)-(s<0?121.6:135.6))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
+      if(Math.abs(player.y-yardGrade(0,s*110)-1.02)>.001||Math.abs(Math.abs(player.z)-(s<0?121.6:southCourt.back-.88))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
     }
     console.log('Both staircases and doors passed')
     const root=new T.Group()
@@ -248,7 +250,7 @@ try {
     '北区附中老校门',
     '北区西楼连廊',
     '南区西楼连廊',
-    '北区穿楼通道','南区穿楼通道',
+    '北区穿楼通道','南区穿楼通道','南区教学楼中庭',
     '北区西便门',
     '南区西便门',
   ]) {

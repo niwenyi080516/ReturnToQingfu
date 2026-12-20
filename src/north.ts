@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { courtTrees, pools, statue, type Footprint, northPassage, southPassage, southYard } from './layout.ts'
+import { courtTrees, pools, statue, type Footprint, northPassage, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
 import { carveStatue } from './sage.ts'
 
@@ -229,10 +229,12 @@ export function northCampus({
           strip(limestone, 0, h - 0.8, 0.16, len, 0.15, 0.35)
           strip(slate, 0, h - 0.43, 0.07, len, 0.51, 0.17)
         }
+        const base = !end && side < 0 && z - d / 2 === southCourt.back ? southCourt.height : 0
+        if (base) strip(stone, 0, base + 0.4, 0.31, len, 0.8, 0.14)
         const open = (v: number) =>
           passage && !end && Math.abs(x + v) > passage.inner + 0.01 && Math.abs(x + v) < passage.outer - 0.01
-        // The outside return facing the south stair is uninterrupted stone.
-        if (z > 0 && end && Math.abs(x) - w / 2 === southPassage.outer && side === -Math.sign(x)) {
+        // The inner return beside the south stair is solid. The outer wall has windows.
+        if (z > 0 && end && Math.abs(x) + w / 2 === southPassage.inner && side === Math.sign(x)) {
           clad(px(0, 0.1), z, 0.22, d, h - 0.9)
           strip(stone, 0, 0.59, 0.24, d, 1.18, 0.15)
           continue
@@ -250,7 +252,7 @@ export function northCampus({
           if (j === count) continue
           const center = u + pitch / 2
           for (let f = open(center) ? 1 : 0; f < floors; f++) {
-            const y = 2.24 + f * 3.84
+            const y = base + (2.24 + f * 3.84) * (1 - base / (floors * 3.84))
             const width = pitch - (tower ? 1.15 : 1.19)
             strip(steel, center, y, 0.047, width, 2.04, 0.112)
             strip(glass, center, y, 0.112, width - 0.15, 1.91, 0.033)
@@ -271,16 +273,16 @@ export function northCampus({
     else roof(x, h, z, w + 1.64, d + 1.64, Math.min(w, d) * 0.154)
   }
   const rail = new T.MeshStandardMaterial({ color: '#f3f3e9', metalness: 0.44, roughness: 0.26 })
-  // The south court is lower than the rear yard.
+  // The stairs face the dorms (+Z), with the upper landing on the court side.
   // Each enclosed link has four bays, with daylight visible below the first beam.
   function stairBridge(side: number) {
     const { inner, outer, z, d, steps, tread, width } = southPassage
     const x = (side * (inner + outer)) / 2,
       span = outer - inner
-    const landing = southYard.height,
-      mouth = z - d / 2,
+    const landing = southCourt.height,
+      mouth = southMouth,
       run = tread * steps,
-      start = mouth - run
+      start = southFoot
     const clear = landing + 3.56,
       top = 16.76
     const granite = '#c9c6bf',
@@ -316,16 +318,16 @@ export function northCampus({
       part(new T.CylinderGeometry(0.145, 0.145, 0.05, 12), '#fff6c6', x, clear - 0.19, z + dz)
     }
     lamps.push([x, z])
-    // A single uninterrupted walkable surface from the last riser to the yard.
+    // A single uninterrupted walkable surface from the last riser to the inner court.
     box(stone, x, landing / 2, z, opening, landing, d, true)
     ground(grey, x, z, opening, d, landing + 0.012)
-    sideDoors(x, mouth, opening, landing, 1)
+    sideDoors(x, mouth, opening, landing, -1)
     for (let i = 0; i < steps; i++) {
       const y = (landing * (i + 1)) / steps,
-        cz = start + (i + 0.5) * tread
+        cz = start - (i + 0.5) * tread
       box(granite, x, y / 2, cz, width, y, tread, true)
-      box('#d1cec5', x, y - 0.019, cz - 0.026, width + 0.045, 0.038, tread)
-      for (const dz of [-0.132, -0.095]) box('#898884', x, y + 0.003, cz + dz, width - 0.13, 0.006, 0.014)
+      box('#d1cec5', x, y - 0.019, cz + 0.026, width + 0.045, 0.038, tread)
+      for (const dz of [0.132, 0.095]) box('#898884', x, y + 0.003, cz + dz, width - 0.13, 0.006, 0.014)
     }
     for (const j of [-1, 1]) {
       const px = x + (j * (span + opening)) / 4,
@@ -338,31 +340,31 @@ export function northCampus({
       }
       box(stone, x + (j * opening) / 2, landing + 0.19, z, 0.08, 0.38, d)
       const rx = x + j * (width / 2 - 0.12)
-      const railPoint = (t: number, dy = 0) => [rx, 1.025 + landing * t + dy, start + run * t]
+      const railPoint = (t: number, dy = 0) => [rx, 1.025 + landing * t + dy, start - run * t]
       for (const dy of [0, -0.16, -0.83])
         beam(railPoint(0, dy), railPoint(1, dy), dy === 0 ? 0.068 : 0.036, rail)
       for (let i = 0; i <= steps * 2; i++) {
         const t = i / (steps * 2)
-        box(rail, rx, landing * t + 0.5, start + run * t, i % 8 === 0 ? 0.058 : 0.027, 1.04, 0.036)
+        box(rail, rx, landing * t + 0.5, start - run * t, i % 8 === 0 ? 0.058 : 0.027, 1.04, 0.036)
       }
       // Flush return at the foot and short guard rail across the top of the side bed.
-      beam([rx, 1.025, start - 0.27], railPoint(0), 0.068, rail)
-      beam([rx, 1.025, start - 0.27], [rx, 0.92, start - 0.38], 0.068, rail)
-      box(rail, rx, 0.46, start - 0.38, 0.067, 0.94, 0.067)
-      block(rx, start + run / 2 - 0.18, 0.095, run + 0.5, landing + 1.04)
+      beam([rx, 1.025, start + 0.27], railPoint(0), 0.068, rail)
+      beam([rx, 1.025, start + 0.27], [rx, 0.92, start + 0.38], 0.068, rail)
+      box(rail, rx, 0.46, start + 0.38, 0.067, 0.94, 0.067)
+      block(rx, start - run / 2 + 0.18, 0.095, run + 0.5, landing + 1.04)
       const ledge = x + (j * (width + span)) / 4,
         gap = (span - width) / 2
-      box(stone, ledge, landing / 2, mouth - 0.1, gap, landing, 0.2, true)
-      box(rail, ledge, landing + 1.025, mouth - 0.24, gap + 0.23, 0.065, 0.065)
+      box(stone, ledge, landing / 2, mouth + 0.1, gap, landing, 0.2, true)
+      box(rail, ledge, landing + 1.025, mouth + 0.24, gap + 0.23, 0.065, 0.065)
       for (let i = 0; i < 11; i++)
-        box(rail, rx + j * i * 0.18, landing + 0.5, mouth - 0.24, 0.034, 1.04, 0.034)
-      box(slate, ledge, 0.165, start + run / 2, gap, 0.33, run, true)
-      box('#514b3c', ledge, 0.34, start + run / 2, gap - 0.17, 0.034, run - 0.24)
-      box(stone, ledge, 0.22, start - 0.45, 1.25, 0.44, 0.42, true)
-      box(edge, ledge, 0.45, start - 0.45, 1.64, 0.13, 0.56, true)
+        box(rail, rx + j * i * 0.18, landing + 0.5, mouth + 0.24, 0.034, 1.04, 0.034)
+      box(slate, ledge, 0.165, start - run / 2, gap, 0.33, run, true)
+      box('#514b3c', ledge, 0.34, start - run / 2, gap - 0.17, 0.034, run - 0.24)
+      box(stone, ledge, 0.22, start + 0.45, 1.25, 0.44, 0.42, true)
+      box(edge, ledge, 0.45, start + 0.45, 1.64, 0.13, 0.56, true)
       for (let i = 0; i < 9; i++) {
         const bx = ledge + Math.sin(i * 4) * 0.52,
-          bz = mouth - 0.52 - i * 0.33
+          bz = mouth + 0.52 + i * 0.33
         const h = 1.25 + 0.87 * Math.sin(i * 2.18)
         beam([bx, 0.31, bz], [bx + 0.08, 0.31 + h, bz], 0.026, '#88934a')
         for (let k = 0; k < 8; k++) {
@@ -377,14 +379,14 @@ export function northCampus({
           )
         }
       }
-      if (j === side)
+      if (j === -side)
         for (let i = 0; i < 3; i++)
           part(
             new T.DodecahedronGeometry(0.47 - i * 0.089).scale(0.82, 1.68, 0.88).rotateZ(0.21 - i * 0.31),
             stone,
             ledge + i * 0.21,
             0.88 - 0.13 * i,
-            start + 2.1 - i * 0.48,
+            start - 2.1 + i * 0.48,
           )
     }
   }

@@ -1,14 +1,20 @@
 import * as T from 'three'
-import { fields, yardGrade, southYard, diningHalls } from './layout.ts'
+import { fields, yardGrade, southCourt, southApproach, southPassage, southMouth, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
 type Strength = { value: number }
-const yard = { value: new T.Vector4(southYard.half, southYard.front, southYard.back, southYard.height) }
+const yard = { value: new T.Vector4(southCourt.half, southCourt.front, southCourt.back, southCourt.height) }
 const halls = { value: diningHalls.map((h) => new T.Vector4(h.x, h.z, h.w, h.d)) }
 const gradeShader = `
   uniform vec4 yard;
   float localHeight(vec3 site) {
-    return site.y-step(abs(site.x),yard.x)*step(yard.y,site.z)*step(site.z,yard.z)*yard.w;
+    float x=abs(site.x);
+    float grade=step(x,yard.x)*step(yard.y,site.z)*step(site.z,yard.z);
+    if(x<=${southApproach.half.toFixed(2)} && site.z<yard.y)
+      grade=max(0.,(site.z-${southApproach.start.toFixed(2)})/(yard.y-${southApproach.start.toFixed(2)}));
+    if(x>=${southPassage.inner.toFixed(2)} && x<=${southPassage.outer.toFixed(2)} && site.z>yard.z && site.z<=${southMouth.toFixed(2)})
+      grade=1.;
+    return site.y-grade*yard.w;
   }
 `
 const worldPosition = `

@@ -5,7 +5,9 @@ import {
   diningHalls,
   dormEntrances,
   hallHeight,
-  southYard,
+  southCourt,
+  southMouth,
+  southFoot,
   yardGrade,
   buildings,
   pools,
@@ -55,9 +57,15 @@ test('rear passages identify both campuses and do not label the solid walls as e
     assert.equal(locationName(side * 35, -129), '北区' + suffix)
     assert.equal(locationName(side * 35, 133.5), '南区' + suffix)
     assert.equal(locationName(side * 15.6, -113), side < 0 ? '西水院' : '东水院')
-    assert.equal(locationName(side * 33.25, 123), '南区' + suffix)
+    assert.equal(locationName(side * 33.25, 153), '南区' + suffix)
     assert.equal(yardGrade(side * 33.25, -145), 0)
-    for (const z of [138, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), southYard.height)
+    for (const z of [117, 129, 133.5, southMouth]) assert.equal(yardGrade(side * 33.25, z), southCourt.height)
+    for (const z of [southFoot, 153, 157, 193, 233]) assert.equal(yardGrade(side * 33.25, z), 0)
+    for (const x of [23.5, 46]) {
+      const wing = buildings.find((b) => b.x === side * x && b.z > 129)
+      assert.equal(wing.z - wing.d / 2, southCourt.back)
+      assert(wing.z + wing.d / 2 > southFoot)
+    }
     for (const z of [-129, 133.5]) assert.equal(surface(35 * side, z), '石板路')
   }
 })

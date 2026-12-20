@@ -17,7 +17,8 @@ import {
   westLinks,
   heritageGate,
   courtTrees,
-  southYard,
+  southCourt,
+  southApproach,
   northPassage,
   yardGrade,
 } from './layout.ts'
@@ -675,7 +676,16 @@ export function campus(scene: T.Scene, editable = false) {
       uv = g.getAttribute('uv')
     const nx = facadeBays(w),
       nz = facadeBays(d)
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? nz : nx), uv.getY(i) * n)
+    // Fit the four storeys to the visible height on the two inner faces of the south court.
+    const frontBase = (side: number) => side > 0 && z + d / 2 === southCourt.front ? southCourt.height : 0
+    const endBase = (side: number) =>
+      z > southCourt.front && z < southCourt.back && Math.abs(x) - w / 2 === southCourt.half && x * side < 0
+        ? southCourt.height : 0
+    const normals = g.getAttribute('normal')
+    for (let i = 0; i < uv.count; i++) {
+      const base = endBase(normals.getX(i)) || frontBase(normals.getZ(i))
+      uv.setXY(i, uv.getX(i) * (i < 8 ? nz : nx), ((uv.getY(i) * h - base) * n) / (h - base))
+    }
     part(g, x < -200 ? residenceMat : facade, x, h / 2, z)
     box('#968e7f', x, 0.34, z, w + 0.27, 0.68, d + 0.27)
     box('#e2d8c3', x, 0.71, z, w + 0.36, 0.08, d + 0.36)
@@ -700,9 +710,10 @@ export function campus(scene: T.Scene, editable = false) {
         pier(x + (side * w) / 2, z - d / 2 + (j * d) / nz, 0.52, h, 0.92)
       for (let f = 0; f < n; f++) {
         if (residence && w < d) continue
-        const level = ((f + 0.33) * h) / n
+        const sill = (base: number) => base + ((f + 0.33) * (h - base)) / n
+        const level = sill(frontBase(side))
         box('#bdb6a7', x, level, z + side * (d / 2 + 0.12), w, 0.105, 0.32)
-        box('#bdb6a7', x + side * (w / 2 + 0.12), level, z, 0.32, 0.105, d)
+        box('#bdb6a7', x + side * (w / 2 + 0.12), sill(endBase(side)), z, 0.32, 0.105, d)
         if (residence && f > 0) {
           box(iron, x, level + 0.41, z + side * (d / 2 + 0.28), w, 0.052, 0.045)
           box(iron, x, level + 0.2, z + side * (d / 2 + 0.28), w, 0.032, 0.042)
@@ -864,7 +875,7 @@ export function campus(scene: T.Scene, editable = false) {
       atGrade(b.x, b.z, () => diningRoom(dining))
     } else if (
       (b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) ||
-      (b.z > 115 && b.z < 138 && Math.abs(b.x) < 54)
+      (b.z >= southCourt.back && b.z < 150 && Math.abs(b.x) < southCourt.half)
     )
       north.hall(b)
     else if (backHalls.includes(b)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
@@ -1078,17 +1089,19 @@ export function campus(scene: T.Scene, editable = false) {
         box(cream, side * 5.25, 7.75, front + face * 4.06, 0.34, 1.85, 0.16)
       }
       if (s < 0) continue
-      for (const depth of [13, 18]) {
-        box(gold, side * 49, 2.54, front + s * depth, 1.16, 5.08, 1.16, true)
-      }
-      box(cream, side * 49, 5, front + s * 16, 4.4, 0.88, 18, true)
-      // Inner courtyard planters with granite curbs and solid collision.
-      for (const dz of [12, 25]) {
-        const hz = front + dz * s
-        box('#c5baa4', side * 18, 0.16, hz, 20.2, 0.32, 9.2, true)
-        box('#3a5028', side * 18, 0.42, hz, 19.2, 0.52, 8.2, true)
-        box('#527237', side * 18, 0.64, hz, 18.4, 0.16, 7.4)
-      }
+      atGrade(side * 18, front + 12, () => {
+        for (const depth of [13, 18]) {
+          box(gold, side * 49, 2.54, front + s * depth, 1.16, 5.08, 1.16, true)
+        }
+        box(cream, side * 49, 5, front + s * 16, 4.4, 0.88, 18, true)
+        // Inner courtyard planters with granite curbs and solid collision.
+        for (const dz of [12, 25]) {
+          const hz = front + dz * s
+          box('#c5baa4', side * 18, 0.16, hz, 20.2, 0.32, 9.2, true)
+          box('#3a5028', side * 18, 0.42, hz, 19.2, 0.52, 8.2, true)
+          box('#527237', side * 18, 0.64, hz, 18.4, 0.16, 7.4)
+        }
+      })
       for (const u of [-1, 1]) {
         const band = new T.BoxGeometry(59, 0.022, 2.5).rotateY(u * 0.54)
         part(band, '#f4d9b5', side * 36, 0.027, s * 50)
@@ -1132,35 +1145,25 @@ export function campus(scene: T.Scene, editable = false) {
   }
   section = '南区穿楼通道'
   for (const side of [-1, 1]) north.stairBridge(side)
-  section = '南区后院高台'
-  const { half: yardHalf, front: lip, back, height } = southYard
+  section = '南区教学楼中庭'
+  const { half: courtHalf, front: lip, back, height } = southCourt
   const yardZ = (lip + back) / 2
-  box('#968e7f', 0, height / 2, yardZ, yardHalf * 2, height, back - lip, true)
-  pavingAt(0, yardZ, yardHalf * 2, back - lip, height + 0.012)
-  // Tie the higher rear yard into existing perimeter paths, away from the two landings.
-  function parapet(x: number, z: number, w: number, d: number) {
-    box('#908a80', x, height + 0.48, z, w, 0.96, d, true)
-    box(cream, x, height + 0.97, z, w + 0.09, 0.12, d + 0.09)
-  }
-  parapet(0, back - 0.16, yardHalf * 2, 0.32)
-  for (const s of [-1, 1]) {
-    for (const [lo, hi] of [
-      [lip, 153],
-      [161, 189],
-      [197, 233],
-    ])
-      parapet(s * (yardHalf - 0.16), (lo + hi) / 2, 0.32, hi - lo)
-    for (let i = 0; i < 16; i++) {
-      const y = (height * (16 - i)) / 16
-      const offset = (i + 0.5) * 0.33
-      for (const [z, length] of [
-        [157, 8],
-        [193, 8],
-        [236.5, 7],
-      ])
-        box('#bdb8af', s * (yardHalf + offset), y / 2, z, 0.33, y, length, true)
-      box('#bdb8af', (s * (54 + yardHalf)) / 2, y / 2, lip - offset, yardHalf - 54, y, 0.33, true)
-    }
+  box('#968e7f', 0, height / 2, yardZ, courtHalf * 2, height, back - lip, true)
+  pavingAt(0, yardZ, courtHalf * 2, back - lip, height + 0.012)
+  // Estimated transition inside the front arch. Match the tile grid at the crest.
+  const run = lip - southApproach.start
+  const midZ = lip - run / 2
+  const ramp = new T.PlaneGeometry(2 * southApproach.half, Math.hypot(run, height))
+    .rotateX(-Math.PI / 2 - Math.atan2(height, run))
+  const pos = ramp.getAttribute('position')
+  for (let i = 0; i < pos.count; i++)
+    ramp.getAttribute('uv').setXY(i, pos.getX(i) / 4, -(pos.getZ(i) + midZ) / 4)
+  part(ramp, paving, 0, height / 2 + 0.012, midZ)
+  // Walker uses axis-aligned supports. Sample the slope at roughly foot-width intervals.
+  const segments = 48
+  for (let i = 0; i < segments; i++) {
+    const z = southApproach.start + ((i + 0.5) * run) / segments
+    block(0, z, 2 * southApproach.half, run / segments, Math.max(0, yardGrade(0, z - 0.24)))
   }
   section = '北区孔子像'
   north.monument()
@@ -1918,23 +1921,25 @@ export function campus(scene: T.Scene, editable = false) {
   for (const { sign: s, rear } of campuses) {
     section = s < 0 ? '北区台阶' : '南区台阶'
     const edge = rear - s * 6.5
-    for (let j = 0; j < 6; j++) {
-      const h = 0.17 * (j + 1)
-      box('#e2d6be', 0, h / 2, edge - s * (4.2 - 0.4 * j), 10, h, 0.4, true)
-    }
-    box(cream, 0, 0.51, edge - s, 10, 1.02, 2, true)
-    for (const dx of [-3, -1, 1, 3]) {
-      box(iron, dx, 2.95, edge - s * 0.28, 1.97, 3.87, 0.61, true)
-      arcade.door(dx, 3.03, edge - s * 0.62, 1.84, 3.5, -s)
-      box(cream, dx + 0.64, 2.47, edge - s * 0.72, 0.07, 0.76, 0.09)
-    }
-    box(cream, 0, 5.18, edge - 1.28 * s, 11, 0.32, 3, true)
-    // Portico columns supporting the entrance canopy and cheek walls flanking the 6 steps.
-    for (const side of [-1, 1]) {
-      box(cream, side * 4.68, 3.05, edge - s * 1.85, 0.56, 4.06, 0.56, true)
-      box(graniteMid, side * 5.2, 0.62, edge - s * 3.1, 0.4, 1.24, 2.6, true)
-      box(graniteCap, side * 5.2, 1.27, edge - s * 3.1, 0.46, 0.06, 2.66)
-    }
+    atGrade(0, edge, () => {
+      for (let j = 0; j < 6; j++) {
+        const h = 0.17 * (j + 1)
+        box('#e2d6be', 0, h / 2, edge - s * (4.2 - 0.4 * j), 10, h, 0.4, true)
+      }
+      box(cream, 0, 0.51, edge - s, 10, 1.02, 2, true)
+      for (const dx of [-3, -1, 1, 3]) {
+        box(iron, dx, 2.95, edge - s * 0.28, 1.97, 3.87, 0.61, true)
+        arcade.door(dx, 3.03, edge - s * 0.62, 1.84, 3.5, -s)
+        box(cream, dx + 0.64, 2.47, edge - s * 0.72, 0.07, 0.76, 0.09)
+      }
+      box(cream, 0, 5.18, edge - 1.28 * s, 11, 0.32, 3, true)
+      // Portico columns supporting the entrance canopy and cheek walls flanking the 6 steps.
+      for (const side of [-1, 1]) {
+        box(cream, side * 4.68, 3.05, edge - s * 1.85, 0.56, 4.06, 0.56, true)
+        box(graniteMid, side * 5.2, 0.62, edge - s * 3.1, 0.4, 1.24, 2.6, true)
+        box(graniteCap, side * 5.2, 1.27, edge - s * 3.1, 0.46, 0.06, 2.66)
+      }
+    })
   }
   for (const { x, z, dx, dz } of dormEntrances) {
     section = z < 0 ? '北区食堂旁宿舍门' : '南区食堂旁宿舍门'
@@ -2494,7 +2499,10 @@ export function campus(scene: T.Scene, editable = false) {
     for (const side of [-1, 1]) {
       if (sign < 0) continue
       for (const offset of [12, 25])
-        for (const x of [12, 18, 25]) tree(side * x, front + offset * sign, 5.6 + rand() * 2, false)
+        for (const x of [12, 18, 25]) {
+          const z = front + offset * sign
+          atGrade(side * x, z, () => tree(side * x, z, 5.6 + rand() * 2, false))
+        }
       for (const x of [24, 43]) {
         box(graniteMid, x * side, 0.078, sign * 48, 15.3, 0.15, 5.85)
         box('#738b42', x * side, 0.15, sign * 48, 15, 0.14, 5.5)
@@ -2529,7 +2537,7 @@ export function campus(scene: T.Scene, editable = false) {
   // The tree visible through the upper landing sits off the walking line.
   for (const side of [-1, 1]) {
     const x = side * 30.25,
-      z = 151.5
+      z = 121
     atGrade(x, z, () => {
       box(graniteMid, x, 0.08, z, 1.65, 0.16, 1.65)
       box('#504537', x, 0.17, z, 1.39, 0.05, 1.39)

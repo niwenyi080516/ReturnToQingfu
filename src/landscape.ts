@@ -114,12 +114,13 @@ export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
       if (s > 0)
         for (const offset of [12, 25]) {
           const cz = front + offset * s
-          for (const j of [-1, 1]) row(18 * side, cz + j * 3.36, 18, true, 0.52, 0.78, 0.69)
+          const grade = yardGrade(18 * side, cz)
+          for (const j of [-1, 1]) row(18 * side, cz + j * 3.36, 18, true, grade + 0.52, 0.78, 0.69)
           for (let i = 0; i < 33; i++)
             bush(
               (10 + rand() * 16) * side,
               cz + rand() * 5 - 2.5,
-              0.63,
+              grade + 0.63,
               1.1 + rand() * 0.66,
               0.42 + rand() * 1.26,
               Math.floor(rand() * 5),

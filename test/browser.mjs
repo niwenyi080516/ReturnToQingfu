@@ -1,3 +1,4 @@
+import { southCourt, southMouth, yardGrade } from '../src/layout.ts'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -36,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.8\.2/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.8\.3/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -150,6 +151,19 @@ try {
   await page.waitForSelector('#tip:not(:empty)')
   console.log('视角、蹲下、航拍、传送、就座、截图、刷新续玩通过')
   await key('m')
+  await click('南区东通道')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('i')
+  await page.waitForTimeout(4700)
+  await page.keyboard.up('i')
+  await page.keyboard.up('Shift')
+  await key('Escape')
+  await click('保存位置')
+  const landing = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
+  console.log('宿舍侧上楼到南区中庭', landing)
+  assert(landing.z < southMouth && landing.y === southCourt.height)
+  await key('Escape')
+  await key('m')
   await click('南区连廊')
   await page.keyboard.down('Shift')
   await page.keyboard.down('i')
@@ -160,7 +174,22 @@ try {
   await click('保存位置')
   const door = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
   console.log('穿过南区连廊', door)
-  assert(door.z > 80 && door.z < 92 && door.y === 0)
+  assert(door.z > 80 && door.z < 92 && Math.abs(door.y - yardGrade(door.x, door.z)) < 0.1)
+  for (const [z, oldY, expected] of [[115, 0, southCourt.height], [157, southCourt.height, 0]]) {
+    await click('返回主菜单')
+    await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
+      x: 33.25, y: oldY, z, heading: 0, pitch: 0,
+    })
+    await page.reload()
+    await click('继续探索')
+    await page.waitForSelector('#hud')
+    await key('Escape')
+    await click('保存位置')
+    const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
+    assert.equal(restored.z, z)
+    assert.equal(restored.y, expected)
+  }
+  console.log('南区中庭、宿舍侧旧存档高度校正通过')
   await page.close()
   const m = await launch(true)
   await m.waitForTimeout(800)

@@ -37,7 +37,7 @@ export const landmarks = [
   { name: '西水院', x: -15, z: -100, heading: -1.25 },
   { name: '东水院', x: 15, z: -100, heading: 1.25 },
   { name: '黄砖林荫路', x: 12.6, z: -50, heading: Math.PI / 2 },
-  { name: '南区东通道', x: 33.25, z: 117, heading: Math.PI },
+  { name: '南区东通道', x: 33.25, z: 153, heading: 0 },
   { name: '北区西通道', x: -35, z: -112, heading: 0 },
 ]
 export const bleachers = [
@@ -57,7 +57,7 @@ export const courts = [
 ]
 export const campuses = [
   { sign: -1, front: -82, rear: -129, floors: 4, gap: 11.5, span: 64, returnDepth: 25 },
-  { sign: 1, front: 91, rear: 143, floors: 4, gap: 14, span: 66, returnDepth: 29 },
+  { sign: 1, front: 91, rear: 135.5, floors: 4, gap: 14, span: 66, returnDepth: 30.5 },
 ]
 // Through routes behind each court. The north opening follows the facade bays.
 const northBay = (2 * campuses[0].span) / 30
@@ -70,19 +70,28 @@ export const northPassage = {
   z: campuses[0].rear,
   d: 13,
 }
-// One flight per side. The bridge and the entire rear yard share a single grade.
-export const southYard = { half: 70, front: 138, back: 240, height: 2.48 }
-export function yardGrade(x: number, z: number) {
-  return Math.abs(x) <= southYard.half && z >= southYard.front && z <= southYard.back ? southYard.height : 0
-}
+// From the dorms (-Z), climb one flight to the link, then cross level into the court.
+export const southCourt = { half: 54, front: 98.5, back: campuses[1].rear - 6.5, height: 2.48 }
 export const southPassage = {
   inner: 28.5,
   outer: 38,
-  z: southYard.front - 4.5,
+  z: southCourt.back + 4.5,
   d: 9,
   steps: 16,
   tread: 0.39,
   width: 5.28,
+}
+export const southMouth = southPassage.z + southPassage.d / 2
+export const southFoot = southMouth + southPassage.steps * southPassage.tread
+export const southApproach = { start: campuses[1].front - 7.5, half: campuses[1].gap }
+export function yardGrade(x: number, z: number) {
+  const ax = Math.abs(x)
+  if (z >= southCourt.front && z <= southCourt.back && ax <= southCourt.half) return southCourt.height
+  if (z < southCourt.front && z > southApproach.start && ax <= southApproach.half)
+    return (southCourt.height * (z - southApproach.start)) / (southCourt.front - southApproach.start)
+  if (ax >= southPassage.inner && ax <= southPassage.outer && z > southCourt.back && z <= southMouth)
+    return southCourt.height
+  return 0
 }
 export const passages = [northPassage, southPassage]
 export const westCourts = [
@@ -111,10 +120,14 @@ for (const { sign: s, floors: n, front, rear, span, gap, returnDepth } of campus
       continue
     }
     add(side * (span - 6), front + s * (7.5 + returnDepth / 2), 12, returnDepth, n)
-    add(side * 46, 126.75, 16, 22.5, n)
-    add(side * 23.5, 129.25, 10, 14.5, n)
+    // Both wings start flush with the courtyard facade and project toward the dorms.
+    const tip = rear + 14
+    const depth = tip - southCourt.back
+    const mid = southCourt.back + depth / 2
+    add(side * 46, mid, 16, depth, n)
+    add(side * 23.5, mid, 10, depth, n)
   }
-  add(0, rear, s < 0 ? span * 2 : 57, 13, n)
+  add(0, rear, s < 0 ? span * 2 : 37, 13, n)
   // Three open courts per side in the west-facing aerial. Separate the
   // wings at the spine so roofs no longer pass through each other.
   for (const { z, half, near, far } of westCourts) {
@@ -214,12 +227,13 @@ export function locationName(x: number, z: number) {
   if (
     passages.some(
       (p) =>
-        z <= p.z + p.d / 2 + (p.steps ? 1 : 10.5) &&
-        z >= p.z - p.d / 2 - (p.steps ? p.steps * p.tread + 6 : 1) &&
+        z <= (p.steps ? southFoot + 10 : p.z + p.d / 2 + 10.5) &&
+        z >= p.z - p.d / 2 - (p.steps ? 6 : 1) &&
         Math.abs(Math.abs(x) - (p.inner + p.outer) / 2) < p.width / 2,
     )
   )
     return area + (x < 0 ? '西通道' : '东通道')
+  if (z >= southCourt.front && z <= southCourt.back && Math.abs(x) < southCourt.half) return '南区教学楼中庭'
   if (z < -90 && z > -122.5 && Math.abs(x) < 52)
     return Math.abs(x) < 10 ? '孔子像' : x < 0 ? '西水院' : '东水院'
   if (x > 66 && x < 76 && z < -88 && z > -130) return '东侧花架'

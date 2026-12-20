@@ -16,6 +16,8 @@ import {
   heritageGate,
   pools,
   passages,
+  southCourt,
+  yardGrade,
   statue,
 } from './layout.ts'
 import * as T from 'three'
@@ -75,7 +77,13 @@ if (custom && Object.keys(defaults).every((action) => validCode.test(custom[acti
   for (const action of Object.keys(binds)) binds[action] = custom[action]
 }
 let saved = load('position-layout')
-if (!saved || !player.restore(saved)) saved = null
+if (saved && !player.restore(saved)) {
+  // Revalidate pre-0.8.3 saves after swapping the high and low sides of the south link.
+  const oldCourt = saved.z >= southCourt.front && saved.z <= southCourt.back && saved.y === 0
+  const oldYard = saved.z >= 138 && saved.z <= 240 && Math.abs(saved.x) <= 70 && saved.y === southCourt.height
+  if (oldCourt || oldYard) saved = { ...saved, y: yardGrade(saved.x, saved.z) }
+  if (!player.restore(saved)) saved = null
+}
 player.reset()
 let home = true,
   playing = false,
@@ -427,7 +435,7 @@ function map() {
       rect(x, z, 6, d + 1, '#f9f0dc')
       if (p.steps) {
         for (let i = 0; i < p.steps; i += 4)
-          rect(x, z - d / 2 - (i + 2) * p.tread, p.width, p.tread * 4, i % 8 ? '#f9f0dc' : '#baa98b')
+          rect(x, z + d / 2 + (i + 2) * p.tread, p.width, p.tread * 4, i % 8 ? '#f9f0dc' : '#baa98b')
       }
     }
   }
@@ -470,7 +478,7 @@ function map() {
     南区连廊: [0, 92],
     北区食堂: [32, -202],
     南区食堂: [32, 198],
-    南区东通道: [44, 128],
+    南区东通道: [44, 151],
     北区西通道: [-55, -165],
     南梁古树: [-83, -79],
     北区拱廊: [3, -85],
