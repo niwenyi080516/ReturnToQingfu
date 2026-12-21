@@ -1,5 +1,5 @@
 import { ankle, runWeight, stepScale, jumpPose } from './gait.ts'
-import { classmate, yardGrade } from './layout.ts'
+import { yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
 
@@ -99,32 +99,10 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
 }
 
 
-export function niWenyi(scene: T.Scene, models: T.Group) {
-  const { root, chest, head, limbs, shadow } = rig(scene, models, 'NiHead')
-  const { x, z } = classmate
-  root.position.set(x, .018, z)
-  shadow.position.set(x, .026, z)
-  root.rotation.y = Math.PI - .26
-  for (const {s,arm,forearm,shoe} of limbs) {
-    arm.rotation.z = s*.062
-    arm.rotation.x = -.085 + s*.023
-    forearm.rotation.x = .22 + s*.06
-    shoe.rotation.y = -s*.105
-  }
-  return (p: Walker, t: number, talking: boolean) => {
-    const dx = x-p.x, dz = p.z-z
-    const near = Math.max(0,Math.min(1,(8-Math.hypot(dx,dz))/4))
-    const yaw = talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.2,1.2)
-    chest.position.y = .04 + .003*Math.sin(t*2.7)
-    chest.rotation.y = talking ? .14 : -.29*yaw*near
-    head.rotation.y = .26 - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
-    head.rotation.x = -.04 + (talking ? .035 : .009)*Math.sin(t*3.7)
-    head.rotation.z = .023*Math.sin(t*1.3)
-  }
-}
-
-export function student(scene: T.Scene, models?: T.Group) {
-  const { root, hips, chest, head, limbs, shadow } = rig(scene, models, 'PlayerHead')
+export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'PlayerHead' = 'PlayerHead') {
+  const { root, hips, chest, head, limbs, shadow } = rig(scene, models, face)
+  // Moving characters use a soft contact shadow; never bake them into the map.
+  if (face === 'NiHead') root.traverse(object => { object.castShadow = false })
   let pace = 0,
     low = 0,
     jog = 0,
@@ -133,10 +111,15 @@ export function student(scene: T.Scene, models?: T.Group) {
     airborne = 0,
     takeoffLead = 1,
     poseY = 0
-  function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y) {
+  function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y, lookAt?: Point, gesture = 0) {
     const sit = !!p.seat,
       air = !p.grounded && !p.fly && !sit
-    const angle = p.seat?.heading ?? p.facing
+    const targetAngle = lookAt && Math.hypot(lookAt.x-p.x,lookAt.z-p.z) > .1
+      ? Math.atan2(lookAt.x-p.x,p.z-lookAt.z) : undefined
+    const want = p.seat?.heading ?? targetAngle ?? p.facing
+    const turnDelta = want + root.rotation.y
+    const angle = targetAngle === undefined ? want : -root.rotation.y +
+      Math.atan2(Math.sin(turnDelta), Math.cos(turnDelta)) * (1-Math.exp(-18*dt))
     const moving = !sit && !p.fly && p.speed > 0.08
     const run = p.crouch ? 0 : runWeight(p.speed)
     const amount = moving ? stepScale(p.speed) * Math.min(1, p.speed / 0.7) : 0
@@ -191,6 +174,7 @@ export function student(scene: T.Scene, models?: T.Group) {
     head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
     head.rotation.y = -chest.rotation.y * 0.8
     head.rotation.z = -chest.rotation.z * 0.65
+    const raised = Math.sin(Math.PI * T.MathUtils.clamp(gesture/1.35,0,1)) ** .85
     for (const { s, thigh, calf, shoe, arm, forearm } of limbs) {
       const target = s < 0 ? left : right
       const reach = target.reach + hips.position.z
@@ -222,6 +206,11 @@ export function student(scene: T.Scene, models?: T.Group) {
       forearm.rotation.x = sit
         ? 1.21
         : T.MathUtils.lerp(.23 + (.24 + .86 * jog) * pace + low * .63 + drive * (.12 + .17 * jog), .29 + .62 * tuck, inAir) + .21 * impact
+      if (s === 1 && raised > 0.001 && !air && !sit) {
+        arm.rotation.x = T.MathUtils.lerp(arm.rotation.x, -1.79, raised)
+        arm.rotation.z = T.MathUtils.lerp(arm.rotation.z, -.17, raised)
+        forearm.rotation.x = T.MathUtils.lerp(forearm.rotation.x, .78, raised)
+      }
     }
   }
   return { root, pose, shadow }
