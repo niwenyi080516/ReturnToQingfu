@@ -4,7 +4,7 @@ let kit: Map<string, T.BufferGeometry> | undefined
 
 export function registerPlanting(scene: T.Group) {
   const plants = new Map<string, T.BufferGeometry>()
-  for (const name of ['Flower0', 'Flower1', 'Flower2', 'Flower3', 'Grass0', 'Grass1', 'Lawn0', 'Lawn1', 'Crown0', 'Crown1']) {
+  for (const name of ['Flower0', 'Flower1', 'Flower2', 'Flower3', 'Grass0', 'Grass1', 'Lawn0', 'Lawn1', 'Crown0', 'Crown1', 'Kerb']) {
     const part = scene.getObjectByName(name)
     const attr = name.startsWith('Crown') ? 'uv' : 'color'
     if (!(part instanceof T.Mesh) || !part.geometry.hasAttribute(attr) || !part.geometry.hasAttribute('normal'))

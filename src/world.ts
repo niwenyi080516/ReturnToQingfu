@@ -1,7 +1,8 @@
+import { groundSurvey, mountEdges, rectAt } from './ground-edges.ts'
 import { lawnKit } from './lawn.ts'
 import { motto } from './inscriptions.ts'
 import {
-  bleachers,
+  bleachers, limits, westGardens,
   flagCourt,
   clearApproach,
   gardens, southRearBeds,
@@ -357,8 +358,31 @@ export function campus(scene: T.Scene, editable = false) {
   const floodPanel = mat('#e5ebed', null, { emissive: '#fff4cc', roughness: 0.39 })
   const stones = new Set<T.MeshStandardMaterial>()
   const detail = { value: 2 }
+  const survey=groundSurvey()
+  const grounds={l:limits.left,r:limits.right,n:limits.north,s:limits.south}
+  const noEdge=(x:number,z:number)=>nearOpening(x,z,1.15)||clearApproach(x,z,1.05)||
+    (Math.abs(z)<12 && (Math.abs(x)<6.1||Math.abs(x+204)<5.4))||
+    (z>southCourt.back-1&&z<southFoot+1.8&&[33.25,-33.25].some(a=>Math.abs(x-a)<3.25))
+  for(const b of [...buildings,gym,...bleachers])survey.add('solid',rectAt(b.x,b.z,b.w+.6,b.d+.6))
+  for(const b of westGardens)survey.add('solid',b)
+  survey.add('solid',terrace)
+  survey.add('solid',rectAt(0,(southCourt.back+southCourt.front)/2,southCourt.half*2,southCourt.back-southCourt.front))
+  survey.add('solid',rectAt(0,-105,116,44))
+  for(const f of fields)survey.add('solid',rectAt(f.x,f.z,f.w,f.d))
+  for(const c of courts)survey.add('walk',rectAt(c.x,c.z,c.w,c.d),()=>.031)
+  survey.add('walk',rectAt(training.x,training.z,training.w,training.d),()=>.039)
+  function registerWalk(b:ReturnType<typeof rectAt>,y:(x:number,z:number)=>number) {
+    survey.add('walk',b,y)
+    if(Math.min(b.r-b.l,b.s-b.n)<=6.01 && Math.max(b.r-b.l,b.s-b.n)>6.5)survey.add('cross',b)
+  }
+  function turfBed(b:ReturnType<typeof rectAt>,y:(x:number,z:number)=>number) {
+    survey.add('bed',b,y)
+    lawnCover?.(b,y)
+  }
   function pavingAt(x: number, z: number, w: number, d: number, y = 0) {
-    cutOpenings({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2}, ({l,r,n,s}) => {
+    const finishY=y+baseY
+    cutOpenings(rectAt(x,z,w,d), ({l,r,n,s}) => {
+      registerWalk({l,r,n,s},()=>finishY)
       const g = new T.PlaneGeometry(r-l,s-n).rotateX(-Math.PI / 2)
       const uv = g.getAttribute('uv')
       for (let j = 0; j < uv.count; j++) uv.setXY(j,(l+uv.getX(j)*(r-l))/4,(-s+uv.getY(j)*(s-n))/4)
@@ -374,7 +398,10 @@ export function campus(scene: T.Scene, editable = false) {
   function sitePlane(m:T.Material,x:number,z:number,w:number,d:number,y:number,tile=4) {
     cutOpenings({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2}, rect=>{
       patch(m,rect,y,tile)
-      if(grassySurface===m)lawnCover?.(rect,(a,b)=>y+groundLevel(a,b))
+      const surface=(a:number,b:number)=>y+groundLevel(a,b)
+      if(grassySurface===m)turfBed(rect,surface)
+      else if(m===internalRoad)survey.add('road',rect,surface)
+      else if(m===paving)registerWalk(rect,surface)
     })
   }
   function patch(m:T.Material,{l,r,n,s}:{l:number,r:number,n:number,s:number},y:number,tile:number) {
@@ -402,6 +429,9 @@ export function campus(scene: T.Scene, editable = false) {
       uv.setXY(j, w>d ? u : v, w>d ? v : u)
     }
     part(g, asphalt, x, y, z)
+    // The through road uses its existing paired hard curbs. Limit the survey
+    // to the campus footprint, not the decorative city ring.
+    if(z===0 && d===17)survey.add('road',rectAt(x,z,w,d),()=>y)
   }
   const lawnMesh = lawnKit()
   lawnCover = lawnMesh.cover
@@ -437,7 +467,7 @@ export function campus(scene: T.Scene, editable = false) {
     const uv = surface.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 5, (uv.getY(i) * d) / 5)
     part(surface, groundCover, x, grade + 0.068, z)
-    lawnMesh.cover({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2},()=>grade+.068)
+    turfBed(rectAt(x,z,w,d),()=>grade+.068)
   }
   section = '场地与道路'
   box('#656a6e', -15, -0.047, 0, editable ? 560 : 2300, 0.09, 17)
@@ -457,13 +487,17 @@ export function campus(scene: T.Scene, editable = false) {
     box(cream, -204, 0.01, i * 0.93, 9, 0.01, 0.43)
   }
   for (const {l,r,n,s} of campusRoads) sitePlane(internalRoad, (l+r)/2,(n+s)/2,r-l,s-n,0.018,7)
-  const curbStone = mat('#b4ab96')
   for (const s of [-1,1]) {
     for (const edge of [-78.12,-73.88,75.88,82.12])
       for (const [a,b] of [[28,78],[86,153],[s<0?166:161,233]])
-        sitePlane(curbStone,edge,s*(a+b)/2,0.24,b-a,0.075)
+        {
+          const z=s*(a+b)/2
+          survey.replaceFlatEdge(rectAt(edge,z,.43,b-a),(x,z)=>groundLevel(x,z)+.014)
+        }
     for (const z of [s<0?234.68:238.08,s<0?241.32:244.32])
-      sitePlane(curbStone,1,s*z,149,0.24,0.076)
+      {
+        survey.replaceFlatEdge(rectAt(1,s*z,149,.43),(x,z)=>groundLevel(x,z)+.014)
+      }
   }
   // Keep the track level while the rear lane descends to the lower yard.
   for (let i=0;i<38;i++) {
@@ -480,7 +514,7 @@ export function campus(scene: T.Scene, editable = false) {
   pavingAt(-138, -166.9, 104, 4.2, 0.008)
   const roots: TreeSite[] = []
   const {granite, updatePlanting} = buildDrives({scene, part, box, block, paint, grain: grainBump, roots,
-    groundCover, coverLawn: lawnMesh.cover, editable, section: name => { section = name }})
+    groundCover, coverLawn:turfBed, existingCurb:b=>survey.add('existing',b), editable, section: name => { section = name }})
   buildUnderpasses({part,box,block,paint,grain:grainBump,section:name=>{section=name}})
   section = '场地与道路'
   for (const bl of bleachers) pavingAt(bl.x, bl.z, bl.w + 5.2, bl.d + 8, 0.004)
@@ -511,7 +545,10 @@ export function campus(scene: T.Scene, editable = false) {
       [-101.5, 191],
       [-246.5, 71],
     ])
-      box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
+      {
+        survey.add('existing',rectAt(cx,s*8.54,cw+.13,.55))
+        box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
+      }
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
     for (const x of [215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
@@ -1101,7 +1138,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   for (const x of [151, 177, 203]) {
     box(groundCover, x, 0.05, 24, 19, 0.14, 6)
-    lawnMesh.cover({l:x-9.5,r:x+9.5,n:21,s:27},()=>.12)
+    turfBed(rectAt(x,24,19,6),()=>.12)
   }
   section = '北区附中老校门'
   pavingAt(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, 0.019)
@@ -3111,7 +3148,22 @@ export function campus(scene: T.Scene, editable = false) {
   kit.mount(scene, groups, editable)
   street.mount(scene,groups,editable)
   fittings.mount(scene,editable)
+  // The grass visible between tracks and the road is often the *ground*
+  // material, rather than a named garden. Cover its exposed footprint too.
+  // The actual facade/wall blocks refine the sketch footprints at door and
+  // pilaster level, but overhead walkways do not mask the meadow below.
+  for(const b of blocks)if(b.top-b.bottom>.52&&b.bottom<yardGrade(b.x,b.z)+.31)
+    survey.add('solid',rectAt(b.x,b.z,b.w+.18,b.d+.18))
+  const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
+  lawnMesh.coverExposed(grounds,(x,z)=>groundLevel(x,z)-.014,canGrass)
+  for(const f of fields){
+    const radius=f.w/2, straight=(f.d-f.w)/2
+    lawnMesh.coverExposed(rectAt(f.x,f.z,f.w,f.d),()=>f.z<0?fieldRise:.029,(x,z)=>
+      !survey.has(x,z,'road','walk','clear','existing')&&!noEdge(x,z)&&
+      Math.hypot(x-f.x,Math.max(0,Math.abs(z-f.z)-straight))>radius+.55)
+  }
   lawnMesh.mount(scene,editable)
+  mountEdges(scene,survey.trace(grounds,(x,z)=>noEdge(x,z)||onYellowPath(x,z,.21)),editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
