@@ -1,5 +1,23 @@
 import * as T from 'three'
 
+let kit: Map<string, T.BufferGeometry> | undefined
+
+export function registerPlanting(scene: T.Group) {
+  const plants = new Map<string, T.BufferGeometry>()
+  for (const name of ['Flower0', 'Flower1', 'Flower2', 'Flower3', 'Grass0', 'Grass1', 'Crown0', 'Crown1']) {
+    const part = scene.getObjectByName(name)
+    const attr = name.startsWith('Crown') ? 'uv' : 'color'
+    if (!(part instanceof T.Mesh) || !part.geometry.hasAttribute(attr) || !part.geometry.hasAttribute('normal'))
+      throw Error('Missing planting module ' + name)
+    plants.set(name, part.geometry)
+  }
+  kit = plants
+}
+
+export function plantGeometry(name: string) {
+  return kit?.get(name)
+}
+
 // Construct folded leaves and petals around an actual stem. Negative and
 // positive bends give the two layers different silhouettes at eye level.
 export function flowerGeometry(seed: number) {

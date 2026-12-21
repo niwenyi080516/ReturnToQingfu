@@ -36,7 +36,7 @@ import {
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
-import { flowerGeometry, windInLeaves } from './planting.ts'
+import { flowerGeometry, plantGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
 import { buildSiteworks } from './siteworks.ts'
 import { cutOpenings, nearOpening } from './crossings.ts'
@@ -1478,9 +1478,37 @@ export function campus(scene: T.Scene, editable = false) {
     ],
     0.34,
   )
-  const blossoms = [0, 1, 2, 3].map(flowerGeometry)
+  const blossoms = [0, 1, 2, 3].map(i => plantGeometry('Flower' + i) ?? flowerGeometry(i))
   const petals = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.89 })
   const flowerRows: T.Mesh[] = []
+  const blades = [plantGeometry('Grass0'), plantGeometry('Grass1')]
+  const grassMaterial = new T.MeshStandardMaterial({
+    name: 'Blender meadow grass', vertexColors: true, side: T.DoubleSide, roughness: .95,
+  })
+  const greenery = { north: 0, south: 0, crowns: 0 }
+  function grasses(x: number, y: number, z: number, i: number) {
+    const tuft = blades[Math.abs(i) % 2]
+    if (!tuft) return
+    const k = .74 + .26 * (1 + Math.sin(i * 3.17))
+    part(tuft.clone().scale(k, k, k).rotateY(i * 2.39996), grassMaterial, x, y, z)
+    if (z < 0) greenery.north++
+    else greenery.south++
+  }
+  section = '校园绿岛'
+  for (const {x,z,w,d} of gardens) {
+    // Stay inside the grass polygon. The same grade calculation as the bed keeps
+    // tufts out of the road and prevents floating geometry on sloped gardens.
+    const alongX = w >= d
+    const length = Math.max(w, d), width = Math.min(w, d)
+    const count = Math.min(24, Math.floor(length / .85))
+    for (let i = 0; i < count; i++) {
+      const u = (i+.5)/count * (length-.6) - (length-.6)/2
+      const v = (i%2 ? 1 : -1) * width * (.25+.1*Math.sin(i*3.18+z))
+      const gx = x + (alongX ? u : v), gz = z + (alongX ? v : u)
+      const sloped = Math.abs(x)>sideGrade.inner && Math.abs(x)<sideGrade.east && z>sideGrade.start
+      grasses(gx, .066 + (sloped ? yardGrade(gx,gz) : yardGrade(x,z)), gz, i+Math.round(z))
+    }
+  }
   function florets(x: number, y: number, z: number) {
     for (let k = 0; k < 5; k++) {
       const a = k * 2.4,
@@ -1663,6 +1691,7 @@ export function campus(scene: T.Scene, editable = false) {
         const fx = x + (rand() - 0.5) * 0.68
         part(new T.IcosahedronGeometry(0.22, 1), '#446837', fx, 0.58, fz)
         florets(fx, 0.65, fz)
+        if (j % 2 === 0) grasses(x + (j % 4 ? .31 : -.31), .58, fz, j + (s < 0 ? 1 : 0))
       }
     }
   const footballNet = paint(64, 64, (c) => {
@@ -2621,10 +2650,15 @@ export function campus(scene: T.Scene, editable = false) {
   leafMat.side = T.DoubleSide
   const crownMat = groveMaterial()
   const shrubs = editable ? undefined : planting(scene, crownMat)
-  const crowns = new T.InstancedMesh(groveGeometry(true), crownMat, 7500)
-  crowns.count = 0
-  crowns.receiveShadow = crowns.castShadow = true
-  if (!editable) scene.add(crowns)
+  const crownShape = plantGeometry('Crown0')
+  const crowns = new T.InstancedMesh(crownShape ?? groveGeometry(true), crownMat, 7500)
+  const variedShape = plantGeometry('Crown1')
+  const variedCrowns = variedShape && new T.InstancedMesh(variedShape, crownMat, 7500)
+  for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns]) {
+    mesh.count = 0
+    mesh.receiveShadow = mesh.castShadow = true
+    if (!editable) scene.add(mesh)
+  }
   const sprays = new Map<string, number[]>()
   const leafCells: T.InstancedMesh[] = []
   const o = new T.Object3D(),
@@ -2694,9 +2728,10 @@ export function campus(scene: T.Scene, editable = false) {
       o.scale.set(h * 0.25, h * 0.307, h * 0.263)
       o.rotation.set(0, a, 0.16)
       o.updateMatrix()
-      crowns.setMatrixAt(crowns.count, o.matrix)
-      crowns.setColorAt(
-        crowns.count++,
+      const batch = variedCrowns && ((Math.round(x+z)+j) & 1) ? variedCrowns : crowns
+      batch.setMatrixAt(batch.count, o.matrix)
+      batch.setColorAt(
+        batch.count++,
         color
           .set(
             autumn
@@ -2959,7 +2994,10 @@ export function campus(scene: T.Scene, editable = false) {
       atGrade(tx, tz, () => tree(tx, tz, height, !rear && k % 6 === 2))
     }
   }
-  if (crowns.count > crowns.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
+  for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
+    if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
+  greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
+  scene.userData.blenderPlanting = greenery
   treeWells(scene, roots)
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
@@ -3026,7 +3064,7 @@ export function campus(scene: T.Scene, editable = false) {
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
     const parts = new Map<string, T.BufferGeometry[]>()
-    const split = !editable && (geos.length > 950 || m === petals)
+    const split = !editable && (geos.length > 950 || m === petals || m === grassMaterial)
     for (const g of geos) {
       // Cull dense batches by quadrant while retaining building parents in GLB.
       let name = editable ? g.name : '校园'
@@ -3041,7 +3079,7 @@ export function campus(scene: T.Scene, editable = false) {
       const mesh = new T.Mesh(mergeGeometries(items), m)
       mesh.castShadow = mesh.receiveShadow = m !== lampLight
       if (m === cord) mesh.castShadow = false
-      if (m === petals) {
+      if (m === petals || m === grassMaterial) {
         mesh.geometry.computeBoundingSphere()
         flowerRows.push(mesh)
         mesh.castShadow = false
