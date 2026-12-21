@@ -102,6 +102,27 @@ for variant in range(2):
               ('344927','607340','a1aa64') if i%3==0 else ('334d29','607e3b','8da84f'),-.52)
     finish('Grass'+str(variant),1.5+variant*.35,True,True)
 
+# Low, closely mown lawn modules. Each tile contains folded three-dimensional
+# blades in several directions, not an alpha card or a flat grass decal.
+for variant in range(2):
+    rng = Random(671 + variant)
+    for j in range(64):
+        a = rng.uniform(0, tau)
+        x = ((j % 8 + rng.uniform(.08,.92))/8-.5)*.62
+        y = ((j // 8 + rng.uniform(.08,.92))/8-.5)*.62
+        h = (.027+.077*rng.random()**1.52) * (1+.14*variant)
+        bend = rng.uniform(.012,.042)
+        width = rng.uniform(.005,.013)
+        dx,dy = cos(a),sin(a)
+        shade = rng.choice(['73864a','829553','6f8a40','9ca958','607a43','557746'])
+        a0=point(x+dy*width,y-dx*width,0,'46582e')
+        a1=point(x-dy*width,y+dx*width,0,'526736')
+        mid=point(x+dx*bend*.34,y+dy*bend*.34,h*.55,shade)
+        edge=point(x+dx*bend*.52-dy*width*.75,y+dy*bend*.52+dx*width*.75,h*.57,shade)
+        tip=point(x+dx*bend,y+dy*bend,h,shade)
+        face(a0,a1,mid);face(a1,edge,mid);face(mid,edge,tip)
+    finish('Lawn'+str(variant),5.7+variant*.76,True,True)
+
 # Arched, intersecting sprays: the game supplies its alpha-cutout foliage
 # atlas. The UVs and asymmetrical surfaces come from this Blender asset.
 for variant in range(2):
