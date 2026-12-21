@@ -26,13 +26,16 @@ async function launch(mobile) {
   // Compiling the first frame on software WebGL can exceed the interaction timeout.
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal(await page.locator('#game').getAttribute('data-court'), 'blender')
-  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.6')
+  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.7')
   const detail = JSON.parse(await page.locator('#game').getAttribute('data-site-detail'))
   assert.ok(detail.north > 100 && detail.south > 100 && detail.total === detail.north + detail.south)
   const planting = JSON.parse(await page.locator('#game').getAttribute('data-blender-planting'))
   assert.ok(planting.north > 40 && planting.south > 40 && planting.crowns > 1000)
   const lawns=JSON.parse(await page.locator('#game').getAttribute('data-lawn-geometry'))
   assert.ok(lawns.beds>65 && lawns.north>2000 && lawns.south>2000)
+  assert.ok(lawns.openNorth>5000 && lawns.openSouth>5000)
+  const edges=JSON.parse(await page.locator('#game').getAttribute('data-ground-edges'))
+  assert.ok(edges.north>500 && edges.south>500 && edges.road>200 && edges.bed>200 && edges.flush>10)
   return page
 }
 try {
