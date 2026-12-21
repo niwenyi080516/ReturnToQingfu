@@ -1,3 +1,4 @@
+import type { Bounds } from './ground-edges.ts'
 import * as T from 'three'
 import type { lawnKit } from './lawn.ts'
 import { westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
@@ -6,10 +7,10 @@ import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
 
 type Site = Parameters<typeof buildSiteworks>[0] & {
-  scene: T.Scene, roots: TreeSite[], editable: boolean, groundCover: T.Material, coverLawn: ReturnType<typeof lawnKit>['cover']
+  scene: T.Scene, roots: TreeSite[], editable: boolean, groundCover: T.Material, coverLawn: ReturnType<typeof lawnKit>['cover']; existingCurb: (rect:Bounds)=>void
 }
 
-export function buildDrives({ scene, part, box, block, section, paint, grain, roots, groundCover, coverLawn, editable }: Site) {
+export function buildDrives({ scene, part, box, block, section, paint, grain, roots, groundCover, coverLawn, existingCurb, editable }: Site) {
   let seed = 95471
   const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   const slabs = paint(768, 768, c => {
@@ -52,7 +53,10 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
 
   // A chamfer catches sunlight along the two upper edges of every kerb.
   function curb(l: number, r: number, z: number, d: number, h: number, cross = false) {
-    const count = Math.round((r - l) / 1.28), w = (r - l) / count, a = d / 2
+    if (r-l<.2)return
+    const pad=d*.5+.18
+    existingCurb(cross?{l:z-pad,r:z+pad,n:l-.1,s:r+.1}:{l:l-.1,r:r+.1,n:z-pad,s:z+pad})
+    const count = Math.max(1,Math.round((r - l) / 1.28)), w = (r - l) / count, a = d / 2
     const shape = new T.Shape()
     shape.moveTo(-a, -0.04)
     shape.lineTo(a, -0.04)

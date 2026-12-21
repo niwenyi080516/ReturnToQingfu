@@ -28,7 +28,7 @@ export function lawnSamples({l,r,n,s}: Rect, grade:(x:number,z:number)=>number):
 
 export function lawnKit() {
   const blades=[plantGeometry('Lawn0'),plantGeometry('Lawn1')]
-  const stats={beds:0,north:0,south:0}
+  const stats={beds:0,north:0,south:0,openNorth:0,openSouth:0}
   const groups=new Map<string,Sample[]>()
   const batches: T.InstancedMesh[]=[]
   const gust={value:0}, reach={value:24}
@@ -37,12 +37,29 @@ export function lawnKit() {
     const tiles=lawnSamples(rect,y)
     if (!tiles.length) return
     stats.beds++
-    for(const s of tiles) {
-      const key=[Math.floor(s.x/9),Math.floor(s.z/9),s.variant].join('/')
-      if(!groups.has(key))groups.set(key,[])
-      groups.get(key)!.push(s)
-      if(s.z<0)stats.north++
-      else stats.south++
+    for(const s of tiles) put(s)
+  }
+  function put(s:Sample) {
+    const key=[Math.floor(s.x/9),Math.floor(s.z/9),s.variant].join('/')
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key)!.push(s)
+    if(s.z<0)stats.north++
+    else stats.south++
+  }
+  function coverExposed(rect:Rect,grade:(x:number,z:number)=>number,clear:(x:number,z:number)=>boolean) {
+    if (!blades[0]||!blades[1]) return
+    const step=1.13, margin=.47
+    for(let x=rect.l+.65;x<rect.r-.65;x+=step)for(let z=rect.n+.65;z<rect.s-.65;z+=step){
+      // With a full-cell margin the blades cannot grow through a street, hard
+      // court or doorstep even when the wind nudges them past their pivots.
+      if(!clear(x,z)||!clear(x-margin,z-margin)||!clear(x+margin,z-margin)||
+        !clear(x-margin,z+margin)||!clear(x+margin,z+margin))continue
+      const a=.5+.5*Math.sin(x*17.71+z*.93)
+      put({x,y:grade(x,z)-.012,z,width:1.36,height:.74+.58*a,depth:1.36,
+        variant:a<.5?0:1,yaw:a<.29?0:Math.PI,
+        dx:(grade(x+.10,z)-grade(x-.10,z))/.2,dz:(grade(x,z+.10)-grade(x,z-.10))/.2})
+      if(z<0)stats.openNorth++
+      else stats.openSouth++
     }
   }
   function mount(scene:T.Scene,editable:boolean) {
@@ -89,5 +106,5 @@ export function lawnKit() {
     reach.value=[15,23,32][quality]
     for(const mesh of batches)mesh.visible=mesh.boundingSphere!.distanceToPoint(eye)<reach.value+.3
   }
-  return {cover,mount,animate}
+  return {cover,coverExposed,mount,animate}
 }

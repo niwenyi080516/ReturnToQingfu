@@ -150,6 +150,23 @@ for variant in range(2):
                 face(grid[t],grid[t+1],grid[t+4],grid[t+3])
     finish('Crown'+str(variant),3+variant*2.8,False,True)
 
+# Low ochre cast concrete with real chamfers and a lighter aggregate cap.
+# Along X in Blender and in glTF; the runtime fits lengths to actual ground edges.
+profile=[
+    (-.095,-.025,'967d5b'),(.095,-.025,'967d5b'),
+    (.095,.075,'b88647'),(.078,.094,'d7b788'),
+    (.061,.10,'d4be97'),(-.061,.10,'d4be97'),
+    (-.078,.094,'d7b788'),(-.095,.075,'b88647'),
+]
+a=[point(-.5,y,z,c) for y,z,c in profile]
+b=[point(.5,y,z,c) for y,z,c in profile]
+for k in range(len(a)):
+    j=(k+1)%len(a)
+    face(a[k],a[j],b[j],b[k])
+face(*reversed(a)); face(*b)
+kerb=finish('Kerb',8,True)
+for f in kerb.data.polygons: f.use_smooth=False
+
 bpy.ops.wm.save_as_mainfile(filepath=str(out / 'PlantingKit.blend'), compress=True)
 bpy.ops.export_scene.gltf(filepath=str(out / 'planting.glb'), export_format='GLB',
                           export_vertex_color='MATERIAL', export_yup=True)
