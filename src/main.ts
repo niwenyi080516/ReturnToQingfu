@@ -13,7 +13,7 @@ import {
   courts,
   fields,
   gym,
-  gardens,
+  gardens, southRearBeds,
   terraces,
   yellowPaths,
   campuses,
@@ -98,7 +98,7 @@ if (saved && !player.restore(saved)) {
       saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
   }
   // Move legacy saves out of the new gate piers, gables and equipment.
-  if (saved.z < -10 && saved.z > -27 && Math.abs(saved.x)<57) saved={...saved,x:0,z:-12,y:0}
+  if (Math.abs(saved.z) > 10 && Math.abs(saved.z) < 27 && Math.abs(saved.x)<57) saved={...saved,x:0,z:Math.sign(saved.z)*12,y:0}
   if (saved.z > 121 && saved.z < 130 && Math.abs(saved.x) < 21) saved={...saved,z:117,y:0}
   if (saved.z < -45 && saved.z > -153 && Math.abs(saved.x-training.x)<6) saved={...saved,x:training.x,z:-75,y:0}
   if (Math.hypot(saved.x - venus.x, saved.z - venus.z) < venus.radius+1)
@@ -106,6 +106,10 @@ if (saved && !player.restore(saved)) {
   // The front wings now cover part of the old open plaza.
   if (saved.z >= 72 && saved.z <= 91 && Math.abs(saved.x) <= 67)
     saved = { ...saved, z: 65.8, y: 0 }
+  // A tree may now occupy a previously walkable patch. Keep a valid save in
+  // place, or step out to the parallel drive on the same side of the stairs.
+  if (southRearBeds.some(b => Math.abs(saved.x-b.x) <= b.w/2 && Math.abs(saved.z-b.z) <= b.d/2))
+    saved = { ...saved, z: 157, y: yardGrade(saved.x, 157) }
   if (!player.restore(saved)) saved = null
 }
 player.reset()
@@ -443,7 +447,12 @@ function map() {
   for (const s of [-1, 1]) {
     rect(0, 131 * s, 150, 223, '#f5e6ce')
     rect(-78, s * 18, 404, 14, '#f5e6ce')
-    rect(0, s * 20, 73, 9, '#718da1')
+    rect(0, s * 21.6, 45, 10.6, '#53738a')
+    rect(0, s * 21.6, 35, 3, '#eceee8')
+    for (const side of [-1, 1]) {
+      rect(side * 28, s * 16.18, 20, 5.9, '#718da1')
+      rect(side * 46.5, s * 14.24, 19, 1, '#98978a')
+    }
     rect(0, s * 54, 8, 15, '#d97639')
   }
   for (const { sign, front } of campuses) {

@@ -33,49 +33,6 @@ export function portico(box: Box, part: Part, clay: T.MeshStandardMaterial) {
       box(brass, x, y + sign * 0.56, z, 0.37, 0.062, 0.32)
     }
   }
-  function canopy(z: number) {
-    for (const side of [-1, 1]) {
-      const x = side * 21
-      for (const face of [-1, 1]) {
-        const edge = z + face * 4.01
-        box(slate, x, 5.75, edge, 28.95, 0.66, 0.12)
-        for (let i = -7; i <= 7; i++) {
-          box(glass, x + 1.89 * i, 5.77, edge + face * 0.067, 1.76, 0.53, 0.05)
-          box(dark, x + 1.89 * i, 5.77, edge + face * 0.11, 0.053, 0.54, 0.05)
-        }
-        box(trim, x, 6.17, edge, 29.25, 0.17, 0.26)
-        box(cream, x, 5.35, edge, 29.4, 0.22, 0.35)
-        box(brass, x, 5.24, edge, 29.38, 0.052, 0.25)
-        box(dark, x, 7.06, edge, 29.61, 0.17, 0.63)
-        const centerX = side * 6.1
-        tile(centerX, 2.99, z + face * 3.42, 1.61, 4.62, 0.12)
-        sconce(centerX, 3.36, z + face * 3.57)
-        for (const j of [-1, 1]) box(trim, centerX + j * 0.68, 3.06, z + face * 3.49, 0.15, 4.6, 0.16)
-        for (const col of [-12, 0, 12]) {
-          const u = x + col,
-            v = z + 2.9 * face
-          box(base, u, 0.28, v, 1.3, 0.56, 1.3)
-          box(trim, u, 0.62, v, 1.39, 0.15, 1.39)
-          box(slate, u, 4.78, v, 1.17, 0.12, 1.17)
-          box(trim, u, 4.97, v, 1.39, 0.28, 1.39)
-          box(cream, u, 5.19, v, 1.74, 0.17, 1.74)
-        }
-      }
-      box(trim, side * 6.1, 0.735, z, 1.93, 0.15, 7.19)
-      box(trim, side * 6.1, 5.16, z, 1.96, 0.31, 7.31)
-      for (const j of [-1, 1]) box(dark, x, 5.19, z + j * 2.7, 28.9, 0.26, 0.18)
-      for (let i = -5; i <= 5; i++) {
-        box('#b5aa94', x + i * 2.43, 5.22, z, 0.108, 0.18, 7.91)
-        if (i % 2 !== 0) box(warm, x + i * 2.43, 5.17, z, 0.24, 0.08, 2.1)
-      }
-    }
-    for (const face of [-1, 1]) {
-      box(brass, 0, 6.91, z + face * 2.17, 12.68, 0.082, 0.18)
-      box(slate, 0, 5.44, z + face * 2.15, 12.98, 0.13, 0.22)
-      box(warm, 0, 5.34, z + face * 2.13, 10.22, 0.052, 0.14)
-    }
-    for (const x of [-3.5, 0, 3.5]) box(warm, x, 5.335, z, 1.9, 0.045, 0.24)
-  }
   function arch(front: number) {
     for (const side of [-1, 1]) {
       const x = side * 5.25
@@ -153,5 +110,5 @@ export function portico(box: Box, part: Part, clay: T.MeshStandardMaterial) {
     warm.emissiveIntensity = 0.09 + amount * 4.6
     glass.emissiveIntensity = 0.018 + amount * 0.29
   }
-  return { arch, canopy, illuminate, door }
+  return { arch, illuminate, door }
 }

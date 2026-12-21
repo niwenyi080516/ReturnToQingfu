@@ -130,21 +130,23 @@ export function shrubLayout() {
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
     }
     for (const { z, half } of westCourts) {
-      if (half > 16) row(-237, s * (z + 10), 25, true, 0.02, 1.1, 0.63)
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
-    for (const x of [-246, -111, 66]) {
-      if (s < 0 && x < 0) continue
-      row(x, s * 15, x === -111 ? 154 : 48, true, 0.01, 1, 0.8)
+    // Keep the lettering on both gate walls free of shrubs.
+    if (s > 0) {
+      row(-246, 15, 48, true, .01, 1, .8)
+      row(-123, 15, 130, true, .01, 1, .8)
     }
-    for (const z of [121, 193]) row(85, s * z, 55, false, 0.01, 1.34, 1.76)
+    row(76, s * 15, 34, true, .01, 1, .8)
+    row(85, s * 120, 30, false, 0.01, 1.34, 1.76)
     row(-277, s * 134, 210, false, 0, 1.6, 1.25)
     row(-88, s * 242, 366, true, 0, 1.4, 0.92)
     if (s === -1) {
       row(-199, -32, 11, false, 0, 0.85, 0.83)
       row(-199, -141, 181, false, 0, 0.85, 0.83)
     } else row(-199, s * 129, 205, false, 0, 0.85, 0.83)
-    row(s < 0 ? -80 : -87, s * 120, 157, false, 0, 1.05, 1.1)
+    if (s < 0) row(-80, -120, 157, false, 0, 1.05, 1.1)
+    else row(-87, 66, 19, false, 0, 1.05, 1.1)
   }
   for (const { x, z, d, w } of gardens) {
     row(

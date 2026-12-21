@@ -693,27 +693,32 @@ export function northCampus({
       part(new T.SphereGeometry(0.188, 12, 8), steel, post, 4.116, z + 0.53)
       box('#24556a', post - s * 0.086, 3.57, z, 0.04, 0.18, 0.62)
       box(edge, post - s * 0.14, 2.76, z, 0.23, 0.6, 0.47)
+    }
+  }
+  function gateLights(sign: number) {
+    const z = sign * 12.6
+    for (const s of [-1, 1]) {
       // Petal-shaped brass light standards and flower boxes at the main gate.
       const x = s * 12.6
-      part(new T.CylinderGeometry(0.096, 0.17, 7.3, 12), '#c19239', x, 3.65, -12.6)
-      block(x, -12.6, 0.28, 0.28, 7.4)
+      part(new T.CylinderGeometry(0.096, 0.17, 7.3, 12), '#c19239', x, 3.65, z)
+      block(x, z, 0.28, 0.28, 7.4)
       for (let k = 0; k < 7; k++) {
         const a = (k * 6.283) / 7,
           dx = Math.cos(a),
           dz = Math.sin(a)
-        beam([x, 6.1, -12.6], [x + dx, 7.56, -12.6 + dz], 0.087, '#d39e41')
+        beam([x, 6.1, z], [x + dx, 7.56, z + dz], 0.087, '#d39e41')
         part(
           new T.SphereGeometry(1, 8, 6).scale(0.16, 0.42, 0.16).rotateZ(-0.72).rotateY(-a),
           '#fff6c6',
           x + dx,
           7.6,
-          -12.6 + dz,
+          z + dz,
         )
       }
       for (let j = 0; j < 5; j++) {
-        box('#a74b23', s * 10.3, 0.24, -11.5 - 1.3 * j, 0.68, 0.48, 1.25, true)
+        box('#a74b23', s * 10.3, 0.24, sign * (11.5 + 1.3 * j), 0.68, 0.48, 1.25, true)
         for (let k = -2; k <= 2; k++)
-          part(new T.IcosahedronGeometry(0.22, 1), '#b93828', s * 10.3, 0.52, -11.5 - j * 1.3 + k * 0.245)
+          part(new T.IcosahedronGeometry(0.22, 1), '#b93828', s * 10.3, 0.52, sign * (11.5 + j * 1.3) + k * 0.245)
       }
     }
   }
@@ -738,5 +743,5 @@ export function northCampus({
           box(j % 2 ? '#647e33' : '#899648', x + j * 1.84, 0.53, z, 1.32, 0.23, 6.2)
       }
   }
-  return { hall, glazedDoor, stairBridge, gateway, monument, court, avenue, glass, tile, pavers, grey, gardenWalk }
+  return { hall, glazedDoor, stairBridge, gateway, monument, court, avenue, gateLights, glass, tile, pavers, grey, gardenWalk }
 }

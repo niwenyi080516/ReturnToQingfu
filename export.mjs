@@ -13,7 +13,7 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {southRearBeds,heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
   import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,northRoads,onNorthRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
@@ -192,6 +192,23 @@ const program = await build({
     // Test both directions at the former doors and on the bridge centreline.
     // A second, independent ray check catches leftover glass or facade geometry.
     scene.updateMatrixWorld(true)
+    const entrances = ['北区正门','南区正门'].map(name => {
+      const gate = scene.getObjectByName(name)
+      const track = gate.getObjectByName(name+'伸缩栏')
+      const pos = track.getWorldPosition(new T.Vector3())
+      if (Math.abs(pos.z - (name.startsWith('北') ? -19.48 : 19.48)) > .01)
+        throw Error('Incorrect gate track '+name)
+      return new T.Box3().setFromObject(gate).getSize(new T.Vector3())
+    })
+    if (entrances[0].distanceTo(entrances[1]) > .01) throw Error('Gate dimensions differ')
+    for (const dir of [-1,1]) {
+      for (const x of [-4.5, 4.5]) routes.push({
+        name:'Main gate crossing '+[dir,x], from:{x,z:-dir*30,heading:dir>0?Math.PI:0},
+        steps:1220, ok:p=>dir*p.z>29 && p.y===0})
+      routes.push({name:'East-west beside the rear beds '+dir,
+        from:{x:dir*-66,z:155.8,heading:dir*Math.PI/2,y:-southCourt.height},
+        steps:2680,ok:p=>dir*p.x>65 && p.y===-southCourt.height})
+    }
     const wells=[]
     for(const name of ['石材树池与透水箅','草地树池与覆盖土']) {
       const mesh=scene.getObjectByName(name)
@@ -205,6 +222,11 @@ const program = await build({
       }
     }
     for(const {x,z} of [...crabapples,...fenceTrees]) if(!wells.some(p=>Math.hypot(p.x-x,p.z-z)<.01))throw Error('Missing tree well at '+[x,z])
+    for(const bed of southRearBeds) {
+      const trees=wells.filter(p=>Math.abs(p.x-bed.x)<bed.w/2 && Math.abs(p.z-bed.z)<bed.d/2)
+      if(!trees.length || trees.some(p=>Math.abs(p.y+southCourt.height-.07)>.001))
+        throw Error('Incorrect rear planting '+JSON.stringify(bed))
+    }
     console.log('Tree wells',wells.length,'playable',wells.filter(p=>inBounds(p.x,p.z)).length)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})

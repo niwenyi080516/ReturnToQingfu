@@ -335,7 +335,40 @@ for (const x of [94, 112]) {
   for (const z of [-212, -178]) gardens.push({ x, z, w: 12, d: 26 })
   gardens.push({ x, z: 116, w: 14, d: 24 })
 }
-for (const x of [-59, -45, 45, 59]) gardens.push({ x, z: 152, w: 10, d: 4 })
+// South teaching block, viewed from the dorms. The two wings stop short
+// of the centre. Split the outer lawns by paving and leave both stair axes open.
+export const southRearBeds = [-1, 1].flatMap(side => [
+  { x: side * 11.7, z: 153, w: 14.2, d: 1.75 },
+  { x: side * 23.9, z: 152.65, w: 7.8, d: 1.9 },
+  { x: side * 46.4, z: 152.65, w: 14, d: 1.9 },
+  ...[143.7, 150.4].flatMap(z => [58.6, 64.6].map(x => ({ x: side * x, z, w: 4.6, d: 5 }))),
+])
+gardens.push(...southRearBeds)
+// Planted courts, track margins and the sheltered strips visible around the gym.
+// Short islands stop at east-west paths and at the gaps between dormitories.
+for (const sign of [-1, 1]) {
+  for (const z of [54, 207]) gardens.push({ x: -237, z: sign * z, w: 26, d: 3.1 })
+  gardens.push(
+    { x: -214, z: sign * 187, w: 7.6, d: 8.4 },
+    { x: 109, z: sign * 147.5, w: 16, d: 8 },
+    { x: 85, z: sign * 178, w: 2.8, d: 27 },
+    { x: 85, z: sign * 213, w: 2.8, d: 24 },
+  )
+}
+gardens.push(
+  { x: -191, z: -202, w: 5.4, d: 55 },
+  { x: -86.5, z: -201, w: 4.6, d: 54 },
+  { x: -197.5, z: -57, w: 3.5, d: 34 },
+  { x: -197.5, z: -130, w: 3.5, d: 39 },
+  { x: -87, z: 119.5, w: 4.4, d: 61 },
+  { x: -87, z: 191, w: 4.4, d: 57 },
+  { x: -198.4, z: 95, w: 2.4, d: 18 },
+  { x: -198.4, z: 208, w: 2.4, d: 35 },
+  { x: -246, z: 228.8, w: 35, d: 3.4 },
+  { x: 106, z: -105.5, w: 22, d: 5 },
+  { x: 93, z: -94.8, w: 13, d: 4.6 },
+  { x: 108, z: 172, w: 14, d: 16 },
+)
 gardens.push({x: 93, z: 192, w: 5, d: 66}, {x: -102, z: 42, w: 12, d: 31})
 // Leave a paved gap between the bed and the facade. Break the beds at the doors.
 export const frontageBeds = [

@@ -2,7 +2,7 @@ import {
   bleachers,
   flagCourt,
   clearApproach,
-  gardens,
+  gardens, southRearBeds,
   terraces,
   plazaTrees,
   onYellowPath,
@@ -1121,44 +1121,33 @@ export function campus(scene: T.Scene, editable = false) {
     baseY = 0
   }
   const arcade = portico(box, part, ochre)
-  const gateSign = paint(2048, 256, (c) => {
-    c.scale(4 / 3, 4 / 3)
-    c.fillStyle = '#f5ebd2'
-    c.fillRect(0, 0, 1536, 192)
-    c.strokeStyle = '#c89b52'
-    c.lineWidth = 8
-    c.strokeRect(10, 10, 1516, 172)
-    c.fillStyle = '#1e3c5a'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = 'bold 106px STKaiti,KaiTi,serif'
-    c.shadowColor = '#675a4877'
-    c.shadowOffsetY = 3
-    c.shadowBlur = 2
-    c.fillText('北京师范大学庆阳实验学校', 768, 98)
-  })
-  // North gate seen from the shared street. The white ridge is a raised, open light well.
-  const foldingGate = new T.Group()
-  foldingGate.name = '北门伸缩栏'
-  function mainEntrance() {
+  // Use the north campus plan coordinates for both gates. A half turn keeps
+  // the plaques legible and the same left/right order viewed from the street.
+  const gates: { section: string; foldingGate: T.Group }[] = []
+  function mainEntrance(sign: number) {
+    const turn = -sign, angle = sign > 0 ? Math.PI : 0
+    const piece: typeof box = (m,x,y,z,w,h,d,solid) => box(m,turn*x,y,turn*z,w,h,d,solid)
+    function inscription(x: number, y: number, z: number, w: number, h: number, texture: T.Texture) {
+      label(turn*x,y,turn*z,w,h,texture).rotation.y = angle
+    }
     const pale = '#eeeae3', joint = '#b1a99f', foot = '#344863', gilded = '#bf8b31'
     function eave(x: number, z: number, y: number, w: number, d: number, rise: number) {
-      box(pale, x, y - .41, z, w + .22, .42, d + .18)
-      box(joint, x, y - .62, z, w, .066, d)
-      roof(x, y, z, w, d, rise)
-      box(pale, x, y + rise + .06, z, w - d + .45, .21, .38)
+      piece(pale, x, y - .41, z, w + .22, .42, d + .18)
+      piece(joint, x, y - .62, z, w, .066, d)
+      roof(turn * x, y, turn * z, w, d, rise)
+      piece(pale, x, y + rise + .06, z, w - d + .45, .21, .38)
     }
     function pier(x: number, z: number, h: number, w: number) {
-      box(pale, x, h/2, z, w, h, w, true)
-      box(foot, x, .48, z, w + .17, .96, w + .17)
-      box('#23344c', x, 1.02, z, w + .28, .16, w + .28)
+      piece(pale, x, h/2, z, w, h, w, true)
+      piece(foot, x, .48, z, w + .17, .96, w + .17)
+      piece('#23344c', x, 1.02, z, w + .28, .16, w + .28)
       for (const side of [-1,1])
-        box('#fcf9f1', x + side*(w/2 - .11), (h+1)/2, z + w/2, .14, h-1, .09)
+        piece('#fcf9f1', x + side*(w/2 - .11), (h+1)/2, z + w/2, .14, h-1, .09)
     }
     function plaque(x: number, name: string) {
-      box('#694c29', x, 3.66, -17.59, .72, 4.48, .1)
-      box(gilded, x, 3.66, -17.51, .66, 4.42, .08)
-      label(x, 3.66, -17.458, .59, 4.31, paint(128,1024,c=>{
+      piece('#694c29', x, 3.66, -17.59, .72, 4.48, .1)
+      piece(gilded, x, 3.66, -17.51, .66, 4.42, .08)
+      inscription(x, 3.66, -17.458, .59, 4.31, paint(128,1024,c=>{
         c.font = 'bold 75px KaiTi,serif'
         c.fillStyle = '#422c16'
         c.textAlign = 'center'
@@ -1166,19 +1155,19 @@ export function campus(scene: T.Scene, editable = false) {
         Array.from(name).forEach((v,i)=>c.fillText(v,64,512+79*(i-(name.length-1)/2)))
       }))
     }
-    box(pale,0,7.73,-21.6,43,2.36,6.8,true)
+    piece(pale,0,7.73,-21.6,43,2.36,6.8,true)
     for (const face of [-1,1]) {
       const edge = -21.6 + face*3.41
-      for (let i=-14;i<=14;i++) box(joint,i*1.48,7.75,edge,.017,2.31,.028)
-      for(const y of [6.83,7.69,8.55]) box(joint,0,y,edge,43,.025,.032)
-      box(pale,0,6.6,edge,43.3,.19,.23)
-      box(foot,0,8.75,edge,43,.13,.18)
+      for (let i=-14;i<=14;i++) piece(joint,i*1.48,7.75,edge,.017,2.31,.028)
+      for(const y of [6.83,7.69,8.55]) piece(joint,0,y,edge,43,.025,.032)
+      piece(pale,0,6.6,edge,43.3,.19,.23)
+      piece(foot,0,8.75,edge,43,.13,.18)
     }
     eave(0,-21.6,9.44,45,10.6,1.71)
-    box(foot,0,11.28,-21.6,35,.98,2.8)
-    box(pale,0,11.86,-21.6,35.44,.21,3.14)
-    for(let i=-8;i<=8;i++) box(pale,i*2.16,11.31,-21.6,.13,1,2.99)
-    for(let i=-5;i<=5;i++) box('#fff6c6',i*3.67,6.52,-21.6,1.1,.07,.25)
+    piece(foot,0,11.28,-21.6,35,.98,2.8)
+    piece(pale,0,11.86,-21.6,35.44,.21,3.14)
+    for(let i=-8;i<=8;i++) piece(pale,i*2.16,11.31,-21.6,.13,1,2.99)
+    for(let i=-5;i<=5;i++) piece('#fff6c6',i*3.67,6.52,-21.6,1.1,.07,.25)
     for (const side of [-1,1]) {
       for (const z of [-24.2,-18.62]) {
         pier(side*9.6,z,8.91,1.88)
@@ -1186,29 +1175,29 @@ export function campus(scene: T.Scene, editable = false) {
       }
       plaque(side*9.6, side<0?'北京师范大学庆阳实验学校':'北京师范大学庆阳附属学校')
       // Recessed duty windows behind the lower five-pier pedestrian wings.
-      box(pale,side*18.17,3.28,-21.6,6.85,6.56,6.8,true)
+      piece(pale,side*18.17,3.28,-21.6,6.85,6.56,6.8,true)
       for(const face of [-1,1]) {
         const v=-21.6+face*3.49
-        box(foot,side*18.17,1.92,v,4.73,1.54,.19)
-        for(let i=-2;i<=2;i++) box(north.glass,side*18.17+i*.9,1.91,v+face*.11,.83,1.37,.06)
-        box(joint,side*18.17,1.11,v,5,.14,.48)
+        piece(foot,side*18.17,1.92,v,4.73,1.54,.19)
+        for(let i=-2;i<=2;i++) piece(north.glass,side*18.17+i*.9,1.91,v+face*.11,.83,1.37,.06)
+        piece(joint,side*18.17,1.11,v,5,.14,.48)
       }
       eave(side*28,-16.18,6.22,20,5.9,1.09)
       for(const v of [-17.95,-14.27]) {
         for(let i=0;i<5;i++) pier(side*(19.1+i*4.4),v,5.65,1.28)
-        box(pale,side*27.9,4.69,v,18.94,.96,1.24,true)
-        box(joint,side*27.9,4.22,v,19,.09,1.34)
+        piece(pale,side*27.9,4.69,v,18.94,.96,1.24,true)
+        piece(joint,side*27.9,4.22,v,19,.09,1.34)
       }
       for (let i=0;i<4;i++) {
         const x=side*(10.94+i*.78)
-        box(foot,x,.52,-19,.22,1.04,1.1,true)
-        box('#9aafbb',x,1.05,-19,.24,.09,1.12)
-        box('#bf3530',x+side*.18,.77,-18.63,.32,.38,.07)
+        piece(foot,x,.52,-19,.22,1.04,1.1,true)
+        piece('#9aafbb',x,1.05,-19,.24,.09,1.12)
+        piece('#bf3530',x+side*.18,.77,-18.63,.32,.38,.07)
       }
-      box(pale,side*46.5,1.84,-14.24,18.8,3.68,.49,true)
-      box('#d4cfc1',side*46.5,3.72,-14.24,19,.16,.66)
-      box(foot,side*46.5,.13,-14.24,19,.26,.57)
-      label(side*46.5,2,-13.965,16,1.36,paint(2048,192,c=>{
+      piece(pale,side*46.5,1.84,-14.24,18.8,3.68,.49,true)
+      piece('#d4cfc1',side*46.5,3.72,-14.24,19,.16,.66)
+      piece(foot,side*46.5,.13,-14.24,19,.26,.57)
+      inscription(side*46.5,2,-13.965,16,1.36,paint(2048,192,c=>{
         c.font='bold 119px KaiTi,serif'
         c.textAlign='center'
         const words=side>0?'明德尚学能群力行':'北京师范大学庆阳实验学校'
@@ -1221,15 +1210,15 @@ export function campus(scene: T.Scene, editable = false) {
         })
       }))
     }
-    pavingAt(0,-9.33,12,.94,.014)
+    pavingAt(0, -9.15 * turn, 12, 1.32, .014)
     // Yellow cross-hatched keep-clear marking, flush with the forecourt.
-    for(const x of [-3,3]) box('#d6a039',x,.026,-13.4,.09,.014,8.4)
+    for(const x of [-3,3]) piece('#d6a039',x,.026,-13.4,.09,.014,8.4)
     for(const dir of [-1,1]) for(let i=-3;i<=3;i++){
       const v=i*1.8, l=Math.max(-3,-4.2-v), r=Math.min(3,4.2-v)
       part(new T.BoxGeometry((r-l)*Math.SQRT2,.012,.082).rotateY(-dir*Math.PI/4),
-        '#d6a039',dir*(l+r)/2,.026,-13.4+v+(l+r)/2)
+        '#d6a039',turn*dir*(l+r)/2,.026,turn*(-13.4+v+(l+r)/2))
     }
-    box('#7b8793',0,.018,-19.48,17.3,.019,.22)
+    piece('#7b8793',0,.018,-19.48,17.3,.019,.22)
     const bars = []
     for(let i=0;i<32;i++){
       const x=(i+.5)*.53
@@ -1239,49 +1228,23 @@ export function campus(scene: T.Scene, editable = false) {
     }
     bars.push(new T.BoxGeometry(16.96,.21,.33).translate(8.48,1.61,0))
     for (const x of [-8.47,8.47]) {
-      box(foot,x,.78,-19.48,.31,1.56,.58,true)
-      box('#8f9da5',x,1.59,-19.48,.36,.1,.63)
+      piece(foot,x,.78,-19.48,.31,1.56,.58,true)
+      piece('#8f9da5',x,1.59,-19.48,.36,.1,.63)
     }
     const grille = new T.Mesh(mergeGeometries(bars),mat('#243447'))
     grille.castShadow = true
+    const foldingGate = new T.Group()
+    foldingGate.name = section + '伸缩栏'
     foldingGate.add(grille)
-    foldingGate.position.set(-8.48,0,-19.48)
+    foldingGate.rotation.y = angle
+    gates.push({ section, foldingGate })
+    foldingGate.position.set(-8.48 * turn, 0, -19.48 * turn)
     foldingGate.scale.x = editable ? .18 : 1
   }
-  // Symmetrical gate canopies, school signage, open galleries and the two central courtyards.
   for (const { sign: s, front, gap } of campuses) {
     section = s < 0 ? '北区正门' : '南区正门'
-    const z = s * 21
-    if (s < 0) {
-      mainEntrance()
-    } else {
-      arcade.canopy(z)
-      // Central main gate lintel, monumental piers, school nameplate, and retracted electric gate.
-      box(cream, 0, 6.18, z, 13.4, 1.66, 4.2, true)
-      box(navy, 0, 7.12, z, 13.8, 0.24, 4.6)
-      const signMesh = label(0, 6.18, z - s * 2.16, 11.4, 1.24, gateSign)
-      signMesh.rotation.y = Math.PI
-      // Flush floor track for the retractable electric gate, parked open on the west pier so x = 0 stays unobstructed.
-      box('#8d979f', 0, 0.015, z, 10.6, 0.018, 0.16)
-      box('#a8b4bd', -4.65, 0.72, z, 1.2, 1.44, 0.48, true)
-      box(iron, -4.65, 1.48, z, 1.28, 0.1, 0.56)
-      for (const side of [-1, 1]) {
-        const x = side * 21
-        box(gold, side * 6.1, 2.7, z, 1.6, 5.4, 6.8, true)
-        box('#cfc4ae', side * 6.1, 0.34, z, 1.84, 0.68, 7.04)
-        roof(x, 7.7, z, 30, 10, 1.54)
-        box(cream, x, 6.2, z, 29, 1.8, 8, true)
-        for (const dx of [-12, 0, 12])
-          for (const dz of [-2.9, 2.9]) box('#f2f0e5', x + dx, 2.8, z + dz, 1.12, 5.6, 1.12, true)
-        for (const bx of [14, 17.5]) {
-          pole('#7e8b94', side * bx, 0, z, 0.09, 0.92, 0.08)
-          block(side * bx, z, 0.2, 0.2, 0.95)
-        }
-        box('#f6e9d4', side * 33, 1.95, z - 6 * s, 12, 3.9, 6, true)
-        box('#52778a', side * 33, 2.1, z - 9.05 * s, 10, 1.6, 0.24)
-        roof(side * 33, 4.1, z - 6 * s, 14, 7, 1.1)
-      }
-    }
+    mainEntrance(s)
+    north.gateLights(s)
     for (const side of [-1, 1]) {
       section = s < 0 ? '北区连廊' : '南区连廊'
       block(side * 5.25, front, 2.05, 8, 9.2)
@@ -2368,7 +2331,7 @@ export function campus(scene: T.Scene, editable = false) {
     for (const side of [-1, 1]) {
       trashBin(side * 15.2, s * 46.8)
       trashBin(side * 15.2, s * 58.5)
-      trashBin(side * 10.4, s * 23.6)
+      trashBin(side * 13, s * 24.2)
     }
     trashBin(-224.2, s * 36.5)
     trashBin(-224.2, s * 112.5)
@@ -2756,7 +2719,7 @@ export function campus(scene: T.Scene, editable = false) {
             atGrade(x, z, () => tree(x, z, 6.3 + treeRandom() * 3, treeRandom() < 0.25))
           }
     }
-    for (const x of [-260, -237, -214, -191, -168, -145, -122, -99, -76, -53, 53, 76, 99, 122])
+    for (const x of [-260, -237, -214, -191, -168, -145, -122, -99, -76, -60, 60, 76, 99, 122])
       tree(x, s * 15, 7 + treeRandom() * 2, false)
     for (let i = 0; i < 30; i++) {
       const x = i * 14 - 278
@@ -2838,10 +2801,16 @@ export function campus(scene: T.Scene, editable = false) {
   }
   for (let i = 0; i < 19; i++) tree(-197.5, -45 - i * 5.8, 6.7 + treeRandom(), false)
   for (let i = 0; i < 10; i++) tree(-197, 58 + i * 5.8, 5.7 + treeRandom(), false)
+  // Infill the pockets between the diagonal paths, clear of the four pines.
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [[23,39],[36,39],[43,39],[56,44],[56,56],[22,60],[36,62],[43,60]])
+      tree(side*x, -z, 4.7 + treeRandom()*1.5, false)
+  }
   // Aerial tree masses outside the walking boundary use the same instanced
   // crowns without close-up leaves. Jitter keeps canopy edges irregular.
   for (const [left,right,near,far,spacing] of [
     [131,224,-242,-223,5.8], [215,230,-218,-145,5.6], [130,226,-139,-119,5.2],
+    [128,129,-213,-164,7], [128,129,-98,-28,6], [133,207,-115,-113,6],
     [226,232,-104,-22,8], [227,232,19,116,10], [129,228,126,155,5.4],
     [128,131,165,234,6], [162,165,163,236,6], [132,229,236,245,7],
     [185,228,199,228,10], [225,231,158,193,7],
@@ -2850,12 +2819,17 @@ export function campus(scene: T.Scene, editable = false) {
       for (let z = near; z <= far; z += spacing)
         tree(x + (treeRandom() - .5) * spacing * .78, z + (treeRandom() - .5) * spacing * .78, 5 + treeRandom() * 5.7, treeRandom() < .06)
   }
-  for (const { x, z, w, d } of gardens) {
-    if (Math.abs(x) < 10) continue
-    const n = Math.floor(Math.max(w, d) / 6.7)
+  for (const bed of gardens) {
+    const { x, z, w, d } = bed
+    const rear = southRearBeds.includes(bed)
+    const spacing = rear ? 4.6 : 6.7
+    const n = Math.floor(Math.max(w, d) / spacing)
     for (let k = 0; k < n; k++) {
-      const u = (k - (n - 1) / 2) * 6.7
-      atGrade(x, z, () => tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + treeRandom() * 2.7, k % 6 === 2))
+      const u = (k - (n - 1) / 2) * spacing
+      const tx = x + (w >= d ? u : 0), tz = z + (d > w ? u : 0)
+      if (!rear && roots.some(p => (p.x - tx)**2 + (p.z - tz)**2 < 3.8**2)) continue
+      const height = rear ? 4.9 + treeRandom() * 1.1 : 4.3 + treeRandom() * 2.7
+      atGrade(tx, tz, () => tree(tx, tz, height, !rear && k % 6 === 2))
     }
   }
   if (crowns.count > crowns.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
@@ -2954,7 +2928,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   groups.get(editable ? flagCourt.name : '校园')!.add(ceremony.flag)
-  groups.get(editable ? '北区正门' : '校园')!.add(foldingGate)
+  for (const gate of gates) groups.get(editable ? gate.section : '校园')!.add(gate.foldingGate)
   kit.mount(scene, groups, editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
@@ -2987,8 +2961,10 @@ export function campus(scene: T.Scene, editable = false) {
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
     // Open before either a first-person or trailing camera reaches the track.
-    foldingGate.scale.x = .02 + .98 * T.MathUtils.smoothstep(
-      Math.max(Math.abs(eye.z + 19.48), Math.abs(eye.x) - 5, altitude - 3), 5, 13)
+    for (const { foldingGate } of gates) {
+      foldingGate.scale.x = .02 + .98 * T.MathUtils.smoothstep(
+        Math.max(Math.abs(eye.z - foldingGate.position.z), Math.abs(eye.x) - 5, altitude - 3), 5, 13)
+    }
 
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)

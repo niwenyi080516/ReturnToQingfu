@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.1/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.2/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -202,6 +202,8 @@ try {
     [-151, -112, 0,  -151, yardGrade(-151,-112)],
     [-241, -18.3, 0, -241, yardGrade(-241,-18.3)],
     [0, 113, 0, 0, 0, 107],
+    [18, 21, 0, 0, 0, 12],
+    [11.7, 153, -southCourt.height, 11.7, -southCourt.height, 157],
   ]) {
     await click('返回主菜单')
     await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
@@ -217,7 +219,7 @@ try {
     assert.equal(restored.z, expectedZ)
     assert.equal(restored.y, expected)
   }
-  console.log('南区中庭、宿舍侧、西楼连廊、北操场和临街台地旧存档校正通过')
+  console.log('南区正门、中庭、宿舍侧、西楼连廊、北操场和临街台地旧存档校正通过')
   await page.close()
   const m = await launch(true)
   await m.waitForTimeout(800)

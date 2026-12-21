@@ -23,7 +23,7 @@ import {
   courts,
   fields,
   gym,
-  gardens,
+  gardens, southRearBeds,
   frontageBeds,
   onYellowPath,
   yellowPaths,
@@ -222,6 +222,18 @@ test('planted islands leave buildings, sport surfaces and spawn points clear', (
   }
 })
 
+test('south rear planting follows both wings and keeps the stairs and rear drive clear', () => {
+  for (const side of [-1, 1]) {
+    for (const [x, z] of [[12,153],[24,153],[46,153],[59,144],[65,150]])
+      assert.equal(surface(side*x,z), '草地')
+    for (const bed of southRearBeds) {
+      assert(bed.z + bed.d/2 < 154)
+      assert(!intersects(bed, {x: side*33.25, z: 149, w: 10, d: 16}))
+      assert(gardens.includes(bed))
+      assert(!gardens.some(other => other !== bed && intersects(bed,other)))
+    }
+  }
+})
 test('landmarks are unique and in the playable area', () => {
   assert.equal(new Set(landmarks.map((l) => l.name)).size, landmarks.length)
   for (const point of landmarks) assert(inBounds(point.x, point.z), point.name)
