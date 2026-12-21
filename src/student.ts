@@ -55,6 +55,10 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
       }
       return part
     }
+    const crest=mount('SchoolCrest')
+    crest.position.y=-.92
+    crest.castShadow=false
+    chest.add(crest)
     if (face === 'PlayerHead') {
       const playerHead = mount(face)
       playerHead.position.y = -1.56

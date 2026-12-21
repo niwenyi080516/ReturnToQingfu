@@ -1,3 +1,4 @@
+import { lawnKit } from './lawn.ts'
 import { motto } from './inscriptions.ts'
 import {
   bleachers,
@@ -368,8 +369,13 @@ export function campus(scene: T.Scene, editable = false) {
   const cols = [...samples(-rearBank.outer,-sideGrade.west,32).slice(0,-1),
     ...samples(-sideGrade.west,-sideGrade.inner,18),...samples(sideGrade.inner,sideGrade.east,40)]
   const rows = [...samples(sideGrade.start,sideGrade.end,40), ...samples(rearBank.start,rearBank.end,5)]
+  let grassySurface: T.Material | undefined
+  let lawnCover: ReturnType<typeof lawnKit>['cover'] | undefined
   function sitePlane(m:T.Material,x:number,z:number,w:number,d:number,y:number,tile=4) {
-    cutOpenings({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2}, rect=>patch(m,rect,y,tile))
+    cutOpenings({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2}, rect=>{
+      patch(m,rect,y,tile)
+      if(grassySurface===m)lawnCover?.(rect,(a,b)=>y+groundLevel(a,b))
+    })
   }
   function patch(m:T.Material,{l,r,n,s}:{l:number,r:number,n:number,s:number},y:number,tile:number) {
     const xs = [l,...cols.filter(v=>s>sideGrade.start && v>l+1e-6 && v<r-1e-6),r]
@@ -397,6 +403,8 @@ export function campus(scene: T.Scene, editable = false) {
     }
     part(g, asphalt, x, y, z)
   }
+  const lawnMesh = lawnKit()
+  lawnCover = lawnMesh.cover
   const grass = paint(512, 512, (c) => {
     c.fillStyle = '#79944d'
     c.fillRect(0, 0, 512, 512)
@@ -414,6 +422,7 @@ export function campus(scene: T.Scene, editable = false) {
   gardenTexture.repeat.set(1, 1)
   const groundCover = mat('#bad388', gardenTexture, { roughness: 0.97 })
   lawn.add(groundCover)
+  grassySurface=groundCover
   section = '校园绿岛'
   const gardenBorder = mat('#968e7f')
   for (const { x, z, w, d } of gardens) {
@@ -428,6 +437,7 @@ export function campus(scene: T.Scene, editable = false) {
     const uv = surface.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 5, (uv.getY(i) * d) / 5)
     part(surface, groundCover, x, grade + 0.068, z)
+    lawnMesh.cover({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2},()=>grade+.068)
   }
   section = '场地与道路'
   box('#656a6e', -15, -0.047, 0, editable ? 560 : 2300, 0.09, 17)
@@ -470,7 +480,7 @@ export function campus(scene: T.Scene, editable = false) {
   pavingAt(-138, -166.9, 104, 4.2, 0.008)
   const roots: TreeSite[] = []
   const {granite, updatePlanting} = buildDrives({scene, part, box, block, paint, grain: grainBump, roots,
-    groundCover, editable, section: name => { section = name }})
+    groundCover, coverLawn: lawnMesh.cover, editable, section: name => { section = name }})
   buildUnderpasses({part,box,block,paint,grain:grainBump,section:name=>{section=name}})
   section = '场地与道路'
   for (const bl of bleachers) pavingAt(bl.x, bl.z, bl.w + 5.2, bl.d + 8, 0.004)
@@ -1089,7 +1099,10 @@ export function campus(scene: T.Scene, editable = false) {
       box('#9f9890', x + u, h + .13, z, .07, .07, d)
     box('#a49e93', x + w*.18, h + .6, z - d*.17, w*.24, 1.2, d*.23)
   }
-  for (const x of [151, 177, 203]) box(groundCover, x, 0.05, 24, 19, 0.14, 6)
+  for (const x of [151, 177, 203]) {
+    box(groundCover, x, 0.05, 24, 19, 0.14, 6)
+    lawnMesh.cover({l:x-9.5,r:x+9.5,n:21,s:27},()=>.12)
+  }
   section = '北区附中老校门'
   pavingAt(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, 0.019)
   buildHeritageGate(part, block, paint)
@@ -3098,6 +3111,7 @@ export function campus(scene: T.Scene, editable = false) {
   kit.mount(scene, groups, editable)
   street.mount(scene,groups,editable)
   fittings.mount(scene,editable)
+  lawnMesh.mount(scene,editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
@@ -3137,6 +3151,7 @@ export function campus(scene: T.Scene, editable = false) {
 
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
+    if (!editable) lawnMesh.animate(t, eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
     street.update(eye,detail.value)

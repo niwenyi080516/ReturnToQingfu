@@ -1,14 +1,15 @@
 import * as T from 'three'
+import type { lawnKit } from './lawn.ts'
 import { westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
 import { boxwood, crabapple, instances, type TreeSite } from './orchard.ts'
 import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
 
 type Site = Parameters<typeof buildSiteworks>[0] & {
-  scene: T.Scene, roots: TreeSite[], editable: boolean, groundCover: T.Material
+  scene: T.Scene, roots: TreeSite[], editable: boolean, groundCover: T.Material, coverLawn: ReturnType<typeof lawnKit>['cover']
 }
 
-export function buildDrives({ scene, part, box, block, section, paint, grain, roots, groundCover, editable }: Site) {
+export function buildDrives({ scene, part, box, block, section, paint, grain, roots, groundCover, coverLawn, editable }: Site) {
   let seed = 95471
   const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   const slabs = paint(768, 768, c => {
@@ -140,6 +141,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       const uv = lawn.getAttribute('uv')
       for (let i = 0; i < 4; i++) uv.setXY(i, (b - a) * uv.getX(i) / 5, depth * uv.getY(i) / 5)
       part(lawn, groundCover, (a + b) / 2, 0.043, (n + fence) / 2)
+      coverLawn({l:a,r:b,n:Math.min(n,fence),s:Math.max(n,fence)},()=>.043)
       curb(a, b, n - sign * 0.105, 0.21, 0.156)
       for (let x = a + 6; x < b - 2; x += 18) grate(x, n + sign * 0.23)
       for (let x = a + 0.45; x < b - 0.45; x += 0.47) {

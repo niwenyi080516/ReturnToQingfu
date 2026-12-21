@@ -62,6 +62,7 @@ const world = campus(scene),
 canvas.dataset.court = scene.userData.court ? 'blender' : 'procedural'
 if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.userData.siteDetail)
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
+canvas.dataset.lawnGeometry = JSON.stringify(scene.userData.lawnGeometry)
 const picture = film(renderer, scene, camera, world.pavement)
 backdrop(scene)
 const audio = new Footsteps()
