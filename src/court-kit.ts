@@ -8,6 +8,8 @@ import streetAsset from '../assets/street.glb'
 import { registerStreetModels } from './street.ts'
 import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
+import plantingAsset from '../assets/planting.glb'
+import { registerPlanting } from './planting.ts'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 const names = ['Figure', 'Bridge', 'Rock', 'Bay'] as const
@@ -29,7 +31,11 @@ export async function decode(archive: Uint8Array<ArrayBuffer>) {
 }
 
 export async function loadCourt() {
-  const [scene, sculpture, street] = await Promise.all([decode(archive), decode(venusAsset), decode(streetAsset), decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error))])
+  const [scene, sculpture, street] = await Promise.all([
+    decode(archive), decode(venusAsset), decode(streetAsset),
+    decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
+    decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),
+  ])
   registerStreetModels(street)
   function model(name: string): Piece {
     const mesh = sculpture.getObjectByName(name)
