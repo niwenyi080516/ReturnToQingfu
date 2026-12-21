@@ -1,4 +1,4 @@
-# Blender 5.3 | metre scale, +Y forward, +Z up
+# Blender 4.3+ | metre scale, +Y forward, +Z up
 import bpy, random
 from mathutils import Vector
 from math import asin, sin, cos, pi, sqrt, exp, copysign
@@ -166,6 +166,13 @@ for s,k in [(-1,'L'),(1,'R')]:
     rings([(.031,x,.05,.055,.134),(.052,x,.052,.054,.129),(.062,x,.046,.053,.122),
            (.074,x,.018,.051,.091),(.106,x,-.005,.049,.066),(.117,x,-.011,.046,.056)],cream)
     oval(x,-.071,.066,.032,.007,.02,red)
+    # Molded flex channels and stitched toe cap follow the existing Foot bone.
+    for j in range(9):
+        y=-.059+j*.025
+        w=.049*sqrt(max(0,1-((y-.05)/.128)**2))
+        line([(x-w,y+.004,.012),(x,y,.011),(x+w,y+.004,.012)],.0014,'697081',5)
+    curve([(x-.041,.087,.057),(x-.036,.169,.056),(x+.036,.169,.056),(x+.041,.087,.057)],
+          .0016,'b8aaa4',5,14)
     for j in range(5):
         y=.064+j*.012
         line([(x+i*.027,y-.004*i,.109-j*.007-i*i*.009) for i in [-1,0,1]],.0028,'dedde2')
@@ -206,7 +213,21 @@ cloth([(h,0,0,w,d) for h,w,d in jacket],cream,72,.0038)
 rings([(.865,0,0,.172,.116),(.872,0,0,.18,.119),(.913,0,0,.184,.123),(.918,0,0,.181,.121)],navy,44)
 rings([(.911,0,0,.184,.124),(.919,0,0,.184,.124)],red,44)
 for side in [-1,1]:
-    curve([(side*.111,.096,1.095),(side*.136,.092,1.032),(side*.159,.075,.963)],.004,'a7a1a1')
+    # Recess between the pocket welts, with warm topstitching.
+    path=[(side*.109,.101,1.096),(side*.136,.099,1.031),(side*.158,.081,.963)]
+    curve(path,.0042,'7d6973',6,14)
+    for off in [-.005,.005]:
+        curve([(x+off,y+.001,z) for x,y,z in path],.00185,'c3b5b1',5,14)
+    for j in range(10):
+        u=j/10
+        a,b,c=map(Vector,path)
+        v=a.lerp(b,u).lerp(b.lerp(c,u),u)
+        line([(v.x+side*.007,v.y+.002,v.z),(v.x+side*.0075,v.y+.002,v.z-.0021)],
+             .00072,'f4e3d8',4)
+# Two-prong athletic yoke continues across the back instead of stopping at the sleeve.
+for side in [-1,1]:
+    curve([(0,-.123,1.344),(side*.085,-.124,1.352),
+           (side*.155,-.093,1.376),(side*.192,-.046,1.407)],.0026,'b93751',6,18)
 # shoulder yoke, piping, zip, standing collar
 rows=[]
 yoke=[(1.327,.191,.128),(1.34,.194,.131),(1.39,.206,.124),(1.447,.206,.114),(1.472,.178,.104),(1.49,.11,.094),(1.496,.068,.068)]
