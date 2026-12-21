@@ -24,7 +24,7 @@
    </nav>
  </section>
  <button id="tour" class="tourStart"><i data-icon="play"></i>光影漫游</button>
- <footer><span>v1.8</span><b></b><span>双校区漫游</span></footer>
+ <footer><span>v1.9</span><b></b><span>双校区漫游</span></footer>
 </main>
 <div id="tourBar" hidden>
  <button id="previous" aria-label="上一镜">‹</button>
@@ -40,6 +40,7 @@
  <div id="gameTools"><button id="camBtn" class="circle">视角</button>
  <button id="mapBtn" class="circle" title="地图" aria-label="地图"><i data-icon="map"></i></button>
  <button id="pauseBtn" class="circle" title="暂停" aria-label="暂停"><i data-icon="pause"></i></button></div>
+ <button id="buddyBtn" hidden aria-label="同行手帐">倪文一 · 同行中</button>
  <div id="nameTag" hidden>倪文一</div><div id="dot"></div><div id="hint"></div><div id="tip"></div>
  <div id="touch">
    <div id="stick"><div></div></div>
@@ -52,7 +53,7 @@
 </div>
 <section id="talk" hidden role="dialog" aria-modal="true" aria-labelledby="speaker">
  <div class="conversation">
-  <div class="speakerLine"><strong id="speaker">倪文一</strong><span>北区广场 · 校训石旁</span></div>
+  <div class="speakerLine"><strong id="speaker">倪文一</strong><span id="speakerPlace">校训石旁</span></div>
   <p id="line" aria-live="polite"></p>
   <div id="replies"></div>
  </div>

@@ -32,7 +32,8 @@ import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
 import { models } from './court-kit.ts'
-import { student, niWenyi } from './student.ts'
+import { student } from './student.ts'
+import { Companion, stops } from './companion.ts'
 import { Footsteps } from './audio.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
 
@@ -57,8 +58,9 @@ renderer.shadowMap.autoUpdate = false
 const lighting = daylight(scene)
 const world = campus(scene),
   hero = student(scene, models),
-  updateNi = niWenyi(scene, models),
-  player = new Walker([...world.blocks, classmate], world.seats)
+  ni = student(scene, models, 'NiHead'),
+  companion = new Companion(world.blocks, load('companion-stamps')),
+  player = new Walker(world.blocks, world.seats)
 canvas.dataset.court = scene.userData.court ? 'blender' : 'procedural'
 if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.userData.siteDetail)
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
@@ -217,6 +219,7 @@ function showHome() {
   dialog = ''
   menu.hidden = hud.hidden = true
   player.reset()
+  companion.home()
   footY = 0
   eye = 1.59
   el('home').hidden = el('tools').hidden = false
@@ -273,6 +276,8 @@ function resume() {
 function teleport(i: number) {
   accumulator = 0
   touch.reset()
+  if (companion.mode !== 'idle') toast('这段同行已结束，倪文一回校训石旁了。')
+  companion.home()
   player.reset(landmarks[i])
   if (landmarks[i].name.endsWith('地下通道')) player.pitch = -0.32
   if (landmarks[i].name.endsWith('食堂')) player.pitch = prefs.third ? 0.15 : 0.12
@@ -289,7 +294,7 @@ function teleport(i: number) {
 function switchView() {
   if (player.fly) {
     touch.reset()
-    player.toggleFlight()
+    toggleFlight()
     return
   }
   prefs.third = !prefs.third
@@ -376,7 +381,7 @@ function button(name: string, fn: () => void, primary = false) {
 function guide() {
   body.innerHTML =
     '<p>鼠标转动视角，滚轮调整跟随距离。按 Esc 暂停或返回。点击按键可改绑，重复按键会互换。蹲行建议用切换键，避免浏览器截获 Ctrl + W 关闭标签页。</p>'
-  body.innerHTML += '<p>到北区校训石右前方找倪文一，靠近后按互动键或点对话按钮。也可以在校园地图直接选他的名字。</p>'
+  body.innerHTML += '<p>到北区校训石旁找倪文一，靠近后按互动键或点屏幕上的互动按钮。邀请他同行，或在「同行手帐」标记目的地、看收藏的足迹。</p>'
   if (mobile) body.innerHTML += '<p>横握手机。左手摇杆移动，右手滑动转向。点按奔跑或蹲下切换状态。航拍时长按升降。</p>'
   for (const [action, code] of Object.entries(binds)) {
     const row = document.createElement('div')
@@ -434,10 +439,17 @@ function settings() {
   button('操作与按键', () => openMenu('guide'))
   button('切换全屏', fullscreen)
 }
+function toggleFlight() {
+  if(!player.fly && companion.mode==='following') {
+    companion.wait()
+    toast('倪文一：你先飞，我在原地等你。')
+  }
+  player.toggleFlight()
+}
 function overview() {
   const angled = player.fly && player.fly.y > 230 && player.pitch < -1.39
-  if (player.fly) player.toggleFlight()
-  player.toggleFlight()
+  if (player.fly) toggleFlight()
+  toggleFlight()
   const height = Math.min(1020, Math.max(302, 253 / camera.aspect) / Math.tan((prefs.fov * Math.PI) / 360))
   player.fly = { x: -65, y: height, z: height * 0.11 }
   player.heading = 0
@@ -618,8 +630,19 @@ function map() {
   })
   const pin = document.createElement('b')
   place(pin, player.x, player.z)
+  const buddy = document.createElement('b')
+  buddy.className='buddyMapPin'
+  buddy.title='倪文一 · '+companionStatus()
+  place(buddy,companion.walker.x,companion.walker.z)
+  const destination=companion.destination
+  if(destination){
+    const dot=document.createElement('b')
+    dot.className='buddyMapGoal'
+    dot.title='同行目的地 · '+destination.name
+    place(dot,destination.x,destination.z)
+  }
   const p = document.createElement('p')
-  p.textContent = '蓝点为人物位置。图上为北校区，点编号传送。'
+  p.textContent = '蓝点是你，金点是倪文一，空心圈是同行目的地。传送会结束本次同行。'
   body.append(p)
   button(
     '俯瞰两校区',
@@ -630,6 +653,47 @@ function map() {
     true,
   )
 }
+function companionStatus() {
+  return companion.mode==='following'?'同行中':companion.mode==='waiting'?'原地等候':'独自活动'
+}
+function journal() {
+  const status=document.createElement('p')
+  status.id='journalStatus'
+  status.textContent='倪文一 · '+companionStatus()+'　｜　同行足迹 '+companion.stamps.size+'/'+stops.length
+  body.append(status)
+  if(companion.mode==='idle') {
+    const hint=document.createElement('p')
+    hint.textContent='先到北区广场校训石旁找倪文一，见面后邀请他同行。'
+    if(Math.hypot(companion.walker.x-classmate.x,companion.walker.z-classmate.z)>1)
+      hint.textContent='倪文一留在上次分别的地方。地图上的金点标着他的位置。'
+    body.append(hint)
+    if(companion.close(player))button('邀请倪文一同行',inviteCompanion,true)
+  }else if(companion.mode==='following') {
+    button('让他原地等我',()=>{companion.wait();resume();toast('倪文一：我在这儿等你。')})
+  }else if(companion.close(player)){
+    button('继续同行',inviteCompanion,true)
+  }else{
+    const hint=document.createElement('p')
+    hint.textContent='到地图的金点和他会合，再邀请他继续走。'
+    body.append(hint)
+  }
+  if(companion.mode!=='idle')button('结束本次同行',()=>{companion.leave();resume();toast('倪文一：那就先逛到这儿，回头见！')})
+  for(const stop of stops){
+    if(companion.stamps.has(stop.id)) {
+      const done=document.createElement('p')
+      done.className='stamped'
+      done.textContent='✓ '+stop.name+' · '+stop.line
+      body.append(done)
+    } else if(companion.mode!=='idle') {
+      button((companion.goal===stop.id?'取消标记 · ':'标记 · ')+stop.name,()=>{
+        companion.goal=companion.goal===stop.id?null:stop.id
+        resume()
+        if(companion.goal)toast('已标记 '+stop.name+'，去那儿和倪文一一起打卡。')
+      })
+    }
+  }
+  button('打开校园地图',()=>openMenu('map'))
+}
 function openMenu(name: string) {
   if (playing) {
     save()
@@ -639,20 +703,22 @@ function openMenu(name: string) {
   binding = ''
   dialog = name
   menu.hidden = false
-  hud.hidden = true
+  hud.hidden = el('talk').hidden = true
   if (document.pointerLockElement) document.exitPointerLock()
   el('heading').textContent = (
-    { pause: '已暂停', guide: '操作指南', options: '游戏设置', map: '校园地图' } as Record<string, string>
+    { pause: '已暂停', guide: '操作指南', options: '游戏设置', map: '校园地图', companion: '同行手帐' } as Record<string, string>
   )[name]
   body.replaceChildren()
   if (name === 'guide') guide()
   if (name === 'options') settings()
   if (name === 'map') map()
+  if (name === 'companion') journal()
   if (name === 'pause') {
     button('继续探索', resume, true)
     button('校园地图', () => openMenu('map'))
+    button('同行手帐', () => openMenu('companion'))
     button(player.fly ? '返回人物' : '自由航拍', () => {
-      player.toggleFlight()
+      toggleFlight()
       resume()
     })
     button('操作指南', () => openMenu('guide'))
@@ -683,7 +749,7 @@ function back() {
     dialog = ''
     return
   }
-  if (dialog === 'pause' || dialog === 'map' || dialog === 'talk') resume()
+  if (dialog === 'pause' || dialog === 'map' || dialog === 'talk' || dialog === 'companion') resume()
   else openMenu('pause')
 }
 el('close').onclick = back
@@ -700,9 +766,19 @@ el('options').onclick = () => openMenu('options')
 el('mapBtn').onclick = () => openMenu('map')
 el('pauseBtn').onclick = () => openMenu('pause')
 el('camBtn').onclick = switchView
-function canChat() {
-  return player.grounded && !player.fly && !player.seat && player.y < .4 &&
-    Math.hypot(player.x - classmate.x, player.z - classmate.z) <= 2.9
+el('buddyBtn').onclick = () => openMenu('companion')
+function canChat() { return companion.close(player) }
+function inviteCompanion() {
+  if(!companion.invite(player))return
+  resume()
+  toast('倪文一：走吧，你带路！想分头逛就让我等你。')
+}
+function claimTogether() {
+  const stop=companion.claim(player)
+  if(!stop)return
+  store('companion-stamps',[...companion.stamps])
+  resume()
+  toast('足迹 +1 · '+stop.name+'（已收入手帐）')
 }
 
 let met = false
@@ -726,7 +802,16 @@ function chat(topic: 'hello' | 'photo' | 'court' | 'memory') {
   el('line').textContent = lines[topic]
   if (topic === 'hello') {
     reply('去篮球场？', () => chat('court'))
-    reply('想在校训石这儿拍张照。', () => chat('photo'))
+    reply('聊聊校训石旁怎么拍照。', () => chat('photo'))
+    if(companion.mode!=='following')
+      reply(companion.mode==='waiting'?'继续同行':'邀请倪文一同行',inviteCompanion)
+    else {
+      const stop=companion.nearbyStop(player)
+      if(stop) reply(stop.action,claimTogether)
+      reply('击个掌！',()=>{if(companion.cheer(player)){resume();toast('击掌！')}})
+      reply('在这儿等我',()=>{companion.wait();resume();toast('倪文一：好，我在原地等你。')})
+    }
+    reply('打开同行手帐',()=>openMenu('companion'))
   } else {
     if (topic !== 'memory') reply('你最怀念这里的什么？', () => chat('memory'))
     reply('再聊点别的。', () => chat('hello'))
@@ -745,6 +830,7 @@ function interact() {
   if (document.pointerLockElement) document.exitPointerLock()
   el('toast').hidden = true
   el('talk').hidden = false
+  el('speakerPlace').textContent=companionStatus()
   chat('hello')
   met = true
   renderer.shadowMap.needsUpdate = true
@@ -790,8 +876,10 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog === 'talk') {
-    if (!e.repeat && !e.metaKey && !e.altKey && !e.ctrlKey && /^Digit[123]$/.test(code))
+    if (!e.repeat && !e.metaKey && !e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(code)) {
+      e.preventDefault()
       el('replies').querySelectorAll('button')[Number(code.slice(-1))-1]?.click()
+    }
     return
   }
   if (binding) {
@@ -819,7 +907,7 @@ window.addEventListener('keydown', (e) => {
   if (code === binds.切换视角) switchView()
   if (code === binds.自由航拍) {
     touch.reset()
-    player.toggleFlight()
+    toggleFlight()
     showHints = 6
   }
   if (code === binds.全校俯瞰) overview()
@@ -861,7 +949,16 @@ function updateHUD() {
   )
   el('dot').hidden = prefs.third && !player.fly
   const nearbyNi = canChat()
-  const interaction = nearbyNi ? '和倪文一对话' : player.seat ? '起身' : player.nearby ? '坐下' : ''
+  const stop=nearbyNi&&companion.nearbyStop(player)
+  const interaction = nearbyNi ? (stop?'倪文一 · 可打卡':'和倪文一互动') : player.seat ? '起身' : player.nearby ? '坐下' : ''
+  const active=companion.mode!=='idle'
+  el('buddyBtn').hidden=!active || !!player.fly
+  const destination=companion.destination
+  const detail=companion.mode==='waiting'
+    ? '等候 '+Math.round(Math.hypot(p.x-companion.walker.x,p.z-companion.walker.z))+' m'
+    : destination ? destination.name+' · '+Math.round(Math.hypot(p.x-destination.x,p.z-destination.z))+' m'
+    : '同行中'
+  display('buddyBtn','倪文一 · '+detail)
   display('tip', interaction ? keyLabel(binds.坐下起身) + ' · ' + interaction : '')
   el('actBtn').hidden = !interaction
   hud.classList.toggle('nearStudent', nearbyNi)
@@ -899,6 +996,11 @@ function simulate(dt: number) {
   }
   const step = Math.floor(player.stride / Math.PI)
   player.step(dt, input)
+  companion.step(player,dt)
+  if(companion.separation) {
+    companion.takeNotice()
+    toast('倪文一：我在原地等你，地图上找金点。')
+  }
   if (!player.fly && (player.landed || Math.floor(player.stride / Math.PI) !== step))
     audio.play(surface(player.x, player.z, player.y), player.landed)
   saveTimer += dt
@@ -915,10 +1017,11 @@ const namePoint = new T.Vector3()
 function showName() {
   const tag = el('nameTag')
   tag.hidden = true
-  if (hud.hidden || player.fly || player.z < classmate.z - 1.2 ||
-      Math.hypot(player.x-classmate.x,player.z-classmate.z) > 13) return
+  const mate=companion.walker
+  if (hud.hidden || player.fly || Math.hypot(player.x-mate.x,player.z-mate.z)>12) return
+  if(armFraction(camera.position,{x:mate.x,y:mate.y+1.55,z:mate.z},world.blocks)<.95) return
   camera.updateMatrixWorld()
-  const {x,y,z} = namePoint.set(classmate.x,1.91,classmate.z).project(camera)
+  const {x,y,z} = namePoint.set(mate.x,mate.y+1.96,mate.z).project(camera)
   if (Math.abs(x) > .9 || y > .83 || y < -.86 || Math.abs(z)>1) return
   tag.style.left = (1+x)*50 + '%'
   tag.style.top = (1-y)*50 + '%'
@@ -930,16 +1033,25 @@ function view(dt: number) {
   const groundedFloor = p.grounded ? p.y : p.floor
   footY = T.MathUtils.damp(footY, point.y, p.grounded ? 24 : 42, dt)
   eye = T.MathUtils.damp(eye, p.seat ? 1.31 : p.crouch ? 1.01 : 1.59, 14, dt)
-  hero.pose(p, clock, dt, footY, point, groundedFloor)
+  const mate=companion.walker, gesture=companion.gesture
+  const gesturing=gesture>.05 && Math.hypot(p.x-mate.x,p.z-mate.z)<4.4
+  hero.pose(p, clock, dt, footY, point, groundedFloor, gesturing?mate:undefined,gesturing?gesture:0)
   hero.root.visible = true
   const portrait = camera.aspect < 1
-  updateNi(p, reduced ? 0 : clock, dialog === 'talk')
+  const talking=dialog==='talk'
+  const matePoint=playing&&companion.mode==='following'?mate.sample(clamp(accumulator*120,0,1)):mate
+  ni.pose(mate,reduced?0:clock,dt,matePoint.y,matePoint,mate.grounded?mate.y:mate.floor,
+    talking||gesturing||(mate.speed<.15&&Math.hypot(p.x-mate.x,p.z-mate.z)<4)?p:undefined,gesture)
   if (dialog === 'talk') {
     hero.root.visible = hero.shadow.visible = false
     camera.fov = portrait ? 48 : 27
-    camera.position.set(classmate.x,1.59,classmate.z+1.34)
-    const offset = portrait ? 0 : .15*camera.aspect
-    camera.lookAt(classmate.x+offset,portrait ? 1.24 : 1.53,classmate.z)
+    const dx=p.x-mate.x,dz=p.z-mate.z,d=Math.max(.1,Math.hypot(dx,dz))
+    const x=dx/d,z=dz/d
+    anchor.set(mate.x,mate.y+1.58,mate.z)
+    end.set(mate.x+x*1.44,mate.y+1.62,mate.z+z*1.44)
+    camera.position.copy(anchor).lerp(end,Math.max(.14,armFraction(anchor,end,world.blocks)-.025))
+    const offset=portrait?0:.14*camera.aspect
+    camera.lookAt(mate.x+z*offset,mate.y+(portrait?1.24:1.53),mate.z-x*offset)
   } else if (home) {
     camera.fov = portrait ? 63 : 50
     camera.position.set(portrait ? 2.6 : 0.87, 1.46, portrait ? -28.75 : -27.95)
