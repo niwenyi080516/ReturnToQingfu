@@ -132,7 +132,18 @@ export function massing(part: Part, box: Box, roof: Roof) {
         box(deep, x, h - 1.16, z + face * (d / 2 + 0.28), w + 0.66, 0.14, 0.74)
       }
     }
-    if (w >= 42 && n >= 4 && !west) {
+    // Rows of pale vent caps on the dorm roofs shown behind the gym.
+    if (!west && n >= 4 && Math.abs(z) > 150 && w >= 42) {
+      for (const face of [-1,1]) {
+        for (let i = -2; i <= 2; i++) {
+          const u = x + i * (w - d - 2) / 4, v = z + face * d * .23
+          const y = h + eave * .57
+          box('#e3e4de', u, y + .32, v, 1.02, 1.34, .92)
+          box(deep, u, y + .97, v, 1.03, .19, .93)
+          box('#f0eee6', u, y + 1.13, v, 1.26, .16, 1.16)
+        }
+      }
+    } else if (w >= 42 && n >= 4 && !west) {
       const width = Math.min(9.6, w * 0.18)
       box(clay, x, h + eave + 0.25, z, width, 1.86, 4.6)
       for (const face of [-1, 1]) box(deep, x, h + eave + 0.73, z + face * 2.34, width - 0.85, 0.6, 0.21)

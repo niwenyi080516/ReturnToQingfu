@@ -18,7 +18,7 @@ import {
   yardGrade,
   buildings,
   pools,
-  statue,
+  statue, venus, training,
   campuses,
   courts,
   fields,
@@ -103,6 +103,24 @@ test('the north dais replaces only the north stand and leaves the track clear', 
   assert.equal(flagCourt.z, fields[0].z)
   assert(!intersects(flagCourt,fields[0]))
   assert.equal(surface(flagCourt.x, flagCourt.z), '石板路')
+})
+test('Venus is between the south pools and faces the flat approach', () => {
+  assert.equal(venus.x, 0)
+  for (const b of southPools) {
+    assert.equal(b.z, venus.z)
+    assert(Math.abs(b.x) > 16 + venus.radius)
+  }
+  assert.equal(yardGrade(venus.x, venus.z), 0)
+  assert.equal(locationName(0,venus.z), venus.name)
+})
+test('Training strip is clear of the north courts, gym and spine road', () => {
+  for (const court of courts.filter(c => c.z < 0)) {
+    assert(training.x - training.w/2 > court.x + court.w/2)
+    assert(Math.abs(court.z-training.z) < training.d/2)
+  }
+  assert(training.x + training.w/2 < spineRoad.x-spineRoad.width/2)
+  assert(!intersects(gym,training))
+  assert.equal(surface(training.x,training.z),'跑道')
 })
 test('North court is centered on the statue with two bridges and paired gables', () => {
   assert.equal(pools.length, 2)

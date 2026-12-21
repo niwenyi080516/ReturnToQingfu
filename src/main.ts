@@ -26,7 +26,7 @@ import {
   spineRoad,
   passages,
   yardGrade,
-  statue,
+  statue, venus, training,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
@@ -97,6 +97,12 @@ if (saved && !player.restore(saved)) {
     if (Math.abs(dx) < link.w / 2 + 0.75 && Math.abs(Math.abs(saved.z) - link.z) < link.d / 2)
       saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
   }
+  // Move legacy saves out of the new gate piers, gables and equipment.
+  if (saved.z < -10 && saved.z > -27 && Math.abs(saved.x)<57) saved={...saved,x:0,z:-12,y:0}
+  if (saved.z > 121 && saved.z < 130 && Math.abs(saved.x) < 21) saved={...saved,z:117,y:0}
+  if (saved.z < -45 && saved.z > -153 && Math.abs(saved.x-training.x)<6) saved={...saved,x:training.x,z:-75,y:0}
+  if (Math.hypot(saved.x - venus.x, saved.z - venus.z) < venus.radius+1)
+    saved = { ...saved, z: venus.z - 6, y: 0 }
   // The front wings now cover part of the old open plaza.
   if (saved.z >= 72 && saved.z <= 91 && Math.abs(saved.x) <= 67)
     saved = { ...saved, z: 65.8, y: 0 }
@@ -123,10 +129,16 @@ const hud = el('hud'),
   body = el('body'),
   menu = el('modal')
 function resize() {
-  camera.aspect = innerWidth / innerHeight
+  // iOS and embedded browsers may keep the viewport portrait even in fullscreen.
+  const rotated = mobile && innerHeight > innerWidth
+  if (rotated !== document.body.classList.contains('rotated')) touch.reset()
+  document.body.classList.toggle('rotated', rotated)
+  const width = rotated ? innerHeight : innerWidth
+  const height = rotated ? innerWidth : innerHeight
+  camera.aspect = width / height
   const pixelBudget = Math.sqrt(3300000 / Math.max(1, innerWidth * innerHeight))
   renderer.setPixelRatio(Math.min(pixelBudget, devicePixelRatio, [0.78, 1.15, 1.75][prefs.quality]))
-  renderer.setSize(innerWidth, innerHeight, false)
+  renderer.setSize(width, height, false)
   picture.resize(prefs.quality)
   world.quality(prefs.quality)
   renderer.shadowMap.enabled = prefs.quality !== 0
@@ -150,6 +162,11 @@ el('sound').onclick = () => {
   store('settings', prefs)
   audio.unlock()
 }
+document.addEventListener('fullscreenchange', () => {
+  if (!mobile || !document.fullscreenElement) return
+  const orientation = screen.orientation as ScreenOrientation & {lock?: (mode: string) => Promise<void>}
+  void orientation?.lock?.('landscape').catch(() => { /* CSS rotation remains available. */ })
+})
 el('full').onclick = fullscreen
 window.addEventListener('resize', resize)
 resize()
@@ -336,7 +353,7 @@ function button(name: string, fn: () => void, primary = false) {
 function guide() {
   body.innerHTML =
     '<p>鼠标转动视角，滚轮调整跟随距离。按 Esc 暂停或返回。点击按键可改绑，重复按键会互换。蹲行建议用切换键，避免浏览器截获 Ctrl + W 关闭标签页。</p>'
-  if (mobile) body.innerHTML += '<p>左手摇杆移动，右手滑动转向。点按奔跑或蹲下切换状态。航拍时长按升降。</p>'
+  if (mobile) body.innerHTML += '<p>横握手机。左手摇杆移动，右手滑动转向。点按奔跑或蹲下切换状态。航拍时长按升降。</p>'
   for (const [action, code] of Object.entries(binds)) {
     const row = document.createElement('div')
     row.className = 'row'
@@ -484,6 +501,10 @@ function map() {
     c.restore()
   }
   c.beginPath()
+  c.arc(venus.x,venus.z,venus.radius,0,Math.PI*2)
+  c.fillStyle='#648647'
+  c.fill()
+  c.beginPath()
   c.arc(statue.x, statue.z, statue.radius, 0, Math.PI * 2)
   c.fillStyle = '#834236'
   c.fill()
@@ -503,6 +524,9 @@ function map() {
     rect(f.x, f.z, f.fw, f.fd, '#579163')
   }
   for (const p of courts) rect(p.x, p.z, p.w, p.d, p.tennis ? '#3489b2' : '#c78360')
+  rect(training.x,training.z,training.w,training.d,'#359261')
+  rect(training.x,-85,2,48,'#c74e42')
+  for (const z of [-53,-114]) rect(training.x,z,6,11,'#dbba7b')
   chart.append(plan)
   body.append(chart)
   const list = document.createElement('div')
@@ -524,6 +548,8 @@ function map() {
     北区西通道: [-55, -165],
     南梁古树: [-83, -79],
     北区拱廊: [3, -85],
+    [venus.name]: [0,130],
+    [training.name]: [-89,-129],
     孔子像: [3, -123],
     西水院: [-39, -114],
     东水院: [45, -114],

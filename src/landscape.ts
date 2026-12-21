@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
-  buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
+  venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
   clearApproach, onNorthRoad, inWestGarden, onTerrace,
 } from './layout.ts'
 
@@ -144,7 +144,7 @@ export function shrubLayout() {
       row(-199, -32, 11, false, 0, 0.85, 0.83)
       row(-199, -141, 181, false, 0, 0.85, 0.83)
     } else row(-199, s * 129, 205, false, 0, 0.85, 0.83)
-    row(-87, s * 120, 157, false, 0, 1.05, 1.1)
+    row(s < 0 ? -80 : -87, s * 120, 157, false, 0, 1.05, 1.1)
   }
   for (const { x, z, d, w } of gardens) {
     row(
@@ -171,6 +171,10 @@ export function shrubLayout() {
     const z = heritageGate.z + side * 9.8
     row(heritageGate.x + 2, z, 9.6, true, 0.04, 1.03, 1.35)
     for (let i = 0; i < 4; i++) bush(heritageGate.x + 2 + i * 0.9, z, 0.05, 1.38, 1.9 + rand() * 0.79, i % 3)
+  }
+  for (let i = 0; i < 165; i++) {
+    const a = i * 2.4, r = i < 78 ? venus.radius - .29 : 1.13 + rand() * 1.32
+    bush(venus.x + Math.sin(a)*r, venus.z + Math.cos(a)*r, .13, .39, .59 + rand()*.07, i%3===0 ? 7 : 2)
   }
   for (let i = 0; i < 156; i++) {
     const r = i < 85 ? 2.76 : Math.sqrt(rand()) * 2.5,

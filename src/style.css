@@ -661,3 +661,71 @@ kbd {
     transition: none !important;
   }
 }
+
+/* Keep a single landscape stage, even with the system's rotation lock on. */
+body.rotated {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: top left;
+  transform: translateX(100dvw) rotate(90deg);
+}
+.mobile {
+  --left: max(4vmax, env(safe-area-inset-left));
+  --right: max(4vmax, env(safe-area-inset-right));
+  --bottom: max(5vmin, env(safe-area-inset-bottom));
+}
+.rotated {
+  --left: max(4vmax, env(safe-area-inset-top));
+  --right: max(4vmax, env(safe-area-inset-bottom));
+  --bottom: 5vmin;
+}
+.mobile .start {
+  top: 50%;
+  left: max(8vmax, var(--left));
+  transform: translateY(-46%);
+}
+.mobile h1 { font-size: min(8.5vmax, 14vmin); }
+.mobile .en { font-size: min(1.3vmax, 2.4vmin); }
+.mobile nav {
+  width: clamp(184px, 26vmax, 248px);
+  margin-top: 4vmin;
+  gap: 0;
+}
+.mobile nav button {
+  min-height: clamp(38px, 11vmin, 55px);
+  font-size: clamp(14px, 4vmin, 18px);
+  gap: 12px;
+  padding-left: 18px;
+}
+.mobile #tools, .mobile #gameTools, .mobile #place { top: 4vmin; }
+.mobile #tools, .mobile #gameTools, .mobile .tourStart { right: var(--right); }
+.mobile #place { left: var(--left); font-size: 13px; padding: 9px 12px; }
+.mobile #stick { left: max(6vmax,var(--left)); bottom: var(--bottom); }
+.mobile #touchBtns, .mobile .tourStart { bottom: var(--bottom); right: var(--right); }
+.mobile #tourBar { max-width: 95vmax; bottom: var(--bottom); }
+.mobile #panel { max-height: 94vmin; }
+.mobile #modal { touch-action: auto; padding: 2vmin; }
+.mobile #body .map { width: min(100%, clamp(264px, calc(90vmin - 52px), 368px)); }
+.mobile #panel:has(.map) { width: min(94vmax, 800px); }
+.mobile #body:has(.map) {
+  display: grid;
+  grid-template-columns: minmax(328px, 1fr) 1fr;
+  gap: 12px;
+  padding: 0 16px 12px;
+}
+.mobile .sites { margin: 0; max-height: 342px; overflow-y: auto; }
+@media (max-width: 730px) and (max-height: 730px) {
+  .mobile .sites { grid-template-columns: 1fr; }
+  .mobile #body:has(.map) { padding: 0 6px 12px; gap: 4px; }
+}
+@media (max-height: 540px), (max-width: 540px) {
+  .mobile footer { display: none; }
+  .mobile .map button { width: clamp(17px, 5vmin, 23px); min-height: clamp(17px, 5vmin, 23px); font-size: 11px; }
+  .mobile header { padding: 3px 12px 3px 18px; }
+  .mobile h2 { font-size: 18px; }
+  .mobile .circle { width: 42px; height: 42px; min-height: 42px; }
+  .mobile .sites { max-height: min(340px, calc(94vmin - 55px)); }
+}

@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.0/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.1/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -47,6 +47,8 @@ try {
     '双区灯火',
     '雨后广场',
     '向阳',
+    '断臂维纳斯',
+    '北区田径器械区',
     '穿过拱廊',
     '蓝顶庭院',
     '跑道尽头',
@@ -113,7 +115,7 @@ try {
       return { x: a.left, y: a.top, width: a.width, height: a.height }
     }),
   )
-  assert.equal(markers.length, 31)
+  assert.equal(markers.length, 33)
   for (const [i, a] of markers.entries())
     for (const b of markers.slice(i + 1))
       assert(
@@ -139,6 +141,8 @@ try {
     '东水院',
     '孔子像',
     '黄砖林荫路',
+    '断臂维纳斯',
+    '北区田径器械区',
     '北区网球场',
   ]) {
     await click(site)
@@ -197,6 +201,7 @@ try {
     [32, 77, 0, 32, 0, 65.8],
     [-151, -112, 0,  -151, yardGrade(-151,-112)],
     [-241, -18.3, 0, -241, yardGrade(-241,-18.3)],
+    [0, 113, 0, 0, 0, 107],
   ]) {
     await click('返回主菜单')
     await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
@@ -232,20 +237,44 @@ try {
   await m.tap('#lowBtn')
   await m.tap('#runBtn')
   const cdp = await m.context().newCDPSession(m)
-  const r = await m.locator('#stick').boundingBox()
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
-  const thumb = { x: r.x + 62, y: r.y + 21, id: 0 }
-  await send('touchStart', [thumb])
-  await send('touchStart', [thumb, { x: 320, y: 360, id: 1 }])
-  await send('touchMove', [thumb, { x: 260, y: 385, id: 1 }])
-  await m.waitForTimeout(1100)
-  await send('touchEnd', [])
-  if (process.env.SHOTS) await m.screenshot({ path: '../mobileplay.jpg' })
-  await m.tap('#pauseBtn')
-  await m.getByRole('button', { name: '保存位置' }).waitFor()
-  const mp = await m.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
-  console.log('触屏移动和转向', mp)
-  assert(mp.z < -33 && mp.heading !== 0)
+  for (const rotated of [true,false]) {
+    if (!rotated) {
+      await m.setViewportSize({width:844,height:390})
+      await m.waitForSelector('body.mobile:not(.rotated) #stick')
+    }
+    assert(await m.evaluate(() => {
+      const canvas=document.querySelector('#game')
+      return Math.abs(canvas.width / canvas.height - 844/390)<.01
+    }))
+    const r = await m.locator('#stick').boundingBox()
+    const thumb = { x: r.x + (rotated?103:62), y: r.y + (rotated?62:21), id: 0 }
+    const point = (x,y) => rotated ? {x:390-y,y:x,id:1} : {x,y,id:1}
+    await send('touchStart', [thumb])
+    await send('touchStart', [thumb, point(580,155)])
+    await send('touchMove', [thumb, point(520,180)])
+    await m.waitForTimeout(1100)
+    await send('touchEnd', [])
+    if (process.env.SHOTS) await m.screenshot({ path: rotated?'../portraitplay.jpg':'../mobileplay.jpg' })
+    await m.tap('#pauseBtn')
+    await m.getByRole('button', { name: '保存位置' }).waitFor()
+    const mp = await m.evaluate(() => JSON.parse(localStorage.getItem('qingfu-v1-position-layout')))
+    console.log(rotated?'竖屏锁定下的横向操作':'手机横屏操作', mp)
+    assert(mp.z < -33 && mp.heading < 0)
+    await m.getByRole('button',{name:'回到起点'}).tap()
+  }
+  await m.tap('#mapBtn')
+  await m.waitForTimeout(250)
+  if(process.env.SHOTS) await m.screenshot({path:'../mobilemap.jpg'})
+  assert(await m.evaluate(()=>[...document.querySelectorAll('.map button')].every(b=>{
+    const r=b.getBoundingClientRect()
+    return r.bottom <= innerHeight && r.top > 0
+  })))
+  await m.getByRole('button',{name:'断臂维纳斯',exact:true}).tap()
+  await m.locator('#loc').getByText('断臂维纳斯').waitFor()
+  await m.tap('#mapBtn')
+  await m.getByRole('button',{name:'北区田径器械区',exact:true}).tap()
+  await m.locator('#loc').getByText('北区田径器械区').waitFor()
   assert.deepEqual(errors, [])
   console.log('浏览器测试通过')
 } finally {

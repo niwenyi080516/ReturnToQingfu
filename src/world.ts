@@ -11,7 +11,7 @@ import {
   gym,
   courts,
   ancientTree,
-  statue,
+  statue, venus, training, inTraining,
   backHalls,
   diningHalls,
   dormEntrances,
@@ -933,6 +933,7 @@ export function campus(scene: T.Scene, editable = false) {
       atGrade(b.x, b.z, () => diningRoom(dining))
     } else if (
       (b.z < 0 && b.z > -150 && Math.abs(b.x) < 70) ||
+      (b.z === 125.5 && b.floors === 5) ||
       (b.z >= southCourt.back && b.z < 150 && Math.abs(b.x) < 67)
     )
       atGrade(b.x, b.z, () => north.hall(b))
@@ -973,8 +974,8 @@ export function campus(scene: T.Scene, editable = false) {
   }
   section = '东侧弧形楼远景'
   pavingAt(181, 70, 96, 104, 0.012)
-  const curtain = mat('#587888', null, { metalness: 0.33, roughness: 0.23 })
-  const bronzeWall = '#996648'
+  const curtain = mat('#407da7', null, { metalness: 0.33, roughness: 0.23 })
+  const bronzeWall = '#bd7741'
   box(bronzeWall, 169, 9.2, 78, 40, 18.4, 49)
   box('#b4845d', 196, 8.5, 84, 34, 17, 36)
   box('#e1ded2', 169, 18.51, 78, 40.4, 0.22, 49.4)
@@ -1012,6 +1013,17 @@ export function campus(scene: T.Scene, editable = false) {
     box(curtain, x, 9.2, 36.75, 0.17, 18.4, 7.5)
     for (const y of [4.52, 9.14, 13.76, 18.38]) box(iron, x, y, 50, 0.4, 0.22, 34)
   }
+  // Ochre cladding and dark lettering on the west wall facing the campus.
+  for (let i=0;i<17;i++) box('#966139',148.97,9.2,54+i*3,.055,18.4,.034)
+  for (let i=0;i<10;i++) box('#966139',148.96,1.8+i*1.8,78,.05,.033,48.9)
+  label(148.89,14,81,24,3.4,paint(1536,224,c=>{
+    c.fillStyle='#1f314a'
+    c.font='bold 112px KaiTi,serif'
+    c.textAlign='center'
+    c.fillText('北京师范大学  庆阳实验学校',768,118)
+    c.font='bold 40px Georgia,serif'
+    c.fillText('Qingyang Experimental School of Beijing Normal University',768,186)
+  })).rotation.y=-Math.PI/2
   // The theatre has two offset roof masses behind the curved street frontage.
   box(bronzeWall, 193, 7.5, 103, 45, 15, 22)
   box('#8c8780', 193, 15.14, 103, 45.6, 0.3, 22.5)
@@ -1125,72 +1137,152 @@ export function campus(scene: T.Scene, editable = false) {
     c.shadowBlur = 2
     c.fillText('北京师范大学庆阳实验学校', 768, 98)
   })
+  // North gate seen from the shared street. The white ridge is a raised, open light well.
+  const foldingGate = new T.Group()
+  foldingGate.name = '北门伸缩栏'
+  function mainEntrance() {
+    const pale = '#eeeae3', joint = '#b1a99f', foot = '#344863', gilded = '#bf8b31'
+    function eave(x: number, z: number, y: number, w: number, d: number, rise: number) {
+      box(pale, x, y - .41, z, w + .22, .42, d + .18)
+      box(joint, x, y - .62, z, w, .066, d)
+      roof(x, y, z, w, d, rise)
+      box(pale, x, y + rise + .06, z, w - d + .45, .21, .38)
+    }
+    function pier(x: number, z: number, h: number, w: number) {
+      box(pale, x, h/2, z, w, h, w, true)
+      box(foot, x, .48, z, w + .17, .96, w + .17)
+      box('#23344c', x, 1.02, z, w + .28, .16, w + .28)
+      for (const side of [-1,1])
+        box('#fcf9f1', x + side*(w/2 - .11), (h+1)/2, z + w/2, .14, h-1, .09)
+    }
+    function plaque(x: number, name: string) {
+      box('#694c29', x, 3.66, -17.59, .72, 4.48, .1)
+      box(gilded, x, 3.66, -17.51, .66, 4.42, .08)
+      label(x, 3.66, -17.458, .59, 4.31, paint(128,1024,c=>{
+        c.font = 'bold 75px KaiTi,serif'
+        c.fillStyle = '#422c16'
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        Array.from(name).forEach((v,i)=>c.fillText(v,64,512+79*(i-(name.length-1)/2)))
+      }))
+    }
+    box(pale,0,7.73,-21.6,43,2.36,6.8,true)
+    for (const face of [-1,1]) {
+      const edge = -21.6 + face*3.41
+      for (let i=-14;i<=14;i++) box(joint,i*1.48,7.75,edge,.017,2.31,.028)
+      for(const y of [6.83,7.69,8.55]) box(joint,0,y,edge,43,.025,.032)
+      box(pale,0,6.6,edge,43.3,.19,.23)
+      box(foot,0,8.75,edge,43,.13,.18)
+    }
+    eave(0,-21.6,9.44,45,10.6,1.71)
+    box(foot,0,11.28,-21.6,35,.98,2.8)
+    box(pale,0,11.86,-21.6,35.44,.21,3.14)
+    for(let i=-8;i<=8;i++) box(pale,i*2.16,11.31,-21.6,.13,1,2.99)
+    for(let i=-5;i<=5;i++) box('#fff6c6',i*3.67,6.52,-21.6,1.1,.07,.25)
+    for (const side of [-1,1]) {
+      for (const z of [-24.2,-18.62]) {
+        pier(side*9.6,z,8.91,1.88)
+        pier(side*14.4,z,8.91,1.58)
+      }
+      plaque(side*9.6, side<0?'北京师范大学庆阳实验学校':'北京师范大学庆阳附属学校')
+      // Recessed duty windows behind the lower five-pier pedestrian wings.
+      box(pale,side*18.17,3.28,-21.6,6.85,6.56,6.8,true)
+      for(const face of [-1,1]) {
+        const v=-21.6+face*3.49
+        box(foot,side*18.17,1.92,v,4.73,1.54,.19)
+        for(let i=-2;i<=2;i++) box(north.glass,side*18.17+i*.9,1.91,v+face*.11,.83,1.37,.06)
+        box(joint,side*18.17,1.11,v,5,.14,.48)
+      }
+      eave(side*28,-16.18,6.22,20,5.9,1.09)
+      for(const v of [-17.95,-14.27]) {
+        for(let i=0;i<5;i++) pier(side*(19.1+i*4.4),v,5.65,1.28)
+        box(pale,side*27.9,4.69,v,18.94,.96,1.24,true)
+        box(joint,side*27.9,4.22,v,19,.09,1.34)
+      }
+      for (let i=0;i<4;i++) {
+        const x=side*(10.94+i*.78)
+        box(foot,x,.52,-19,.22,1.04,1.1,true)
+        box('#9aafbb',x,1.05,-19,.24,.09,1.12)
+        box('#bf3530',x+side*.18,.77,-18.63,.32,.38,.07)
+      }
+      box(pale,side*46.5,1.84,-14.24,18.8,3.68,.49,true)
+      box('#d4cfc1',side*46.5,3.72,-14.24,19,.16,.66)
+      box(foot,side*46.5,.13,-14.24,19,.26,.57)
+      label(side*46.5,2,-13.965,16,1.36,paint(2048,192,c=>{
+        c.font='bold 119px KaiTi,serif'
+        c.textAlign='center'
+        const words=side>0?'明德尚学能群力行':'北京师范大学庆阳实验学校'
+        Array.from(words).forEach((ch,i)=>{
+          const u=(i+.5)*2048/words.length
+          c.fillStyle='#887f74'
+          c.fillText(ch,u+3,141)
+          c.fillStyle='#fffdf5'
+          c.fillText(ch,u,137)
+        })
+      }))
+    }
+    pavingAt(0,-9.33,12,.94,.014)
+    // Yellow cross-hatched keep-clear marking, flush with the forecourt.
+    for(const x of [-3,3]) box('#d6a039',x,.026,-13.4,.09,.014,8.4)
+    for(const dir of [-1,1]) for(let i=-3;i<=3;i++){
+      const v=i*1.8, l=Math.max(-3,-4.2-v), r=Math.min(3,4.2-v)
+      part(new T.BoxGeometry((r-l)*Math.SQRT2,.012,.082).rotateY(-dir*Math.PI/4),
+        '#d6a039',dir*(l+r)/2,.026,-13.4+v+(l+r)/2)
+    }
+    box('#7b8793',0,.018,-19.48,17.3,.019,.22)
+    const bars = []
+    for(let i=0;i<32;i++){
+      const x=(i+.5)*.53
+      for(const dir of [-1,1]) bars.push(new T.BoxGeometry(.061,1.46,.059)
+        .rotateZ(dir*.39).translate(x,.83,dir*.054))
+      bars.push(new T.BoxGeometry(.055,1.54,.15).translate(x,.85,0))
+    }
+    bars.push(new T.BoxGeometry(16.96,.21,.33).translate(8.48,1.61,0))
+    for (const x of [-8.47,8.47]) {
+      box(foot,x,.78,-19.48,.31,1.56,.58,true)
+      box('#8f9da5',x,1.59,-19.48,.36,.1,.63)
+    }
+    const grille = new T.Mesh(mergeGeometries(bars),mat('#243447'))
+    grille.castShadow = true
+    foldingGate.add(grille)
+    foldingGate.position.set(-8.48,0,-19.48)
+    foldingGate.scale.x = editable ? .18 : 1
+  }
   // Symmetrical gate canopies, school signage, open galleries and the two central courtyards.
   for (const { sign: s, front, gap } of campuses) {
     section = s < 0 ? '北区正门' : '南区正门'
     const z = s * 21
-    arcade.canopy(z)
     if (s < 0) {
-      section = '北区正门'
-      box(cream, 0, 7.41, z, 16, 0.74, 8.4, true)
-      roof(0, 8.09, z, 21, 10.9, 1.64)
+      mainEntrance()
+    } else {
+      arcade.canopy(z)
+      // Central main gate lintel, monumental piers, school nameplate, and retracted electric gate.
+      box(cream, 0, 6.18, z, 13.4, 1.66, 4.2, true)
+      box(navy, 0, 7.12, z, 13.8, 0.24, 4.6)
+      const signMesh = label(0, 6.18, z - s * 2.16, 11.4, 1.24, gateSign)
+      signMesh.rotation.y = Math.PI
+      // Flush floor track for the retractable electric gate, parked open on the west pier so x = 0 stays unobstructed.
+      box('#8d979f', 0, 0.015, z, 10.6, 0.018, 0.16)
+      box('#a8b4bd', -4.65, 0.72, z, 1.2, 1.44, 0.48, true)
+      box(iron, -4.65, 1.48, z, 1.28, 0.1, 0.56)
       for (const side of [-1, 1]) {
-        for (const u of [9, 15, 21, 27, 33]) {
-          const ax = u * side
-          if (u === 15 || u === 27) {
-            for (const face of [-1, 1]) {
-              box(cream, ax, 2.65, z + face * 2.9, 1.12, 5.3, 1.12, true)
-              box(cream, ax, 5, z + face * 2.9, 1.54, 0.34, 1.56)
-            }
-          }
-          for (const face of [-1, 1]) {
-            box(iron, ax, 0.54, z + face * 2.9, 1.38, 1.08, 1.38)
-            box('#536776', ax, 1.09, z + face * 2.9, 1.49, 0.13, 1.49)
-          }
+        const x = side * 21
+        box(gold, side * 6.1, 2.7, z, 1.6, 5.4, 6.8, true)
+        box('#cfc4ae', side * 6.1, 0.34, z, 1.84, 0.68, 7.04)
+        roof(x, 7.7, z, 30, 10, 1.54)
+        box(cream, x, 6.2, z, 29, 1.8, 8, true)
+        for (const dx of [-12, 0, 12])
+          for (const dz of [-2.9, 2.9]) box('#f2f0e5', x + dx, 2.8, z + dz, 1.12, 5.6, 1.12, true)
+        for (const bx of [14, 17.5]) {
+          pole('#7e8b94', side * bx, 0, z, 0.09, 0.92, 0.08)
+          block(side * bx, z, 0.2, 0.2, 0.95)
         }
+        box('#f6e9d4', side * 33, 1.95, z - 6 * s, 12, 3.9, 6, true)
+        box('#52778a', side * 33, 2.1, z - 9.05 * s, 10, 1.6, 0.24)
+        roof(side * 33, 4.1, z - 6 * s, 14, 7, 1.1)
       }
-      box(iron, 0, 9.27, z - 2.1, 66, 1.77, 2.55)
-      box(cream, 0, 10.2, z - 2.1, 66.5, 0.25, 2.94)
-      for (let k = -11; k <= 11; k++) box(cream, k * 2.98, 9.39, z - 2.1, 0.17, 1.48, 2.77)
-      for (let j = 0; j < 9; j++) {
-        box('#daa246', 0, 0.021, -16.3 + j * 0.91, 4.8, 0.012, 0.073)
-        if (j < 8)
-          for (const s of [-1, 1])
-            part(
-              new T.BoxGeometry(0.066, 0.013, 1.14).rotateY(0.65 * s),
-              '#daa246',
-              0.34 * s,
-              0.021,
-              -15.84 + j * 0.91,
-            )
-      }
-      for (const xx of [-2.4, 2.4]) box('#daa246', xx, 0.021, -12.65, 0.08, 0.012, 7.38)
     }
-    // Central main gate lintel, monumental piers, school nameplate, and retracted electric gate.
-    box(cream, 0, 6.18, z, 13.4, 1.66, 4.2, true)
-    box(navy, 0, 7.12, z, 13.8, 0.24, 4.6)
-    const signMesh = label(0, 6.18, z - s * 2.16, 11.4, 1.24, gateSign)
-    if (s > 0) signMesh.rotation.y = Math.PI
-    // Flush floor track for the retractable electric gate, parked open on the west pier so x = 0 stays unobstructed.
-    box('#8d979f', 0, 0.015, z, 10.6, 0.018, 0.16)
-    box('#a8b4bd', -4.65, 0.72, z, 1.2, 1.44, 0.48, true)
-    box(iron, -4.65, 1.48, z, 1.28, 0.1, 0.56)
     for (const side of [-1, 1]) {
-      section = s < 0 ? '北区正门' : '南区正门'
-      const x = side * 21
-      box(s < 0 ? cream : gold, side * 6.1, 2.7, z, 1.6, 5.4, 6.8, true)
-      box('#cfc4ae', side * 6.1, 0.34, z, 1.84, 0.68, 7.04)
-      roof(x, 7.7, z, 30, 10, 1.54)
-      box(cream, x, 6.2, z, 29, 1.8, 8, true)
-      for (const dx of [-12, 0, 12])
-        for (const dz of [-2.9, 2.9]) box('#f2f0e5', x + dx, 2.8, z + dz, 1.12, 5.6, 1.12, true)
-      for (const bx of [14, 17.5]) {
-        pole('#7e8b94', side * bx, 0, z, 0.09, 0.92, 0.08)
-        block(side * bx, z, 0.2, 0.2, 0.95)
-      }
-      box('#f6e9d4', side * 33, 1.95, z - 6 * s, 12, 3.9, 6, true)
-      box('#52778a', side * 33, 2.1, z - 9.05 * s, 10, 1.6, 0.24)
-      roof(side * 33, 4.1, z - 6 * s, 14, 7, 1.1)
       section = s < 0 ? '北区连廊' : '南区连廊'
       block(side * 5.25, front, 2.05, 8, 9.2)
       box(cream, side * 5.25, 0.36, front, 2.27, 0.72, 8.18)
@@ -1252,6 +1344,19 @@ export function campus(scene: T.Scene, editable = false) {
   pavingAt(0, yardZ, courtHalf * 2, back - lip, 0.012)
   section = '南区双水院'
   north.court(true)
+  section = '南区断臂维纳斯'
+  const marble = new T.MeshStandardMaterial({color:'#f9f5ee', roughness:.65, bumpMap:grainBump, bumpScale:.002})
+  const {x:vx,z:vz,radius:vr} = venus
+  part(new T.CylinderGeometry(vr,vr,.16,64), '#c4bca9',vx,.11,vz)
+  part(new T.CylinderGeometry(vr-.31,vr-.21,.28,64), '#56692e',vx,.29,vz)
+  for (let i=-5;i<=5;i++) {
+    const r = vr / 5.5
+    block(vx,vz+i*r,2*Math.sqrt(vr*vr-(i*r)**2),r,.64)
+  }
+  for (const [y,h,w] of [[.43,.32,1.9],[.665,.15,1.72],[.93,.4,1.51],[1.18,.11,1.65],[1.29,.12,1.35]]) {
+    box(marble,vx,y,vz,w,h,w*.87)
+  }
+  block(vx,vz,1.85,1.65,4.26)
   section = '北区孔子像'
   north.monument()
   section = '北区双水院'
@@ -1813,9 +1918,9 @@ export function campus(scene: T.Scene, editable = false) {
   const sports = mat(
     '#ffffff',
     paint(400, 800, (c) => {
-      c.fillStyle = '#c57561'
+      c.fillStyle = '#c55253'
       c.fillRect(0, 0, 400, 800)
-      c.fillStyle = '#4b9487'
+      c.fillStyle = '#309579'
       c.fillRect(19, 42, 362, 716)
       c.strokeStyle = '#fff2d6'
       c.lineWidth = 4
@@ -1824,13 +1929,14 @@ export function campus(scene: T.Scene, editable = false) {
         c.beginPath()
         c.arc(200, 400 + 304 * s, 159, 0, Math.PI * 2)
         c.stroke()
-        c.fillStyle = '#c96444'
+        c.fillStyle = '#c9494d'
         c.fillRect(140, 400 + s * 358, 120, -s * 144)
         c.strokeRect(140, 400 + s * 358, 120, -s * 144)
       }
       c.strokeRect(19, 400, 362, 1)
       c.beginPath()
       c.arc(200, 400, 46, 0, Math.PI * 2)
+      c.fill()
       c.stroke()
     }),
   )
@@ -1915,6 +2021,66 @@ export function campus(scene: T.Scene, editable = false) {
     box(fenceGreen, -109.8, 0.18, cz, 0.08, 0.1, 30)
     for (let k = -3; k <= 3; k++) pole(fenceGreen, -109.8, 0, cz + k * 5, 0.05, 3.2)
     block(-109.8, cz, 0.14, 30, 3.2)
+  }
+  // East net with a walk-in gap for each of the three courts.
+  for (const [lo,hi] of [[-149,-136],[-133,-103],[-100,-85],[-85,-59],[-56,-49]]) {
+    const z=(hi+lo)/2, d=hi-lo
+    net(-92,1.66,z,d,2.94,true)
+    for (const h of [.18,3.15]) box(fenceGreen,-92,h,z,.08,.08,d)
+    const n=Math.ceil(d/4)
+    for(let j=0;j<=n;j++) pole(fenceGreen,-92,0,lo+j*d/n,.055,3.24)
+    block(-92,z,.14,d,3.2)
+  }
+  section = training.name
+  const tx = training.x
+  const rubber = mat('#27935e',null,{bumpMap:grainBump,bumpScale:.009})
+  box(rubber,tx,.02,training.z,training.w,.038,training.d)
+  // Shared approach between the two sand beds, with inset take-off boards.
+  box('#c54b3f',tx,.045,-85,1.48,.012,48)
+  for(const side of [-1,1]){
+    box(cream,tx+side*.71,.054,-85,.053,.007,48)
+    for(const distance of [9,11,13]){
+      box(cream,tx,.057,-85+side*(24-distance),1.36,.01,.21)
+      box(iron,tx,.058,-85+side*(24.15-distance),1.36,.01,.074)
+    }
+  }
+  const sand = mat('#ffffff',paint(256,512,c=>{
+    c.fillStyle='#dfbe87'
+    c.fillRect(0,0,256,512)
+    for(let i=0;i<12000;i++){
+      c.fillStyle=i%2?'#8c603637':'#fff4cc5a'
+      c.fillRect(128+128*Math.cos(i*47.16),256+256*Math.sin(i*7.3),2,1)
+    }
+  }),{bumpMap:grainBump,bumpScale:.025})
+  for(const [z,w,d] of [[-114,4,10],[-53,7,14]]) {
+    box('#a3997f',tx,.06,z,w+.32,.063,d+.32)
+    box(iron,tx,.099,z,w+.12,.026,d+.12)
+    box(sand,tx,.119,z,w,.024,d)
+    for(let i=0;i<=d;i++)
+      box(cream,tx+w/2+.1,.114,z-d/2+i,.17,.016,.046)
+  }
+  const enamel='#20728d', bar='#cad4da', collar='#e7af36'
+  function stand(x:number,z:number,h:number) {
+    pole(enamel,x,.04,z,.064,h)
+    pole(iron,x,.04,z,.154,.08)
+    pole(collar,x,h-.09,z,.083,.14)
+    block(x,z,.15,.15,h+.05)
+  }
+  for(const z of [-148,-143,-138]){
+    for(let j=0;j<4;j++){
+      const x=tx+(j-1.5)*2.32, h=2.52-j*.25
+      stand(x,z,h)
+      if(j===3) continue
+      part(new T.CylinderGeometry(.033,.033,2.32,12).rotateZ(Math.PI/2),bar,x+1.16,h-.21,z)
+      pole(collar,x,h-.27,z,.08,.12)
+      block(x+1.16,z,2.32,.08,h-.17,h-.25)
+    }
+  }
+  for(const z of [-132,-125]) for(const offset of [-3,0,3]) for(const side of [-1,1]) {
+    const x=tx+offset+side*.305
+    for(const dir of [-1,1]) stand(x,z+dir*1.13,1.42)
+    part(new T.CylinderGeometry(.04,.04,3.58,12).rotateX(Math.PI/2),bar,x,1.49,z)
+    block(x,z,.09,3.58,1.53,1.44)
   }
   section = '南区球场'
   for (const fx of [-194, -154, -114]) {
@@ -2034,6 +2200,24 @@ export function campus(scene: T.Scene, editable = false) {
         box(cream, dx + 0.64, 2.47, edge - s * 0.72, 0.07, 0.76, 0.09)
       }
       box(cream, 0, 5.18, edge - 1.28 * s, 11, 0.32, 3, true)
+      if (s > 0) {
+        // The covered teaching entrance and railings behind the Venus garden.
+        box('#e9e0d1',0,5.42,edge-2.04,20.9,.58,4.6,true)
+        box('#c9bda8',0,5.82,edge-2.04,21.26,.21,4.85)
+        box('#f7eedc',0,6.1,edge-2.04,21.58,.36,5)
+        for(const dir of [-1,1]) {
+          const x=dir*8.86
+          box(ochre,x,2.56,edge-3.34,1.73,5.12,1.92,true)
+          box('#908579',x,.55,edge-3.34,1.9,1.1,2.03)
+          box(iron,x,.52,edge-5.1,1.1,.64,1.1,true)
+          pole('#64554a',x,.78,edge-5.1,.56,.12,.66)
+          part(new T.IcosahedronGeometry(.65,1).scale(1,.83,1),'#637b3c',x,1.07,edge-5.1)
+          for (let j=0;j<7;j++) pole('#74818a',dir*4.32,.17*j,edge-4.4+.4*j,.034,.94)
+          for(const y of [.42,.93]) part(new T.CylinderGeometry(.042,.042,2.65,12)
+            .rotateX(Math.atan2(2.4,1.02)),'#99a6b3',dir*4.32,y+.51,edge-3.2)
+          block(dir*4.32,edge-3.2,.1,2.6,2)
+        }
+      }
       // Portico columns supporting the entrance canopy and cheek walls flanking the 6 steps.
       for (const side of [-1, 1]) {
         box(cream, side * 4.68, 3.05, edge - s * 1.85, 0.56, 4.06, 0.56, true)
@@ -2104,7 +2288,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   for (const x of [-15, 15]) for (const z of [x < 0 ? -49 : -44, -60, 45, 55]) bench(x, z)
   // Additional campus resting benches: courtside, west dorm courtyards, rear yards, and gym forecourt.
-  for (const z of [-133, -101, -69]) bench(-84.5, z, -Math.PI / 2)
+  for (const z of [-133, -101, -69]) bench(-81, z, -Math.PI / 2)
   for (const x of [-164, -144]) bench(x, 22.8, Math.PI)
   for (const s of [-1, 1]) {
     for (const { z: cz } of westCourts) bench(-222, s * (cz - 6.5), s < 0 ? Math.PI : 0)
@@ -2372,6 +2556,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (onNorthRoad(x,z,0.93) || onTerrace(x,z) || inWestGarden(x,z,0.85)) return false
     if (roots.some(p => Math.abs(x - p.x) < 1.56 && Math.abs(z - p.z) < 1.56)) return false
     if (Math.abs(x+213.6)<3 && Math.abs(z+22)<2.6) return false
+    if (inTraining(x,z)) return false
     if (clearApproach(x, z, 2.35)) return false
     if (onYellowPath(x, z, 1.15)) return false
     if (Math.abs(x - spineRoad.x) < spineRoad.width / 2 + 0.5) return false
@@ -2611,6 +2796,10 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
   }
+  for (let j=0;j<17;j++) {
+    const z=-149+j*6.25
+    if ([-133,-101,-69].every(v=>Math.abs(v-z)>2)) tree(-80,z,5.6+treeRandom()*1.2,j%7===2)
+  }
   for (let j = 0; j < 15; j++) tree(-114, -143 + j * 6.6, 5.5 + treeRandom() * 1.6, j % 4 === 0)
   for (const { sign } of campuses) {
     for (const side of [-1, 1]) {
@@ -2765,6 +2954,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   groups.get(editable ? flagCourt.name : '校园')!.add(ceremony.flag)
+  groups.get(editable ? '北区正门' : '校园')!.add(foldingGate)
   kit.mount(scene, groups, editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
@@ -2796,6 +2986,10 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
+    // Open before either a first-person or trailing camera reaches the track.
+    foldingGate.scale.x = .02 + .98 * T.MathUtils.smoothstep(
+      Math.max(Math.abs(eye.z + 19.48), Math.abs(eye.x) - 5, altitude - 3), 5, 13)
+
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)

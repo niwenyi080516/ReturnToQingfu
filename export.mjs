@@ -97,6 +97,10 @@ const program = await build({
         {name:'Around statue '+s,from:{x:s*4.45,z:-91,heading:0},steps:410,ok:p=>p.z<-110&&p.y===0},
         {name:'Yellow path '+s,from:{x:s*17,z:-50,heading:s*Math.PI/2},steps:870,ok:p=>s*p.x>54&&p.y===0},
       ]),
+      {name:'South statue planter',from:{x:0,z:103,heading:Math.PI},steps:280,ok:p=>p.z>109&&p.z<110},
+      ...[-1,1].map(s=>({name:'South statue bypass '+s,from:{x:4.4*s,z:103,heading:Math.PI},steps:340,ok:p=>p.z>119&&p.y===0})),
+      {name:'Jump approach',from:{x:-86.5,z:-49,heading:0},steps:1390,ok:p=>p.z<-116&&p.y===0},
+      {name:'Training area to tennis',from:{x:-85,z:-57,heading:-Math.PI/2},steps:280,ok:p=>p.x<-97},
       {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
@@ -285,7 +289,9 @@ const program = await build({
       }
       routes.push({name:'Window below north gable '+side,from:{x:side*15.6,z:-109,heading:0},
         steps:165,ok:p=>Math.abs(p.z+113)<.12&&p.y===0})
-      routes.push({name:'South wall '+side,from:{x:side*15.6,z:126,heading:Math.PI},
+      routes.push({name:'Window below south gable '+side,from:{x:side*15.6,z:117,heading:Math.PI},
+        steps:180,ok:p=>Math.abs(p.z-121.47)<.15&&p.y===0})
+      routes.push({name:'South wall '+side,from:{x:side*6.7,z:126,heading:Math.PI},
         steps:255,ok:p=>Math.abs(p.z-128.47)<.15&&p.y===0})
     }
     for(const r of routes){
@@ -300,7 +306,7 @@ const program = await build({
     }
     console.log('Full-map walkability and collision routes passed ('+routes.length+' routes)')
     for(const s of [-1,1]){
-      player.reset({x:0,z:s*110,heading:s<0?0:Math.PI})
+      player.reset({x:0,z:s<0?-110:118,heading:s<0?0:Math.PI})
       for(let i=0;i<600;i++)player.step(1/120,input)
       if(Math.abs(player.y-yardGrade(0,s*110)-1.02)>.001||Math.abs(Math.abs(player.z)-(s<0?121.6:southCourt.back-.88))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
     }
@@ -381,7 +387,7 @@ try {
     '南区运动场',
     '北区运动场',
     '体育馆',
-    '北区正门',
+    '北区正门', '南区断臂维纳斯', '北区田径器械区',
     '南区正门',
     '北区升旗台','五星红旗','南区后院石阶','南区广场石阶',
     '双校区铁艺围栏','铁栅立柱与横档','铸铁环饰与铜箍','红蔷薇花枝1',
@@ -412,6 +418,8 @@ try {
     'Flower vertex colours',
   )
   assert(json.materials.some(m=>m.normalTexture && m.name==='Fangshan'), 'Blender statue normal map')
+  const cast=json.nodes.find(n=>n.name==='Venus_KAS434')
+  assert(cast && json.accessors[json.meshes[cast.mesh].primitives[0].indices].count===58000*3, 'High-detail Venus export')
   assert(json.nodes.some(n=>n.name?.startsWith('Bridge_')), 'Blender bridge')
   assert(!json.nodes.some(n=>n.name==='北区操场看台'), 'Remove former north stand')
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')

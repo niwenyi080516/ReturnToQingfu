@@ -72,11 +72,13 @@ export function touchControls(look: (dx: number, dy: number) => void) {
     finger = -1,
     px = 0,
     py = 0
+  function axes(x: number, y: number) {
+    return document.body.classList.contains('rotated') ? [y,-x] : [x,y]
+  }
   function move(e: PointerEvent) {
     if (e.pointerId !== thumb) return
     const rect = stick.getBoundingClientRect()
-    const dx = e.clientX - rect.x - rect.width / 2,
-      dy = e.clientY - rect.y - rect.height / 2
+    const [dx,dy] = axes(e.clientX - rect.x - rect.width / 2, e.clientY - rect.y - rect.height / 2)
     const mag = Math.max(41, Math.hypot(dx, dy))
     state.x = dx / mag
     state.z = -dy / mag
@@ -104,7 +106,8 @@ export function touchControls(look: (dx: number, dy: number) => void) {
   }
   canvas.onpointermove = (e) => {
     if (e.pointerId !== finger || document.pointerLockElement) return
-    look((e.clientX - px) * 1.8, (e.clientY - py) * 1.8)
+    const [dx,dy] = axes(e.clientX - px, e.clientY - py)
+    look(dx * 1.8, dy * 1.8)
     px = e.clientX
     py = e.clientY
   }

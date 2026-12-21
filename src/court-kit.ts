@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import venusAsset from '../assets/venus.glb'
+import { venus } from './layout.ts'
 import archive from '../assets/north.glb'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
@@ -7,11 +9,24 @@ const names = ['Figure', 'Bridge', 'Rock', 'Bay'] as const
 type Family = typeof names[number]
 let parts: Map<Family, Piece[]> | undefined
 
-export async function loadCourt() {
+let cast: [Piece, Piece] | undefined
+
+async function decode(archive: Uint8Array<ArrayBuffer>) {
   const buffer = await new Response(
     new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip')),
   ).arrayBuffer()
-  const { scene } = await new GLTFLoader().parseAsync(buffer, '')
+  return (await new GLTFLoader().parseAsync(buffer, '')).scene
+}
+
+export async function loadCourt() {
+  const [scene, sculpture] = await Promise.all([decode(archive), decode(venusAsset)])
+  function model(name: string): Piece {
+    const mesh = sculpture.getObjectByName(name)
+    if (!(mesh instanceof T.Mesh) || !mesh.geometry.hasAttribute('color')) throw Error('Missing baked statue '+name)
+    mesh.castShadow = mesh.receiveShadow = true
+    return mesh as Piece
+  }
+  cast = [model('Venus_KAS434'), model('Venus_Distant')]
   const library = new Map<Family, Piece[]>()
   for (const name of names) {
     const pieces = scene.children.filter((o): o is Piece =>
@@ -32,6 +47,7 @@ export type PlaceKit = Place
 export function courtKit(section: () => string) {
   const placements: { family: Family; parent: string; matrix: T.Matrix4 }[] = []
   const trim: T.InstancedMesh[] = []
+  let sculpture: Piece | undefined
   const place: Place = (family, x, y, z, angle = 0, width = 1) => {
     if (!parts) return false
     // Blender lays the families out on a workbench. Their geometry is pivot-local.
@@ -41,6 +57,11 @@ export function courtKit(section: () => string) {
   }
 
   function mount(scene: T.Scene, groups: Map<string, T.Group>, editable: boolean) {
+    if (cast) {
+      sculpture = cast[0].clone()
+      sculpture.position.set(venus.x, 1.349, venus.z)
+      groups.get(editable ? '南区断臂维纳斯' : '校园')!.add(sculpture)
+    }
     if (!parts) return
     for (const [family, meshes] of parts) {
       const sites = placements.filter((site) => site.family === family)
@@ -67,6 +88,10 @@ export function courtKit(section: () => string) {
   }
 
   function update(eye: T.Vector3, quality: number) {
+    if (cast && sculpture) {
+      const far = eye.distanceToSquared(sculpture.position) > [18, 30, 48][quality] ** 2
+      sculpture.geometry = cast[far ? 1 : 0].geometry
+    }
     const close = Math.hypot(eye.x, eye.y, eye.z + 105) < [69, 92, 125][quality]
     for (const mesh of trim) mesh.visible = close
   }

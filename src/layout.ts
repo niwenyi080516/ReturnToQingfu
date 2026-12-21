@@ -5,6 +5,11 @@ export const ancientTree = { x: -69.5, z: -69 }
 // First U-court north of the west crossing. The arch faces the track.
 export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
 export const statue = { x: 0, z: -105, radius: 3.15 }
+export const venus = { name: '断臂维纳斯', x: 0, z: 113, radius: 3.05 }
+export const training = { name: '北区田径器械区', x: -86.5, z: -99, w: 10, d: 108 }
+export function inTraining(x: number, z: number) {
+  return Math.abs(x - training.x) <= training.w/2 && Math.abs(z - training.z) <= training.d/2
+}
 export const courtTrees = [
   [18, -95],
   [29, -95],
@@ -203,6 +208,7 @@ for (const { sign: s, floors: n, front, depth: frontDepth, rear, span, gap, retu
       continue
     }
     add(side * (span - 6), southCourt.front + returnDepth / 2, 12, returnDepth, n)
+    add(side * 15.6, 125.5, 10, 7, 5)
     // Both wings start flush with the courtyard facade and project toward the dorms.
     const tip = rear + 14
     const depth = tip - southCourt.back
@@ -288,6 +294,8 @@ landmarks.push(
   { name: '西楼海棠庭院', x: -265, z: -157, heading: Math.PI / 2 },
   { name: '临街校道', x: -266, z: -14.5, heading: Math.PI / 2 },
   { name: '体育馆前路', x: -189, z: -161.5, heading: Math.PI / 2 },
+  { name: venus.name, x: 2.2, z: venus.z - 10, heading: Math.PI + .217 },
+  { name: training.name, x: training.x, z: -75, heading: 0 },
 )
 // Low eastern courtyard, shown separately from the two main quadrangles.
 add(172, -95, 82, 13, 3)
@@ -358,6 +366,8 @@ export function locationName(x: number, z: number) {
   if (inWestGarden(x, z)) return '西楼海棠庭院'
   if (x < -207.4 && z > -17 && z < -12 && onNorthRoad(x, z)) return '临街校道'
   if (x < -150 && x > -201 && z < -158 && z > -165 && onNorthRoad(x, z)) return '体育馆前路'
+  if (inTraining(x,z)) return training.name
+  if (Math.hypot(x - venus.x, z - venus.z) < 10.5) return venus.name
   if (Math.abs(z - flagCourt.z) <= 6 && x >= -201 && x <= -174) return flagCourt.name
   if (Math.abs(z - roseWalk.z) <= 2.8 && Math.abs(x - roseWalk.x) < 6) return roseWalk.name
   for (const link of fieldLinks)
@@ -392,6 +402,7 @@ export function locationName(x: number, z: number) {
   return area + (Math.abs(z) < 151 ? '教学楼' : '后院')
 }
 export function surface(x: number, z: number) {
+  if (inTraining(x,z)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (onNorthRoad(x, z) || (Math.abs(x - spineRoad.x) <= spineRoad.width / 2 && z <= -9 && z >= northRoads[0].n)) return '柏油路'
   if (inWestGarden(x, z) || onTerrace(x, z)) return '石板路'
