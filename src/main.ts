@@ -26,12 +26,13 @@ import {
   southTrees,
   passages,
   yardGrade,
-  statue, venus, training,
+  statue, venus, training, classmate,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
-import { student } from './student.ts'
+import { models } from './court-kit.ts'
+import { student, niWenyi } from './student.ts'
 import { Footsteps } from './audio.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
 
@@ -55,8 +56,9 @@ renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const lighting = daylight(scene)
 const world = campus(scene),
-  hero = student(scene),
-  player = new Walker(world.blocks, world.seats)
+  hero = student(scene, models),
+  updateNi = niWenyi(scene, models),
+  player = new Walker([...world.blocks, classmate], world.seats)
 canvas.dataset.court = scene.userData.court ? 'blender' : 'procedural'
 if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.userData.siteDetail)
 const picture = film(renderer, scene, camera, world.pavement)
@@ -91,6 +93,8 @@ if (saved && !player.restore(saved)) {
     saved = { ...saved, z: Math.sign(saved.z)*(mouth+2.4) }
   if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z)) && saved.y === 0)
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
+  if (Math.hypot(saved.x-classmate.x, saved.z-classmate.z) < .8)
+    saved = { ...saved, z: classmate.z + 2, y: 0 }
   // The former lane along the northern dining room is now inside a dorm.
   if (saved.y === 0 && saved.z >= -193 && saved.z < -184 && saved.x >= -67 && saved.x <= 72)
     saved = { ...saved, z: -198.5 }
@@ -243,6 +247,7 @@ canvas.onwheel = (e) => {
   if (playing && prefs.third) zoom = clamp(zoom + Math.sign(e.deltaY) * 0.4, 1.5, 6)
 }
 function resume() {
+  el('talk').hidden = true
   if (home) {
     if (saved) player.restore(saved)
     footY = player.y
@@ -257,7 +262,7 @@ function resume() {
   pointerReady = performance.now() + 100
   canvas.focus()
   lock()
-  if (mobile && showHints > 10) toast('左侧摇杆移动，右侧滑动转向')
+  if (mobile && showHints > 10 && !canChat()) toast('左侧摇杆移动，右侧滑动转向')
 }
 function teleport(i: number) {
   touch.reset()
@@ -364,11 +369,12 @@ function button(name: string, fn: () => void, primary = false) {
 function guide() {
   body.innerHTML =
     '<p>鼠标转动视角，滚轮调整跟随距离。按 Esc 暂停或返回。点击按键可改绑，重复按键会互换。蹲行建议用切换键，避免浏览器截获 Ctrl + W 关闭标签页。</p>'
+  body.innerHTML += '<p>到北区校训石右前方找倪文一，靠近后按互动键或点对话按钮。也可以在校园地图直接选他的名字。</p>'
   if (mobile) body.innerHTML += '<p>横握手机。左手摇杆移动，右手滑动转向。点按奔跑或蹲下切换状态。航拍时长按升降。</p>'
   for (const [action, code] of Object.entries(binds)) {
     const row = document.createElement('div')
     row.className = 'row'
-    row.textContent = action
+    row.textContent = action === '坐下起身' ? '互动 / 坐下起身' : action
     const b = document.createElement('button')
     b.className = 'bind'
     b.textContent = binding === action ? '请按新键' : keyLabel(code)
@@ -557,6 +563,7 @@ function map() {
   // Separate crowded labels while keeping the actual destination on the map.
   const anchors: Record<string, number[]> = {
     [heritageGate.name]: [-225, -48],
+    倪文一: [86, -78],
     北区长椅: [-46, -39],
     南区连廊: [0, 92],
     北区食堂: [32, -202],
@@ -669,7 +676,7 @@ function back() {
     dialog = ''
     return
   }
-  if (dialog === 'pause' || dialog === 'map') resume()
+  if (dialog === 'pause' || dialog === 'map' || dialog === 'talk') resume()
   else openMenu('pause')
 }
 el('close').onclick = back
@@ -686,7 +693,56 @@ el('options').onclick = () => openMenu('options')
 el('mapBtn').onclick = () => openMenu('map')
 el('pauseBtn').onclick = () => openMenu('pause')
 el('camBtn').onclick = switchView
-el('actBtn').onclick = () => player.interact()
+function canChat() {
+  return player.grounded && !player.fly && !player.seat && player.y < .4 &&
+    Math.hypot(player.x - classmate.x, player.z - classmate.z) <= 2.9
+}
+
+let met = false
+function chat(topic: 'hello' | 'photo' | 'court' | 'memory') {
+  const replies = el('replies')
+  replies.replaceChildren()
+  function reply(label: string, next: () => void) {
+    const btn = document.createElement('button')
+    const key = document.createElement('b')
+    key.textContent = String(replies.childElementCount + 1)
+    btn.append(key, label)
+    btn.onclick = next
+    replies.append(btn)
+  }
+  const lines = {
+    hello: met ? '又碰到了！今天是去打球，还是来这儿拍照？' : '嘿，我是倪文一！刚才远远看你往这边走，我还以为是来找我打球的。',
+    court: '走啊！背对校门往左看，跑道旁边就是篮球场。咱俩先说好，最后一球，谁投丢了谁去捡。',
+    photo: '往校门那边退几步，把石头上的八个字都拍进去。等风把树叶吹起来再按快门，我帮你数三、二、一！',
+    memory: '我总说再投一个就回去。结果天都快黑了，还能听见球砸在篮筐上的声音。你有没有也舍不得走的时候？',
+  }
+  el('line').textContent = lines[topic]
+  if (topic === 'hello') {
+    reply('去篮球场？', () => chat('court'))
+    reply('想在校训石这儿拍张照。', () => chat('photo'))
+  } else {
+    if (topic !== 'memory') reply('你最怀念这里的什么？', () => chat('memory'))
+    reply('再聊点别的。', () => chat('hello'))
+  }
+  reply('回头见！', resume)
+  replies.querySelector('button')!.focus({preventScroll: true})
+}
+
+function interact() {
+  if (!playing) return
+  if (!canChat()) return player.interact()
+  resetInput()
+  playing = false
+  dialog = 'talk'
+  hud.hidden = true
+  if (document.pointerLockElement) document.exitPointerLock()
+  el('toast').hidden = true
+  el('talk').hidden = false
+  chat('hello')
+  met = true
+  renderer.shadowMap.needsUpdate = true
+}
+el('actBtn').onclick = interact
 el('jumpBtn').onpointerdown = (e) => {
   el('jumpBtn').setPointerCapture(e.pointerId)
   touch.state.up = true
@@ -726,6 +782,11 @@ window.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (dialog === 'talk') {
+    if (!e.repeat && !e.metaKey && !e.altKey && !e.ctrlKey && /^Digit[123]$/.test(code))
+      el('replies').querySelectorAll('button')[Number(code.slice(-1))-1]?.click()
+    return
+  }
   if (binding) {
     e.preventDefault()
     if (!validCode.test(code)) {
@@ -755,7 +816,7 @@ window.addEventListener('keydown', (e) => {
     showHints = 6
   }
   if (code === binds.全校俯瞰) overview()
-  if (code === binds.坐下起身) player.interact()
+  if (code === binds.坐下起身) interact()
   if (code === binds.校园地图) openMenu('map')
   if (code === binds.隐藏界面) hideUI = !hideUI
   if (code === binds.拍照) shot()
@@ -777,7 +838,8 @@ function updateHUD() {
   function display(id: string, text: string) {
     if (el(id).textContent !== text) el(id).textContent = text
   }
-  display('loc', locationName(p.x, p.z, p.y))
+  const place = locationName(p.x, p.z, p.y)
+  display('loc', place === '倪文一' ? '校训石旁' : place)
   display(
     'mode',
     player.fly
@@ -791,16 +853,18 @@ function updateHUD() {
             : '第一人称',
   )
   el('dot').hidden = prefs.third && !player.fly
-  const interaction = player.seat ? '起身' : player.nearby ? '坐下' : ''
+  const nearbyNi = canChat()
+  const interaction = nearbyNi ? '和倪文一对话' : player.seat ? '起身' : player.nearby ? '坐下' : ''
   display('tip', interaction ? keyLabel(binds.坐下起身) + ' · ' + interaction : '')
   el('actBtn').hidden = !interaction
+  hud.classList.toggle('nearStudent', nearbyNi)
   display('actBtn', interaction)
   display('lowBtn', player.fly ? '下降' : '蹲下')
   display('jumpBtn', player.fly ? '上升' : '跳跃')
   display('camBtn', player.fly ? '返回' : '视角')
   const key = (action: string) => '<kbd>' + keyLabel(binds[action]) + '</kbd>'
   const hint =
-    showHints <= 0
+    showHints <= 0 || nearbyNi
       ? ''
       : player.fly
         ? key('跳跃') + '上升 ' + key('蹲下') + '下降 ' + key('全校俯瞰') + '全景 ' + key('自由航拍') + '返回'
@@ -840,6 +904,19 @@ function simulate(dt: number) {
 const anchor = new T.Vector3(),
   end = new T.Vector3(),
   forward = new T.Vector3()
+const namePoint = new T.Vector3()
+function showName() {
+  const tag = el('nameTag')
+  tag.hidden = true
+  if (hud.hidden || player.fly || player.z < classmate.z - 1.2 ||
+      Math.hypot(player.x-classmate.x,player.z-classmate.z) > 13) return
+  camera.updateMatrixWorld()
+  const {x,y,z} = namePoint.set(classmate.x,1.91,classmate.z).project(camera)
+  if (Math.abs(x) > .9 || y > .83 || y < -.86 || Math.abs(z)>1) return
+  tag.style.left = (1+x)*50 + '%'
+  tag.style.top = (1-y)*50 + '%'
+  tag.hidden = false
+}
 function view(dt: number) {
   const p = player
   footY = T.MathUtils.damp(footY, p.y, p.grounded ? 22 : 55, dt)
@@ -847,7 +924,14 @@ function view(dt: number) {
   hero.pose(p, clock, dt, footY)
   hero.root.visible = true
   const portrait = camera.aspect < 1
-  if (home) {
+  updateNi(p, reduced ? 0 : clock, dialog === 'talk')
+  if (dialog === 'talk') {
+    hero.root.visible = hero.shadow.visible = false
+    camera.fov = portrait ? 48 : 27
+    camera.position.set(classmate.x,1.59,classmate.z+1.34)
+    const offset = portrait ? 0 : .15*camera.aspect
+    camera.lookAt(classmate.x+offset,portrait ? 1.24 : 1.53,classmate.z)
+  } else if (home) {
     camera.fov = portrait ? 63 : 50
     camera.position.set(portrait ? 2.6 : 0.87, 1.46, portrait ? -28.75 : -27.95)
     camera.rotation.set(
@@ -883,6 +967,7 @@ function view(dt: number) {
   }
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   camera.updateProjectionMatrix()
+  showName()
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
   world.animate(reduced ? 0 : clock, camera.position)
 }
@@ -891,10 +976,10 @@ let last = 0,
   lastShadow = -1
 function frame(now: number) {
   requestAnimationFrame(frame)
-  if (!playing && !touring && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
+  if (!playing && !touring && dialog !== 'talk' && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
   const dt = clamp((now - last) * 0.001, 0, 0.1)
   last = now
-  if (playing || (home && !dialog)) clock += dt
+  if (playing || dialog === 'talk' || (home && !dialog)) clock += dt
   if (playing) {
     accumulator += dt
     while (accumulator >= 1 / 120) {

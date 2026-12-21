@@ -1,128 +1,113 @@
 import { ankle, runWeight, stepScale } from './gait.ts'
-import { yardGrade } from './layout.ts'
+import { classmate, yardGrade } from './layout.ts'
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Walker } from './motion.ts'
 
-export function student(scene: T.Scene) {
+function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'PlayerHead') {
   const root = new T.Group()
   scene.add(root)
-  const navy = '#162a50',
-    maroon = '#93243c',
-    white = '#fff8eb',
-    hair = '#271d23',
-    skin = '#eda87d',
-    bag = '#25395b',
-    edge = '#14253e'
-  function joint(parent: T.Group, x: number, y: number, z: number) {
-    const g = new T.Group()
-    g.position.set(x, y, z)
-    parent.add(g)
-    return g
+  function joint(parent: T.Object3D, name: string, x: number, y: number) {
+    const bone = new T.Bone()
+    bone.name = name
+    bone.position.set(x, y, 0)
+    parent.add(bone)
+    return bone
   }
-  function piece(p: T.Group, g: T.BufferGeometry, c: string, x: number, y: number, z: number) {
-    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: 0.8 }))
-    mesh.position.set(x, y, z)
-    mesh.castShadow = mesh.receiveShadow = true
-    p.add(mesh)
-    return mesh
-  }
-  function soft(
-    p: T.Group,
-    c: string,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    r = 0.023,
-  ) {
-    return piece(p, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
-  }
-  function oval(p: T.Group, c: string, x: number, y: number, z: number, w: number, h: number, d: number) {
-    const mesh = piece(p, new T.SphereGeometry(1, 16, 12), c, x, y, z)
-    mesh.scale.set(w, h, d)
-    return mesh
-  }
-  const hips = joint(root, 0, 0.88, 0),
-    chest = joint(hips, 0, 0.04, 0)
-  soft(hips, navy, 0, 0, 0, 0.355, 0.21, 0.23, 0.089)
-  soft(chest, white, 0, 0.26, 0, 0.396, 0.58, 0.251, 0.09)
-  soft(chest, maroon, 0, 0.43, 0, 0.445, 0.166, 0.265, 0.06)
-  soft(chest, navy, 0, 0.022, 0, 0.38, 0.081, 0.24)
-  soft(chest, maroon, 0, 0.286, -0.13, 0.013, 0.47, 0.014)
-  oval(chest, skin, 0, 0.59, 0, 0.079, 0.123, 0.086)
-  oval(chest, maroon, 0, 0.545, 0, 0.139, 0.065, 0.129)
-  const head = joint(chest, 0, 0.64, 0)
-  oval(head, skin, 0, 0.076, -0.013, 0.125, 0.157, 0.129)
-  oval(head, hair, 0, 0.139, 0.021, 0.142, 0.142, 0.15)
-  oval(head, hair, 0, 0.078, 0.072, 0.125, 0.113, 0.09)
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4
-    oval(
-      head,
-      i % 3 ? hair : '#352629',
-      Math.cos(a) * 0.099,
-      0.144 + 0.022 * Math.sin(i * 14),
-      Math.sin(a) * 0.111,
-      0.055,
-      0.079,
-      0.055,
-    ).rotation.z = 0.45
-  }
-  for (const s of [-1, 1]) {
-    oval(head, skin, 0.12 * s, 0.051, -0.006, 0.02, 0.038, 0.028)
-    oval(head, hair, 0.049 * s, 0.067, -0.133, 0.011, 0.016, 0.008)
-    oval(head, hair, 0.052 * s, 0.096, -0.132, 0.025, 0.006, 0.007)
-  }
-  oval(head, '#ac604f', 0, 0.004, -0.127, 0.023, 0.004, 0.005)
-  // School bag with straps, an outer pocket and a stitched name patch.
-  for (const s of [-1, 1]) {
-    soft(chest, edge, s * 0.154, 0.43, 0.01, 0.06, 0.228, 0.317, 0.029).rotation.z = s * 0.14
-    soft(chest, bag, s * 0.163, 0.266, -0.11, 0.052, 0.28, 0.04).rotation.z = s * 0.15
-  }
-  const pack = joint(chest, 0, 0, 0)
-  soft(pack, edge, 0, 0.31, 0.19, 0.334, 0.458, 0.19, 0.081)
-  soft(pack, bag, 0, 0.31, 0.208, 0.321, 0.442, 0.194, 0.08)
-  soft(pack, edge, 0, 0.234, 0.296, 0.276, 0.2, 0.08, 0.035)
-  soft(pack, '#405477', 0, 0.226, 0.304, 0.266, 0.17, 0.078, 0.032)
-  soft(pack, '#efab52', 0, 0.394, 0.307, 0.083, 0.052, 0.012, 0.006)
-  soft(pack, white, 0, 0.39, 0.315, 0.044, 0.009, 0.006)
-  soft(pack, '#e5893e', 0.103, 0.289, 0.35, 0.015, 0.065, 0.012)
-  const limbs = [-1, 1].map((s) => {
-    const thigh = joint(hips, 0.095 * s, 0, 0),
-      calf = joint(thigh, 0, -0.406, 0)
-    const arm = joint(chest, s * 0.235, 0.455, 0),
-      forearm = joint(arm, 0, -0.303, 0)
-    soft(thigh, navy, 0, -0.17, 0, 0.174, 0.519, 0.205, 0.078)
-    soft(calf, navy, 0, -0.171, 0, 0.152, 0.438, 0.161, 0.066)
-    soft(thigh, white, s * 0.086, -0.193, 0, 0.009, 0.397, 0.023)
-    soft(calf, white, s * 0.075, -0.178, 0, 0.009, 0.354, 0.023)
-    const shoe = joint(calf, 0, -0.394, 0)
-    shoe.name = s < 0 ? 'leftAnkle' : 'rightAnkle'
-    soft(shoe, white, 0, -0.007, -0.049, 0.156, 0.125, 0.269, 0.051)
-    soft(shoe, edge, 0, -0.064, -0.05, 0.161, 0.038, 0.276, 0.016)
-    soft(shoe, maroon, 0, 0.005, 0.077, 0.092, 0.036, 0.016)
-    soft(arm, white, 0, -0.104, 0, 0.151, 0.396, 0.177, 0.072)
-    soft(arm, maroon, 0, 0.012, 0, 0.16, 0.195, 0.188, 0.069)
-    soft(arm, maroon, s * 0.071, -0.161, 0, 0.015, 0.255, 0.012)
-    soft(forearm, white, 0, -0.108, 0, 0.13, 0.33, 0.141, 0.061)
-    soft(forearm, maroon, s * 0.062, -0.116, 0, 0.012, 0.24, 0.012)
-    for (const stripe of [-0.028, 0.028]) {
-      soft(arm, maroon, s * 0.071, -0.159, stripe, 0.012, 0.258, 0.014)
-      soft(forearm, maroon, s * 0.061, -0.116, stripe, 0.012, 0.24, 0.014)
-    }
-    soft(forearm, maroon, 0, -0.247, 0, 0.124, 0.056, 0.13)
-    oval(forearm, skin, 0, -0.313, 0, 0.05, 0.083, 0.055)
+  // Preserve the IK solver's axes while reusing Blender's continuous skin weights.
+  const hips = joint(root, 'Hips', 0, .88)
+  const chest = joint(hips, 'Chest', 0, .04)
+  const head = joint(chest, 'Head', 0, .64)
+  const limbs = [-1, 1].map(s => {
+    const side = s < 0 ? 'L' : 'R'
+    const thigh = joint(hips, 'Thigh'+side, .095*s, 0)
+    const calf = joint(thigh, 'Knee'+side, 0, -.406)
+    const shoe = joint(calf, 'Foot'+side, 0, -.394)
+    const arm = joint(chest, 'Arm'+side, .182*s, .495)
+    const forearm = joint(arm, 'Elbow'+side, 0, -.303)
     return { s, thigh, calf, shoe, arm, forearm }
   })
+  if (models) {
+    const uniform = models.getObjectByName('Uniform')
+    if (!(uniform instanceof T.SkinnedMesh)) throw Error('Missing student mesh')
+    const mesh = new T.SkinnedMesh(uniform.geometry, uniform.material)
+    const bones = uniform.skeleton.bones.map(({name}) => {
+      const bone = root.getObjectByName(name)
+      if (!(bone instanceof T.Bone)) throw Error('Missing joint '+name)
+      return bone
+    })
+    root.add(mesh)
+    root.updateMatrixWorld(true)
+    mesh.bind(new T.Skeleton(bones))
+    mesh.castShadow = mesh.receiveShadow = true
+    function mount(name: string) {
+      const source = models!.getObjectByName(name)
+      if (!(source instanceof T.Mesh)) throw Error('Missing portrait part '+name)
+      const part = source.clone()
+      part.castShadow = part.receiveShadow = true
+      if (name.startsWith('NiHead')) {
+        // Soften the shadow cast by the fringe during dialogue.
+        const material = source.material.clone() as T.MeshStandardMaterial
+        material.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight = mix(diffuseColor.rgb * 0.87, outgoingLight, 0.56);\n#include <opaque_fragment>')
+        }
+        part.material = material
+      }
+      return part
+    }
+    if (face === 'PlayerHead') {
+      const playerHead = mount(face)
+      playerHead.position.y = -1.56
+      head.add(playerHead)
+    } else {
+      const detail = new T.LOD()
+      for (const [suffix, distance] of [['', 0], ['Far', 5.8]] as const) {
+        const group = new T.Group()
+        group.position.y = -1.56
+        for (const name of ['NiHead', 'NiHair', 'NiFrames']) group.add(mount(name+suffix))
+        detail.addLevel(group, distance, .1)
+      }
+      head.add(detail)
+    }
+  }
+  limbs[0].shoe.name = 'leftAnkle'
+  limbs[1].shoe.name = 'rightAnkle'
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.36, 28),
     new T.MeshBasicMaterial({ color: '#311e30', transparent: true, opacity: 0.24, depthWrite: false }),
   )
   shadow.rotation.x = -Math.PI / 2
   scene.add(shadow)
+  return { root, hips, chest, head, limbs, shadow }
+}
+
+
+export function niWenyi(scene: T.Scene, models: T.Group) {
+  const { root, chest, head, limbs, shadow } = rig(scene, models, 'NiHead')
+  const { x, z } = classmate
+  root.position.set(x, .018, z)
+  shadow.position.set(x, .026, z)
+  root.rotation.y = Math.PI - .26
+  for (const {s,arm,forearm,shoe} of limbs) {
+    arm.rotation.z = s*.062
+    arm.rotation.x = -.085 + s*.023
+    forearm.rotation.x = .22 + s*.06
+    shoe.rotation.y = -s*.105
+  }
+  return (p: Walker, t: number, talking: boolean) => {
+    const dx = x-p.x, dz = p.z-z
+    const near = Math.max(0,Math.min(1,(8-Math.hypot(dx,dz))/4))
+    const yaw = talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.2,1.2)
+    chest.position.y = .04 + .003*Math.sin(t*2.7)
+    chest.rotation.y = talking ? .14 : -.29*yaw*near
+    head.rotation.y = .26 - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
+    head.rotation.x = -.04 + (talking ? .035 : .009)*Math.sin(t*3.7)
+    head.rotation.z = .023*Math.sin(t*1.3)
+  }
+}
+
+export function student(scene: T.Scene, models?: T.Group) {
+  const { root, hips, chest, head, limbs, shadow } = rig(scene, models, 'PlayerHead')
   let pace = 0,
     low = 0,
     jog = 0,
@@ -159,7 +144,7 @@ export function student(scene: T.Scene) {
     )
     const pelvis = T.MathUtils.lerp(0.88, strideHeight, weight)
     hips.position.y = sit
-      ? 0.57
+      ? 0.51
       : T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low)
     hips.position.z = low * 0.13
     const left = ankle(cycle, weight, jog, low)
@@ -173,9 +158,6 @@ export function student(scene: T.Scene) {
     head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
     head.rotation.y = -chest.rotation.y * 0.8
     head.rotation.z = -chest.rotation.z * 0.65
-    pack.position.y = -weight * (0.007 + 0.014 * jog) * Math.cos(2 * p.stride - 0.65)
-    pack.rotation.x = weight * (0.013 + 0.022 * jog) * Math.sin(2 * p.stride - 0.53)
-    pack.rotation.y = -chest.rotation.y * 0.18
     for (const { s, thigh, calf, shoe, arm, forearm } of limbs) {
       const target = s < 0 ? left : right
       const reach = target.reach + hips.position.z
@@ -193,7 +175,7 @@ export function student(scene: T.Scene) {
       )
       const hip = Math.atan2(reach, drop) + Math.atan2(0.394 * Math.sin(knee), 0.406 + 0.394 * Math.cos(knee))
       thigh.rotation.x = sit ? 1.57 : air ? 0.57 + 0.35 * s : hip
-      calf.rotation.x = sit ? -0.06 : air ? -0.88 : -knee
+      calf.rotation.x = sit ? -1.57 : air ? -0.88 : -knee
       shoe.rotation.x = air ? 0 : target.pitch - thigh.rotation.x - calf.rotation.x
       const drive = -s * swing
       arm.rotation.z = s * (0.078 + (air ? 0.74 : 0.036 * pace))

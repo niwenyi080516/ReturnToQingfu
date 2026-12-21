@@ -1,0 +1,603 @@
+# Blender 5.3 | metre scale, +Y forward, +Z up
+import bpy, random
+from mathutils import Vector
+from math import asin, sin, cos, pi, sqrt, exp, copysign
+from pathlib import Path
+
+out = Path(__file__).resolve().parents[1] / 'assets'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0
+random.seed(514)
+tau = pi * 2
+verts, faces, colors, weights = [], [], [], []
+red, dark, cream, navy, skin = '9b1938', '611531', 'f5f3ee', '182a4b', 'd69a7a'
+bones = {'Hips': (None, 0, .88), 'Chest': ('Hips', 0, .92), 'Head': ('Chest', 0, 1.56)}
+for k,s in [('L',-1),('R',1)]:
+    bones.update({'Arm'+k: ('Chest', .182*s, 1.415), 'Elbow'+k: ('Arm'+k, .182*s, 1.112),
+                  'Thigh'+k: ('Hips', .095*s, .88), 'Knee'+k: ('Thigh'+k, .095*s, .474),
+                  'Foot'+k: ('Knee'+k, .095*s, .08)})
+bpy.ops.object.armature_add()
+rig = bpy.context.object
+rig.name = 'Tracksuit'
+bpy.ops.object.mode_set(mode='EDIT')
+eb = rig.data.edit_bones
+eb.remove(eb[0])
+for name,(parent,x,z) in bones.items():
+    b=eb.new(name)
+    b.head=(x,0,z)
+    b.tail=(x,0,z+(.04 if not parent else .12))
+    if parent: b.parent=eb[parent]
+bpy.ops.object.mode_set(mode='OBJECT')
+rig.show_in_front=False
+rig.data.display_type='STICK'
+
+def rgb(c):
+    return tuple(i/255 for i in bytes.fromhex(c)) if isinstance(c,str) else c
+
+def mix(a,b,t):
+    return tuple(u+(v-u)*min(1,max(0,t)) for u,v in zip(rgb(a),rgb(b)))
+
+def point(p,c):
+    verts.append(tuple(p))
+    colors.append(rgb(c))
+    z=p[2]
+    for joint,start,end in chain:
+        if z<=end:
+            t=max(0,(z-start)/(end-start))
+            t=t*t*(3-2*t)
+            weights.append([(joint,1-t),(bones[joint][0],t)])
+            break
+    else: weights.append([(base,1)])
+    return len(verts)-1
+
+def bridge(rows,cap=True,loop=True):
+    for a,b in zip(rows,rows[1:]):
+        for i in range(0 if loop else 1,len(a)):
+            faces.append((a[i-1],a[i],b[i],b[i-1]))
+    if cap:
+        faces.extend([tuple(reversed(rows[0])),tuple(rows[-1])])
+
+def cloth(spec,c,count,amplitude,sleeve=0):
+    # Cross-grain folds bunch diagonally at articulated joints.
+    rows=[]
+    for k,(lo,hi) in enumerate(zip(spec,spec[1:])):
+        steps=max(3,int((hi[0]-lo[0])/.008))
+        for j in range(steps+int(k==len(spec)-2)):
+            u=j/steps
+            h,x,y,w,d=[a+(b-a)*u for a,b in zip(lo,hi)]
+            row=[]
+            for i in range(count):
+                a=tau*i/count
+                fold=.47*sin(6*a+10*h)+.27*sin(13*a-15*h)+.19*sin(19*a+11*h)
+                if sleeve:
+                    squeeze=exp(-((h-1.105)/.053)**2)+exp(-((h-.913)/.046)**2)
+                    f=fold*.7+squeeze*(sin(157*h+3*sin(3*a))+.52*cos(95*h+6*a))
+                    tint=red if sleeve*cos(a)>.9 and any(abs(d*sin(a)-v)<.005 for v in [-.022,0,.022]) else c
+                else:
+                    squeeze=exp(-((h-.982)/.069)**2)+.45*exp(-((h-1.24)/.104)**2)
+                    f=fold+squeeze*(sin(103*h+4*sin(a*2))+.6*cos(131*h+4*a))
+                    if abs(x)<.001: f*=min(1,abs(cos(a))*3)
+                    tint=c
+                f*=amplitude
+                row.append(point((x+cos(a)*(w+f),y+sin(a)*(d+f),h),
+                                 mix(tint,'211926',max(0,-f*31))))
+            rows.append(row)
+    bridge(rows)
+
+def rings(spec,c,n=28,fold=0):
+    rows=[]
+    for h,x,y,w,d in spec:
+        row=[]
+        for i in range(n):
+            a=tau*i/n
+            f=fold*(.54*sin(7*a+12*h)+.34*sin(11*a-29*h)+.5*sin(62*h+3*sin(3*a)))
+            row.append(point((x+w*cos(a)*(1+f),y+d*sin(a)*(1+f),h+fold*.09*sin(3*a+17*h)),mix(c,'140c19',max(0,-f*2.2))))
+        rows.append(row)
+    bridge(rows)
+
+def oval(x,y,z,w,d,h,c,n=12,m=8):
+    rings([(z+h*sin(t),x,y,w*cos(t),d*cos(t)) for t in [-1.54+i*3.08/m for i in range(m+1)]],c,n)
+
+def line(path,r,c,n=7):
+    rows=[]
+    path=list(map(Vector,path))
+    v=Vector((0,0,1))
+    for i,p in enumerate(path):
+        axis=(path[min(i+1,len(path)-1)]-path[max(i-1,0)]).normalized()
+        if abs(axis.dot(v))>.98: v=axis.orthogonal()
+        u=v.cross(axis).normalized()
+        v=axis.cross(u).normalized()
+        rad=r[i] if isinstance(r,list) else r
+        rows.append([point(p+rad*(u*cos(j*tau/n)+v*sin(j*tau/n)),c) for j in range(n)])
+    bridge(rows)
+
+def curve(ctrl,width,c,n=6,steps=12):
+    path=[]
+    for i in range(steps+1):
+        pts=list(map(Vector,ctrl))
+        while len(pts)>1: pts=[a.lerp(b,i/steps) for a,b in zip(pts,pts[1:])]
+        path.append(pts[0])
+    line(path,[width(i/steps) for i in range(steps+1)] if callable(width) else width,c,n)
+
+def finish(name,skinned=False):
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.validate()
+    mesh.update()
+    col=mesh.color_attributes.new(name='Tint',type='BYTE_COLOR',domain='POINT')
+    for i,c in enumerate(colors): col.data[i].color_srgb=(*c,1)
+    for p in mesh.polygons: p.use_smooth=True
+    ob=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(ob)
+    mat=bpy.data.materials.new(name)
+    if not mat.use_nodes: mat.use_nodes=True
+    nodes=mat.node_tree.nodes
+    attr=nodes.new('ShaderNodeVertexColor')
+    attr.layer_name='Tint'
+    bs=nodes.get('Principled BSDF')
+    bs.inputs['Roughness'].default_value=.76
+    mat.node_tree.links.new(attr.outputs[0],bs.inputs['Base Color'])
+    mesh.materials.append(mat)
+    if skinned:
+        groups={key:ob.vertex_groups.new(name=key) for key in bones}
+        for i,ws in enumerate(weights):
+            for key,w in ws:
+                if w>.00001: groups[key].add([i],w,'REPLACE')
+        ob.modifiers.new('Pose','ARMATURE').object=rig
+        ob.parent=rig
+    verts.clear(); faces.clear(); colors.clear(); weights.clear()
+    return ob
+
+# Continuous track pants and raglan sleeves with blended knee / elbow weights.
+base,chain='Hips',[]
+rings([(.81,0,0,.129,.085),(.856,0,0,.176,.111),(.93,0,0,.162,.097)],navy)
+for s,k in [(-1,'L'),(1,'R')]:
+    x=.095*s
+    base,chain='Hips',[('Foot'+k,.095,.139),('Knee'+k,.388,.56),('Thigh'+k,.825,.92)]
+    leg=[(.095,0,.055,.061),(.115,0,.055,.064),(.13,.002,.064,.067),(.151,-.003,.061,.068),
+         (.166,.002,.065,.069),(.235,-.002,.064,.072),(.34,-.009,.071,.086),(.408,-.004,.069,.079),
+         (.444,.002,.073,.08),(.462,.004,.071,.078),(.488,.005,.073,.082),(.548,.001,.076,.089),
+         (.644,0,.084,.098),(.765,0,.093,.111),(.845,0,.094,.114),(.901,0,.08,.094)]
+    cloth([(h,x,y,w,d) for h,y,w,d in leg],navy,42,.0024)
+    for a in [-.005,.005]: line([(x+s*(w+.0005),a+y,h) for h,y,w,d in leg],.005,'dde3e7')
+    base,chain='Foot'+k,[]
+    for low,high,col,w in [(0,.016,'263145',.056),(.014,.037,'e5e3df',.057)]:
+        rings([(h,x,.05,w*f,.135*f) for h,f in [(low,.96),(low+.004,1),(high-.003,1),(high,.98)]],col)
+    rings([(.031,x,.05,.055,.134),(.052,x,.052,.054,.129),(.062,x,.046,.053,.122),
+           (.074,x,.018,.051,.091),(.106,x,-.005,.049,.066),(.117,x,-.011,.046,.056)],cream)
+    oval(x,-.071,.066,.032,.007,.02,red)
+    for j in range(5):
+        y=.064+j*.012
+        line([(x+i*.027,y-.004*i,.109-j*.007-i*i*.009) for i in [-1,0,1]],.0028,'dedde2')
+    for i in [-1,1]:
+        curve([(x+i*.049,-.022,.073),(x+i*.061,.041,.043),(x+i*.053,.104,.053)],.0045,red)
+
+    x=.182*s
+    base,chain='Chest',[('Elbow'+k,1.029,1.2),('Arm'+k,1.37,1.49)]
+    arm=[(.827,.045),(.875,.05),(.889,.059),(.91,.057),(.941,.063),(1.02,.068),
+         (1.081,.067),(1.11,.062),(1.127,.069),(1.151,.064),(1.24,.069),(1.331,.075),(1.356,.076)]
+    cloth([(h,x,0,w,w*1.16) for h,w in arm if h<1.35],cream,88,.0035,s)
+    rings([(.819,x,0,.043,.044),(.823,x,0,.047,.049),(.872,x,0,.05,.054),(.879,x,0,.047,.05)],red)
+    shoulder=[(1.319,x,0,.078,.094),(1.327,x,0,.08,.094),(1.352,x,0,.079,.094),
+              (1.391,x-s*.003,0,.078,.093),(1.424,x-s*.007,0,.073,.091),
+              (1.444,x-s*.014,0,.068,.082),(1.457,x-s*.022,0,.061,.076),
+              (1.472,x-s*.041,0,.049,.066),(1.481,x-s*.065,0,.03,.05)]
+    cloth(shoulder,red,50,.002)
+    for i in range(48):
+        a=tau*i/48
+        line([(x+w*cos(a),w*1.08*sin(a),z) for w,z in [(.047,.824),(.05,.871)]],.00081,'861633',4)
+    base,chain='Elbow'+k,[]
+    rings([(.728,x,0,.018,.035),(.752,x,0,.024,.044),(.784,x,0,.023,.04),(.81,x,0,.02,.029),(.842,x,0,.027,.032)],skin,16)
+    for j in range(4):
+        y=.03-j*.02
+        end=[.668,.66,.667,.682][j]
+        curve([(x,.98*y,.748),(x+.005*s,y,.704),(x-.014*s,y-.004,end),(x-.031*s,y,end)],
+              lambda t:.011-.004*t,skin,8,6)
+    curve([(x-.008*s,.025,.788),(x-.028*s,.056,.76),(x-.038*s,.046,.72)],lambda t:.018-.009*t,skin)
+
+base,chain='Chest',[]
+rings([(1.422,0,0,.084,.076),(1.49,0,0,.059,.054),(1.54,0,-.009,.041,.046),(1.595,0,-.012,.041,.044)],skin)
+jacket=[(.87,.172,.11),(.884,.182,.113),(.924,.185,.118),(.941,.196,.128),(.958,.194,.127),
+        (.977,.183,.119),(1.006,.191,.128),(1.033,.19,.126),(1.09,.174,.116),(1.18,.165,.111),
+        (1.24,.174,.118),(1.33,.187,.125),(1.376,.195,.119),(1.417,.205,.11),(1.45,.191,.096),
+        (1.467,.15,.081),(1.479,.091,.076)]
+start=len(verts)
+cloth([(h,0,0,w,d) for h,w,d in jacket],cream,72,.0038)
+rings([(.865,0,0,.172,.116),(.872,0,0,.18,.119),(.913,0,0,.184,.123),(.918,0,0,.181,.121)],navy,44)
+rings([(.911,0,0,.184,.124),(.919,0,0,.184,.124)],red,44)
+for side in [-1,1]:
+    curve([(side*.111,.096,1.095),(side*.136,.092,1.032),(side*.159,.075,.963)],.004,'a7a1a1')
+# shoulder yoke, piping, zip, standing collar
+rows=[]
+yoke=[(1.327,.191,.128),(1.34,.194,.131),(1.39,.206,.124),(1.447,.206,.114),(1.472,.178,.104),(1.49,.11,.094),(1.496,.068,.068)]
+for lo,hi in zip(yoke,yoke[1:]):
+    for j in range(6):
+        h,w,d=[a+(b-a)*j/6 for a,b in zip(lo,hi)]
+        row=[]
+        for i in range(96):
+            a=tau*i/96
+            f=.0014*sin(9*a+12*h)+.0026*sin(95*h+6*sin(3*a))*cos(a)**4
+            row.append(point(((w+f)*cos(a),(d+f)*sin(a),h+max(0,1.42-h)*.58*abs(cos(a))),
+                             mix(red,'4d1933',max(0,-f*42))))
+        rows.append(row)
+bridge(rows)
+for side in [-1,1]:
+    line([(side*w*cos(a),d*sin(a),1.326+.053*abs(cos(a))) for w,d in [(.192,.13)] for a in [pi*j/24-pi/2 for j in range(25)]],.004,navy)
+rings([(1.467,0,0,.088,.083),(1.491,0,0,.083,.079),(1.509,0,0,.08,.076)],dark,40)
+rings([(1.468,0,0,.089,.084),(1.499,0,0,.083,.08),(1.506,0,0,.082,.079)],red,40)
+rings([(1.498,0,0,.085,.081),(1.502,0,0,.085,.081)],cream,40)
+zipper=[(0,d+.005,h) for h,w,d in jacket[:-6]]+[(0,.135,1.33),(0,.13,1.39),(0,.12,1.45),(0,.098,1.49),(0,.083,1.504)]
+line(zipper,.0057,'631831')
+for s in [-1,1]:
+    line([(s*.005,y+.002,z) for x,y,z in zipper],.0011,'c45860')
+for j in range(115):
+    z=.88+j*.0054
+    for a,b in zip(zipper,zipper[1:]):
+        if a[2]<=z<b[2]:
+            y=a[1]+(b[1]-a[1])*(z-a[2])/(b[2]-a[2])
+            line([(-.0028,y+.0056,z),(.0028,y+.0056,z+.00065)],.0011,'c1b6a6',5)
+            break
+oval(0,.096,1.498,.006,.004,.009,'ccc1ad')
+line([(-.003,.098,1.498),(-.004,.109,1.473),(.004,.109,1.473),(.003,.098,1.498)],.00154,'c8bda8',8)
+for j in range(104):
+    a=tau*j/104
+    line([(.085*cos(a),.081*sin(a),1.491),(.082*cos(a),.079*sin(a),1.505)],.00055,'74132c',4)
+# Sewn patch with raised perimeter.
+for r,y,c in [(.032,.113,'f7efda'),(.029,.115,navy),(.024,.117,'efebde'),(.021,.119,'20456d')]:
+    oval(.095,y,1.378,r,.006,r,c,40)
+for j in range(84):
+    a=tau*j/84
+    line([(.095+.03*cos(a),.117,1.378+.03*sin(a)),(.095+.031*cos(a+.024),.116,1.378+.031*sin(a+.024))],.00045,'d4c2a0',4)
+for s in [-1,1]:
+    line([(.095,.126,1.364),(.095+s*.013,.126,1.372),(.095+s*.013,.126,1.382),(.095,.126,1.374),(.095,.126,1.364)],.0022,cream)
+oval(.095,.126,1.388,.005,.002,.005,'ffc849')
+for i in range(start,len(verts)):
+    t=min(1,max(0,(verts[i][2]-.896)/.149))
+    weights[i]=[('Hips',1-t),('Chest',t)]
+finish('Uniform',True)
+
+def gauss(t):
+    return exp(-t*t)
+
+# Stylised students share a face construction. No photos or external textures.
+def portrait(ni):
+    # contour from chin to crown, millimetres above ground
+    profile=[(1514,8,68,7),(1517,20,62,16),(1522,29,48,34),(1528,36,37,48),
+             (1540,48,22,64),(1555,57,12,78),(1575,63,5,84),(1596,68,1,89),(1610,70,-2,92),
+             (1625,71,-5,93),(1643,72,-6,98),(1660,72,-6,97),(1685,69,-6,91),
+             (1705,61,-8,82),(1722,43,-9,59),(1734,24,-10,32),(1738,7,-10,10)]
+    def shape(h):
+        for i,(a,b) in enumerate(zip(profile,profile[1:])):
+            if h<=b[0]:
+                prev,nex=profile[max(0,i-1)],profile[min(len(profile)-1,i+2)]
+                span=b[0]-a[0]
+                u=(h-a[0])/span
+                def interp(k):
+                    left=span*(b[k]-prev[k])/(b[0]-prev[0])
+                    right=span*(nex[k]-a[k])/(nex[0]-a[0])
+                    return a[k]+left*u+(3*(b[k]-a[k])-2*left-right)*u*u+(2*(a[k]-b[k])+left+right)*u**3
+                return interp(1)*(1 if ni else .968),interp(2),interp(3)
+        return profile[-1][1:]
+    def front(x,h):
+        w,y,d=shape(h)
+        a=abs(x)
+        y+=d*max(0,1-(a/w)**2.32)**.5
+        y+=gauss(x/10.3)*(8*gauss((h-1609)/28)+10*gauss((h-1586)/10))
+        y-=2*gauss(x/13)*gauss((h-1576)/3)
+        y+=gauss((a-12)/6)*gauss((h-1583)/5.6)*4
+        y+=gauss((a-30)/19)*(3*gauss((h-1640)/7)-4*gauss((h-1624)/12))
+        y+=3*gauss((a-39)/17)*gauss((h-1601)/16)
+        y+=gauss(x/21)*(3.5*gauss((h-1553)/7)-1.5*gauss((h-1541)/6)+3*gauss((h-1530)/10))
+        return y
+    def facepoint(x,h,offset=0):
+        return (x/1000,(front(x,h)+offset)/1000,h/1000)
+    rows=[]
+    count=112
+    levels=list(range(1514,1671,2))
+    for h in sorted(set(levels+[p[0] for p in profile])):
+        w,y,d=shape(h)
+        row=[]
+        for j in range(count//2+24):
+            a=tau*j/count if j<=count//2 else pi+pi*(j-count//2)/24
+            x=w*cos(a)
+            depth=front(x,h) if j<=count/2 else y+d*sin(a)
+            tone='e7a781' if ni else 'df9e77'
+            if j<=count/2:
+                tone=mix(tone,'ce716a',.38*gauss((abs(x)-43)/19)*gauss((h-1594)/15))
+                tone=mix(tone,'894d3c',.33*gauss((abs(x)-32)/19)*gauss((h-1624)/11)+.34*gauss(x/15)*gauss((h-1579)/4))
+                tone=mix(tone,'924e46',.22*gauss(x/24)*gauss((h-1552)/9))
+            row.append(point((x*.001,depth*.001,h*.001),tone))
+        rows.append(row)
+    bridge(rows)
+    for s in [-1,1]:
+        pinna(s)
+        # Almond eye surface, iris, lids and arched brows
+        def eye(t,u):
+            x=32+t*15.4
+            h=1622+1.6*t+(1-t*t)*(-4.2+11*u)
+            return facepoint(s*x,h,1+3.2*(1-t*t)*sin(pi*u))
+        ts=[i/20 for i in range(-20,21)]
+        eyeRows=[]
+        for j in range(11):
+            row=[]
+            for t in ts:
+                p=eye(t,j/10)
+                dist=sqrt((t*15.4)**2+(p[2]*1000-1624)**2)
+                col='161321' if dist<4 else '533126' if dist<6 else '271919' if dist<6.8 else 'eee1d8'
+                row.append(point(p,col))
+            eyeRows.append(row[::(-s)])
+        bridge(eyeRows,False,False)
+        for u,c,r in [(1,'422722',.00105),(0,'b27261',.00048)]:
+            line([eye(t,u) for t in ts[::2]],[r*(1-.72*t*t) for t in ts[::2]],c)
+        x,y,z=eye(s*.15,.69)
+        oval(x,y+.00045,z,.00114,.0008,.00114,cream,7,4)
+        line([facepoint(s*(32+t*14),1632+1.4*t-4*t*t,.4) for t in ts[::4]],.00043,'995b46')
+        line([facepoint(s*(32+t*21),1643+1.4*t-3.6*t*t,1.3) for t in ts[::4]],
+             [.0033*(1-.52*t*t-.31*t) for t in ts[::4]],'422c28',9)
+        line([facepoint(s*(9+3*t),1580.6-1.2*t*t,.56) for t in ts[::5]],.00088,'793e34')
+    for j in [-1,0,1]:
+        line([facepoint(24*t,1553+(5.8 if ni else 2.7)*t*t+j*(1.9+.5*gauss((abs(t)-.32)/.2))*(1-t*t),1) for t in ts[::2]],
+            [(.0011 if j==0 else .0019)*(1-.94*t*t) for t in ts[::2]],['86423f','ae5b55','cc786d'][j])
+
+    if ni:
+        finish('NiHead')
+        return
+    # Skull cap shaped at the nape and temples. Crown-to-tip swept locks.
+    rows=[]
+    for j in range(18):
+        row=[]
+        for i in range(64):
+            a=tau*i/64
+            edge=1.625+.057*sin(a)+.006*sin(7*a)
+            t=(edge-1.638)/.122
+            phi=(1-j/17)*asin(t)+j/17*1.55
+            row.append(point((.085*cos(a)*cos(phi),-.008+.109*sin(a)*cos(phi),1.638+.119*sin(phi)),'1e191d'))
+        rows.append(row)
+    bridge(rows,False)
+    for s in [-1,1]:
+        for i in range(28):
+            a=pi*(i/27)
+            u=sin(a)
+            v=cos(a)
+            length=random.uniform(-.005,.008)
+            ctrl=[(-.008*s,-.018,1.755),(.059*s*u,.083*v,1.773+random.uniform(-.006,.004)),
+                  (.099*s*u,-.006+.119*v,1.701+random.uniform(-.012,.008)),(.085*s*u,-.008+.108*v,1.633+.058*v+length),
+                  (.071*s*u,-.008+.085*v,1.612+.062*v+length*1.7)]
+            curve(ctrl,lambda t:.001+.009*sin(pi*t)**.72,random.choice(['211d22','221d20','19171c','29232a']),8)
+            for q in range(2):
+                    drift=random.uniform(-.013,.013)
+                    path=[(s*.01,.004,1.752),(.084*s*u,.1*v+drift,1.761+drift),
+                          (.105*s*u,-.016+.131*v+drift,1.688+length),
+                          (.098*s*u,.114*v+drift,1.644+.042*v-length),
+                          (.073*s*u,-.002+.092*v,1.621+.063*v+drift)]
+                    curve(path,lambda t:.00012+.0013*sin(pi*t),random.choice(['302a30','201e20','17161b']),5,13)
+        for i in range(19):
+            t=i/18
+            end=.005+t*.074
+            path=[(-.038,.031,1.725),(-.028,.103,1.739),
+                      (s*end*.88,.108-.009*t,1.694+.031*t),
+                      (s*end+.017,.094-.04*t,1.658+.015*sin(7*t)+random.uniform(-.004,.005))]
+            curve(path,lambda u:.00035+(.003+.011*t)*sin(pi*u)**.85,
+                  random.choice(['201a21','1f191e','30262a','252026']),8)
+    finish('PlayerHead')
+
+
+
+def pinna(s):
+    # Inset concha surrounded by a curled helix, antihelix, tragus and lobule.
+    def p(u,v,d=0):
+        return Vector((s*(70+u*.45+d)*.001, (.44*v*.12-u)*.001, (1603+v)*.001))
+    rows=[]
+    for j in range(19):
+        radius=.035+j*.965/18
+        row=[]
+        for i in range(40):
+            a=tau*i/40
+            u=radius*(14+3*sin(a))*cos(a)
+            v=radius*27*sin(a)
+            c=mix('984e3c','d8977c',min(1,radius*1.25))
+            d=4+4*gauss((radius-.78)/.23)-3*gauss(radius/.35)
+            row.append(point(p(u,v,d),c))
+        rows.append(row[::s])
+    bridge(rows,False)
+    oval(s*.07,-.001,1.602,.007,.014,.026,'b77862',18)
+    oval(s*.071,.004,1.582,.006,.009,.008,'d19275')
+    line([p(14*cos(a),25*sin(a),7) for a in [2.65-i*.124 for i in range(32)]],.00255,'d39879',9)
+    for uv in [[(-5,-12),(10,-8),(4,12),(-2,17)],[(6,7),(4,15),(9,17)],[(-9,-4),(-3,1),(-8,5)]]:
+        curve([p(u,v,8.3) for u,v in uv],lambda t:.001+.001*sin(t*pi),'cd8c72')
+    oval(s*.076,.006,1.599,.0016,.0039,.0032,'975444')
+
+def spectacles():
+    metal,trim='3a3231','bba28b'
+    for s in [-1,1]:
+        lens=[]
+        for i in range(73):
+            a=tau*i/72
+            x=34+(27.4+1.3*sin(a))*copysign(abs(cos(a))**.55,cos(a))
+            z=1615+20.5*copysign(abs(sin(a))**.63,sin(a))
+            lens.append((x*s*.001,.107-.00000275*x*x+.00008*(z-1615),z*.001))
+        line(lens,[.00097+.00077*max(0,sin(tau*i/72)) for i in range(73)],metal,10)
+        line([(x,y+.00074,z) for x,y,z in lens[36:]],.00028,'75665c')
+        curve([(s*.059,.098,1.63),(s*.077,.096,1.631),(s*.072,.019,1.632),(s*.078,-.014,1.626)],.00161,metal,9)
+        curve([(s*.077,-.006,1.629),(s*.079,-.019,1.626),(s*.073,-.029,1.606)],.0022,'211c20')
+        oval(s*.064,.097,1.63,.004,.003,.002,metal)
+        oval(s*.064,.0997,1.63,.0012,.0006,.00066,trim)
+        curve([(s*.007,.107,1.617),(s*.011,.097,1.618),(s*.009,.095,1.61)],.00073,trim)
+        oval(s*.01,.094,1.61,.0014,.0028,.0046,'b38a74')
+    curve([(-.008,.107,1.628),(0,.11,1.631),(.008,.107,1.628)],.00118,metal,9)
+    finish('NiFrames')
+
+def coiffure():
+    # Fully enclosed undercut. Lower the edge behind the mastoid and carve
+    # the hairline around each ear. Lift the part, then sweep across the crown.
+    def scalp(a,t):
+        edge=1610+53*sin(a)+7*gauss(cos(a)/.3)+13*gauss((sin(a)+.09)/.24)
+        phi=asin((edge-1640)/117)
+        phi+=t*(pi*.5-phi)
+        x=83*cos(a)*cos(phi)
+        y=-7+111*sin(a)*cos(phi)
+        z=1640+116*sin(phi)
+        return Vector((x,y,z))
+    rows=[]
+    for j in range(42):
+        row=[]
+        for i in range(128):
+            a=tau*i/128
+            p=scalp(a,j/42)
+            row.append(point(p*.001,mix('12131b','29232a',.36+.18*sin(a*67+j*.23))))
+        rows.append(row)
+    bridge(rows)
+    # Layered tapered locks, with the fine ridges running along the shaft.
+    def tuft(ctrl,width,thickness,normal,c,steps=17,n=10,fly=0):
+        rows=[]
+        arc=[]
+        for j in range(steps+1):
+            u=j/steps
+            q=list(map(Vector,ctrl))
+            while len(q)>1: q=[a.lerp(b,u) for a,b in zip(q,q[1:])]
+            arc.append(q[0])
+        fibres=[[] for _ in range(fly)]
+        for j,p in enumerate(arc):
+            v=j/steps
+            tang=(arc[min(j+1,steps)]-arc[max(0,j-1)]).normalized()
+            side=Vector(normal).cross(tang).normalized()
+            up=tang.cross(side)
+            t=.006+sin(pi*(v*.87+.13))**.81
+            row=[]
+            for k in range(n):
+                a=tau*k/n
+                q=p+t*(width*cos(a)*side+thickness*sin(a)*up)
+                tint=mix(c,'55515c',.044*(1+cos(7*a))+.066*gauss((v-.3)/.15))
+                row.append(point(q*.001,tint))
+            rows.append(row)
+            for k,path in enumerate(fibres):
+                u=(k+.5)*2/fly-1
+                off=u+.12*sin(8*v+k)
+                pt=p+side*(off*width*t+u*4*v*v)+up*(thickness*t*sqrt(max(0,1-off*off))+.6+.55*sin(k+v*6))
+                path.append(pt*.001)
+        bridge(rows)
+        for k,path in enumerate(fibres):
+            line(path,[.00003+.00024*sin(pi*j/steps) for j in range(steps+1)],random.choice(['211f24','343039','13131b','242532']),4)
+    shades=['15151c','191922','242127','17151b','211f22']
+    for j in range(68):
+        a=tau*j/68
+        if sin(a)>.62: continue
+        end=random.uniform(-.05,.082)
+        lean=random.uniform(.03,.26)
+        path=[]
+        for k in range(6):
+            v=k/5
+            ang=a+lean*(1-v)
+            p=scalp(ang, .94*(1-v)+v*end)
+            normal=Vector((cos(ang),sin(ang),.15))
+            p+=normal*(2.8+sin(pi*v)*10+random.random()*2)
+            path.append(p)
+        tuft(path,random.uniform(5,9),3.6,(cos(a),sin(a),.3),random.choice(shades),13,7,1)
+    # Clumps are asymmetrical on either side of the part. Ends skim the rims.
+    locks=[
+      [(14,0,1744),(58,12,1752),(104,54,1693),(79,51,1652),(71,35,1603)],
+      [(16,6,1746),(49,42,1758),(90,77,1693),(80,59,1661),(70,49,1616)],
+      [(17,16,1746),(57,75,1754),(64,105,1684),(78,76,1671),(68,58,1627)],
+      [(14,13,1740),(33,100,1750),(47,108,1672),(62,100,1662),(64,78,1634)],
+      [(14,23,1742),(10,87,1737),(36,126,1672),(57,100,1657),(61,82,1640)],
+      [(14,31,1733),(0,108,1714),(21,121,1679),(43,112,1642),(52,91,1640)],
+      [(12,38,1735),(-5,109,1701),(6,119,1669),(30,112,1649),(36,98,1638)],
+      [(10,14,1738),(-48,23,1771),(-97,49,1705),(-94,48,1659),(-72,40,1605)],
+      [(14,4,1742),(-18,10,1775),(-99,88,1722),(-86,76,1665),(-71,47,1623)],
+      [(12,8,1740),(-27,47,1770),(-75,103,1711),(-76,85,1657),(-82,45,1638)],
+      [(12,20,1740),(-29,51,1770),(-54,135,1692),(-67,96,1649),(-82,61,1638)],
+      [(15,21,1739),(-28,66,1770),(-35,134,1695),(-58,109,1645),(-80,68,1638)],
+      [(15,23,1741),(-25,81,1760),(-23,126,1682),(-38,121,1641),(-73,80,1630)],
+      [(11,22,1738),(-15,71,1758),(-11,137,1672),(-26,121,1640),(-51,99,1633)],
+      [(10,24,1736),(1,95,1737),(-9,138,1661),(-15,117,1648),(-35,107,1629)],
+      [(9,36,1734),(-10,110,1721),(18,121,1651),(0,124,1633),(-18,113,1616)],
+    ]
+    for i,guide in enumerate(locks):
+        narrow=i in [5,6,15]
+        for q in range(3 if not narrow else 2):
+            delta=(q-1.5)*3.3
+            ctrl=[(x+delta+random.uniform(-3,3),y+random.uniform(-2,3),z+random.uniform(-4,5)) for x,y,z in guide]
+            tuft(ctrl,random.uniform(5,9) if not narrow else 2.5,4.9 if not narrow else 1.7,(0,1,.31),random.choice(shades),18,9,2)
+    # The fringe curls back above the temples. Fine loose hairs break the outer silhouette.
+    for i in range(28):
+        s=random.choice([-1,1])
+        y=random.uniform(15,70)
+        d=random.uniform(-7,7)
+        tuft([(14,y,1729),(8+54*s,y+17,1778+d),(109*s,y-5,1695+d),(73*s,y-8,1624+d)],
+             random.uniform(.15,.64),.21,(0,1,.42),random.choice(shades),16,4)
+    for i in range(10):
+        a=random.uniform(-5,5)
+        tuft([(26,9,1728),(9,28,1772+a),(-22,19,1751+a),(-54+a,10,1741+a)],1.5,1,(0,1,.25),random.choice(shades),12,6)
+    finish('NiHair')
+
+portrait(False)
+portrait(True)
+coiffure()
+spectacles()
+
+def export():
+    bpy.context.view_layer.objects.active=rig
+    bpy.ops.export_scene.gltf(filepath=str(out/'students.glb'),export_format='GLB',
+                              export_vertex_color='ACTIVE',export_texcoords=False,
+                              export_animations=False,export_yup=True)
+
+def studio():
+    bpy.data.objects['PlayerHead'].hide_set(True)
+    bpy.data.objects['PlayerHead'].hide_render=True
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.hide_set(True)
+    for area in bpy.context.screen.areas:
+        if area.type=='VIEW_3D':
+            view=area.spaces.active
+            view.shading.color_type='VERTEX'
+            view.shading.light='STUDIO'
+            view.shading.show_cavity=True
+            view.shading.cavity_type='WORLD'
+            view.overlay.show_overlays=False
+            view.region_3d.view_location=(0,0,1.55)
+            view.region_3d.view_distance=.77
+            view.region_3d.view_rotation=Vector((.17,-1,-.015)).to_track_quat('-Z','Y')
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Schoolmates.blend'),compress=True)
+
+def stats():
+    total=0
+    for ob in bpy.context.scene.objects:
+        if ob.type!='MESH': continue
+        n=sum(len(p.vertices)-2 for p in ob.data.polygons)
+        print(ob.name,n,flush=True)
+        if ob.name!='PlayerHead': total+=n
+    print('NPC triangles',total,flush=True)
+
+def simplify(ob,limit):
+    count=sum(len(p.vertices)-2 for p in ob.data.polygons)
+    if count<=limit: return
+    bpy.context.view_layer.objects.active=ob
+    mod=ob.modifiers.new('Game mesh','DECIMATE')
+    mod.ratio=limit/count
+    mod.use_collapse_triangulate=True
+    if ob.modifiers[0]!=mod:
+        bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    ob.data.validate()
+    ob.data.update()
+
+def runtime():
+    objects=bpy.data.objects
+    objects['PlayerHead'].hide_set(False)
+    objects['PlayerHead'].hide_render=False
+    rig.hide_set(False)
+    for name,limit in [('NiHead',22000),('NiHair',21000),('NiFrames',3000),('Uniform',33000),('PlayerHead',15000)]:
+        ob=objects[name]
+        simplify(ob,limit)
+        if name.startswith('Ni'):
+            distant=ob.copy()
+            distant.data=ob.data.copy()
+            distant.name=name+'Far'
+            bpy.context.collection.objects.link(distant)
+            simplify(distant,{'NiHead':4200,'NiHair':4700,'NiFrames':660}[name])
+    stats()
+    export()
+
+stats()
+studio()
+runtime()

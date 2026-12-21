@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import students from '../assets/students.glb'
 import venusAsset from '../assets/venus.glb'
 import { venus } from './layout.ts'
 import archive from '../assets/north.glb'
@@ -15,7 +16,12 @@ let parts: Map<Family, Piece[]> | undefined
 
 let cast: [Piece, Piece] | undefined
 
-async function decode(archive: Uint8Array<ArrayBuffer>) {
+export let models: T.Group
+export async function loadStudents() {
+  models = await decode(students)
+}
+
+export async function decode(archive: Uint8Array<ArrayBuffer>) {
   const buffer = await new Response(
     new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip')),
   ).arrayBuffer()

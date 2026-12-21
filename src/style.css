@@ -765,3 +765,77 @@ body.rotated {
   .mobile .circle { width: 42px; height: 42px; min-height: 42px; }
   .mobile .sites { max-height: min(340px, calc(94vmin - 55px)); }
 }
+
+#nameTag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #102331df;
+  color: #fff9eb;
+  border-radius: 18px;
+  padding: 5px 13px;
+  font-size: 13px;
+  letter-spacing: .06em;
+  box-shadow: 0 2px 9px #10192340;
+}
+#nameTag::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: solid transparent 5px;
+  border-top-color: #102331df;
+}
+#talk {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: max(7%, var(--right, 0px));
+  background: linear-gradient(90deg, transparent 30%, #101f2b54 62%, #101f2baf);
+  animation: fade .2s;
+}
+.conversation {
+  background: #10222ef2;
+  border: 1px solid #ffffff29;
+  border-radius: 20px;
+  width: min(50%, 510px);
+  padding: clamp(16px, 4vmin, 34px);
+  font-size: clamp(15px, 2.4vmin, 19px);
+  box-shadow: 0 16px 50px #0e1e2b36;
+  max-height: 92%;
+  overflow-y: auto;
+}
+.speakerLine { display: flex; gap: 14px; align-items: baseline; }
+#speaker { color: var(--gold); font-size: 1.4em; letter-spacing: .06em; }
+.speakerLine span { color: #ccdadf; font-size: .79em; }
+#line { line-height: 1.7; margin: .9em 0 1.2em; }
+#replies { display: grid; gap: 7px; }
+#replies button {
+  justify-content: flex-start;
+  background: #ffffff10;
+  border-radius: 9px;
+  padding: 0 14px;
+  font-size: .92em;
+  min-height: clamp(42px,6vmin,54px);
+  gap: 10px;
+}
+#replies button::after { content: '›'; margin-left: auto; opacity: .8; }
+#replies b { font-size: .88em; color: var(--gold); }
+.mobile #replies b { display: none; }
+#replies button:is(:hover,:focus-visible) { background: #ffdc8324; color: var(--gold); outline: 1px solid #ffdc8399; }
+@media (max-height: 380px), (max-width: 380px) {
+  .conversation { font-size: 14px; padding: 13px 16px; }
+  #line { margin: .6em 0; }
+}
+@media (orientation: portrait) {
+  body:not(.mobile) #talk { align-items: flex-end; padding: 3%; }
+  body:not(.mobile) .conversation { width: 100%; max-height: 56%; }
+}
+
+.nearStudent #tip, .nearStudent #actBtn {
+  bottom: var(--bottom, 5%);
+  background: #132932ed;
+  border: 1px solid #ffdc838a;
+  color: var(--gold);
+}
