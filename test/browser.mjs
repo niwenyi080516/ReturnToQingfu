@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.9\.2/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.0/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -50,6 +50,10 @@ try {
     '穿过拱廊',
     '蓝顶庭院',
     '跑道尽头',
+    '海棠庭院',
+    '海棠映窗',
+    '临街校道',
+    '体育馆花径',
     '北场国旗',
     '南场斜阳',
     '广场石阶',
@@ -109,7 +113,7 @@ try {
       return { x: a.left, y: a.top, width: a.width, height: a.height }
     }),
   )
-  assert.equal(markers.length, 28)
+  assert.equal(markers.length, 31)
   for (const [i, a] of markers.entries())
     for (const b of markers.slice(i + 1))
       assert(
@@ -120,6 +124,9 @@ try {
   await page.locator('#loc').getByText('附中老校门').waitFor()
   await key('m')
   for (const site of [
+    '西楼海棠庭院',
+    '临街校道',
+    '体育馆前路',
     '北区升旗台',
     '南区后院石阶',
     '南区广场石阶',
@@ -188,6 +195,8 @@ try {
     [33.25, 157, 0, 33.25, -southCourt.height],
     [-225, 82, 0, -217.5, 0],
     [32, 77, 0, 32, 0, 65.8],
+    [-151, -112, 0,  -151, yardGrade(-151,-112)],
+    [-241, -18.3, 0, -241, yardGrade(-241,-18.3)],
   ]) {
     await click('返回主菜单')
     await page.evaluate((p) => localStorage.setItem('qingfu-v1-position-layout', JSON.stringify(p)), {
@@ -203,7 +212,7 @@ try {
     assert.equal(restored.z, expectedZ)
     assert.equal(restored.y, expected)
   }
-  console.log('南区中庭、宿舍侧和西楼连廊旧存档校正通过')
+  console.log('南区中庭、宿舍侧、西楼连廊、北操场和临街台地旧存档校正通过')
   await page.close()
   const m = await launch(true)
   await m.waitForTimeout(800)

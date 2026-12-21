@@ -1,10 +1,26 @@
-# 重返庆附 · 0.9.2 双校区绿化与楼群比例
+# 重返庆附 · 0.10.0 北区环路与西楼海棠庭院
 
 在 Chrome 或 Edge 中打开 [dist/index.html](./dist/index.html) 即可离线探索。需要 WebGL 2，渲染库、程序化材质和环境音效随页面一起加载。也可访问 [GitHub Pages 上的已发布版本](https://niwenyi080516.github.io/ReturnToQingfu/)，线上版本随 gh-pages 分支单独更新。
 
+按 **M** 打开地图，选 **31 体育馆前路**。正前方的柏油路接到校内南北向道路，左侧有两段花带，右侧隔着浅色路缘石就是略高的跑道。回头走到路口，右转向北，沿北墙、西墙绕行，可以到达海棠庭院和临街校道。
+
+| 31 体育馆前路 | 30 临街校道 |
+| --- | --- |
+| ![体育馆花带、北场路缘与柏油路](./docs/gym-drive.jpg) | ![左侧教学楼台地和右侧铁栅内的树带](./docs/street-terrace.jpg) |
+
+选 **29 西楼海棠庭院**，沿石板中轴走到连廊。两座相邻的庭院各种两排海棠，每排四棵，左侧大理石高花池里种有黄杨和宿根花卉。选 **30 临街校道**，从楼前东端的六级台阶可以走上高台。查看[西便门路口](./docs/west-junction.jpg)和[北区俯瞰](./docs/north-drives.jpg)。
+
+![西楼海棠庭院](./docs/crabapples.jpg)
+
+| [图 2 西便门直路](./docs/west-drive.jpg) | [图 3 北墙内路](./docs/north-wall.jpg) | [图 4 西墙内路](./docs/west-wall.jpg) |
+| --- | --- | --- |
+| ![沿体育馆西侧望向便门](./docs/west-drive.jpg) | ![北围栏内侧](./docs/north-wall.jpg) | ![西围栏内侧](./docs/west-wall.jpg) |
+
 按 **B** 俯瞰全校，按 **M** 选「南区广场」查看门内铺地、黄砖路和紧邻步道的教学楼。此版参考校友提供的卫星图调整楼群比例和绿化分布。东侧幼儿园和剧场保留为远景，航拍可见。尺寸和植被位置均为估算。
 
-按 **M** 打开地图。从 **26 南区后院石阶** 或 **27 南区广场石阶** 出发，按住 W 就能从西侧公路穿过绿篱走到运动场。后院一侧沿坡上 16 级，广场一侧上 4 级、过平台、再下 4 级。两处都有双侧白色扶手、回弯收口、防滑条和截水沟。
+## 南区石阶与北区升旗台
+
+从 **26 南区后院石阶** 或 **27 南区广场石阶** 出发，按住 W 就能从西侧公路穿过绿篱走到运动场。后院一侧沿坡上 16 级，广场一侧上 4 级、过平台、再下 4 级。两处都有双侧白色扶手、回弯收口、防滑条和截水沟。
 
 | 26 后院石阶 | 27 广场石阶 |
 | --- | --- |
@@ -32,7 +48,7 @@
 
 ### Blender 与 UE5
 
-- 先执行 `npm run model`，再执行 `blender -b --factory-startup --python-exit-code 1 -P art/campus.py`，生成双校区 `renders/Campus.blend`。在 Blender 5.3 中，展开「光照与机位」可选升旗台、两处石阶、街边花篱或全景。国旗有 48 帧循环形态键，树冠与栏片使用关联副本。直接导入 GLB 时需要支持 EXT_mesh_gpu_instancing 的工具，GLB 单独保留简化树冠与静止旗面。
+- 先执行 `npm run model`，再执行 `blender -b --factory-startup --python-exit-code 1 -P art/campus.py`，生成双校区 `renders/Campus.blend`。在 Blender 5.3 中，展开「光照与机位」可选 12 个机位。第 06 至 11 号对应北区六处改动，第 12 号看大理石花池。国旗有 48 帧循环形态键，树冠与栏片使用关联副本。直接导入 GLB 时需要支持 EXT_mesh_gpu_instancing 的工具，GLB 单独保留简化树冠与静止旗面。
 
 - [Blender 中庭部件](./assets/NorthCourt.blend) 内有石像、窗套、石桥和景石。四组部件在工作台上分开放置，场景里使用各自的局部原点。网页把 [north.glb](./assets/north.glb) 打包进 HTML，再按建筑和水院坐标摆放。
 - 用 UE 5.8.4 打开 [ue/Qingfu.uproject](./ue/Qingfu.uproject)，等待首次着色器编译。项目直接打开 NorthCourt 关卡，点击 Play 从雕像正面开始自由飞行。这里是北区中庭的 PC 样板，整校步行、地图、存档和触屏功能保留在网页。原生项目的使用和重建步骤见 [UE 工程说明](./ue/README.md)。
@@ -72,7 +88,7 @@
 
 ## 试走路线
 
-点击「光影漫游」播放二十个镜头，每个五秒。第 9 至 11 镜为「蔷薇花篱」「后院登场」「广场石阶」，第 13 镜为「北场国旗」。左右方向键切换镜头，空格暂停或继续，H 隐藏控件，P 截图，Esc 返回。开启系统减少动画时可手动开始播放。漫游不会改写步行存档。
+点击「光影漫游」播放 24 个镜头，每个五秒。第 14 至 17 镜依次为「体育馆花径」「临街校道」「海棠映窗」「海棠庭院」。左右方向键切换镜头，空格暂停或继续，H 隐藏控件，P 截图，Esc 返回。开启系统减少动画时可手动开始播放。漫游不会改写步行存档。
 
 ![从西侧看向校区，北区在左，南区在右](./docs/campus.jpg)
 
@@ -109,9 +125,9 @@ npm run render
 
 浏览器测试、模型导出和镜头渲染均需要本机已安装 Chrome。运行 npm start 可构建并在 http://127.0.0.1:5173 预览。修改后重新运行。GitHub Pages 使用 gh-pages 分支根目录，发布时将 dist 目录同步推送到 origin gh-pages。npm run model 生成 dist/campus.glb，使用本机 Chrome 完成导出并重载验证。该文件为独立静态模型，树冠已简化，没有角色和碰撞体。游戏从布局代码与内嵌的 Blender 部件创建场景，单独修改整校导出文件不会更新网页。建议在 Blender 中导入 glTF 2.0，单位为米，移动每个楼栋的父节点可保持墙体和屋顶对齐。
 
-运行 `npm run render` 会将二十张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、100 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。仅预览构图可用 `node render.mjs renders --preview`。
+运行 `npm run render` 会将 24 张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、120 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。仅预览构图可用 `node render.mjs renders --preview`。
 
-运行 `node render.mjs renders --preview --inspect` 可额外检查 28 个固定机位。输出依次为机位名、绘制调用数、三角形数，统计采用静态第二帧，不包含阴影贴图更新。
+运行 `node render.mjs renders --preview --inspect` 可额外检查 38 个固定机位。加上 `--district` 可单独输出北区改造的 10 个对照机位。输出依次为机位名、绘制调用数、三角形数，统计采用静态第二帧，不包含阴影贴图更新。
 
 - src/siteworks.ts 生成两处石阶、北区升旗台与动态旗面。src/ironwork.ts 维护两校区周界的连续栏片、种植槽、花叶和分级显示。
 

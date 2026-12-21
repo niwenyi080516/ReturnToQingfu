@@ -135,6 +135,9 @@ for autumn, color in [(False, (.1845, .3372, .0545)), (True, (.7913, .3663, .034
         count += 1
     bpy.data.objects.remove(hull, do_unlink=True)
 assert len(bark.data.polygons) == 40 * count
+assert sum(n for name,n in counts.items() if name.startswith('西府海棠花枝')) == 16
+# Standard trees, crabapples and twelve pines. The heritage tree has its own island.
+assert counts['草地树池与覆盖土'] + counts['石材树池与透水箅'] == count + 16 + 12
 print('TREE_CHECK', count)
 
 # Three.js Y-up to Blender Z-up. Keep mesh data and parent translations intact.
@@ -201,6 +204,13 @@ view('02 后院石阶', (-75.1, -.85, 158), (-84.1, -1, 157), 27)
 view('03 广场石阶', (-75.3, 1.68, 80.6), (-85, .7, 82), 26)
 view('04 临街花篱', (-54, 1.42, -7.3), (-56.5, 1.39, -9.59), 38)
 view('05 双校区', (-395, 295, 230), (-77, 1, 2), 30)
+view('06 体育馆前路', (-191, 2.66, -161.5), (-151, .14, -161.5), 21)
+view('07 西便门直路', (-204, 3.1, -214), (-204, 0, -167), 22)
+view('08 北墙内路', (-251, 2.94, -238), (-187, 0, -238), 21)
+view('09 西墙内路', (-273, 2.64, -231), (-273, 0, -195), 21)
+scene.camera = view('10 海棠庭院', (-267.5, 2.76, -156), (-226, 2.31, -156), 18)
+view('11 临街校道', (-267, 2.85, -14.5), (-231, 0, -14.5), 21)
+view('12 大理石花池', (-265, 2.62, -87.3), (-253.5, 1.73, -95.1), 21)
 for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type == 'VIEW_3D':

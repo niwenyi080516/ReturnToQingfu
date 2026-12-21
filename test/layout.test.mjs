@@ -7,6 +7,7 @@ import {
   hallHeight,
   southCourt,
   spineRoad,
+  northRoads, westGardens, fenceTrees, crabapples, fieldRise, terrace, onNorthRoad,
   bleachers,
   fieldLinks,
   fieldEdge,
@@ -36,6 +37,42 @@ import {
 function intersects(a, b) {
   return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2
 }
+test('the perimeter and gym lanes join the gate and the existing campus spine', () => {
+  const queue=[northRoads.find(b=>b.s===-8.5 && b.l<-204 && b.r>-204)]
+  for(const a of queue) for(const b of northRoads) {
+    if(queue.includes(b))continue
+    const w=Math.min(a.r,b.r)-Math.max(a.l,b.l),d=Math.min(a.s,b.s)-Math.max(a.n,b.n)
+    if(Math.min(w,d)===0 && Math.max(w,d)>=4)queue.push(b)
+  }
+  assert.equal(queue.length,northRoads.length)
+  assert(queue.some(b=>b.r===spineRoad.x-spineRoad.width/2))
+  for(const {l,r,n,s} of northRoads) {
+    const road={x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n}
+    assert.equal(surface(road.x,road.z),'柏油路')
+    for(const b of [...buildings,...fields,...courts,gym]) assert(!intersects(road,b),JSON.stringify([road,b]))
+  }
+  for(const {x,z} of fenceTrees) assert(z < -10 && z > -12.2 && !onNorthRoad(x,z,0.85))
+  assert.equal(yardGrade(-140,-157),fieldRise)
+  assert.equal(yardGrade(-240,-18),terrace.height)
+  assert.equal(yardGrade(-240,-14.5),0)
+})
+test('the two paved gardens have clear door axes and two evenly spaced rows each',()=>{
+  assert.equal(westGardens.length,2)
+  for(const {walk,l,r,n,s,bed} of westGardens) {
+    for(let x=l+0.5;x<r;x++)for(let z=n+0.5;z<s;z++)assert.equal(surface(x,z),'石板路')
+    const trees=crabapples.filter(p=>p.z>=n&&p.z<=s)
+    assert.equal(trees.length,8)
+    for(const side of [-1,1]) {
+      const row=trees.filter(p=>side*(p.z-walk)>4)
+      assert.equal(row.length,4)
+      assert.equal(new Set(row.map(p=>p.z)).size,1)
+      for(const [i,p] of row.entries()){
+        if(i)assert.equal(p.x-row[i-1].x,8.5)
+        assert(Math.abs(p.z-bed)>2.5)
+      }
+    }
+  }
+})
 test('the two fields, six basketball courts and single tennis court have distinct play areas', () => {
   assert.equal(fields.length, 2)
   assert.equal(courts.filter((c) => !c.tennis).length, 6)

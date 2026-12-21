@@ -160,7 +160,9 @@ export function backdrop(scene: T.Scene) {
   const street = batch(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: 0.87 }), 3000)
   for (const edge of [-291, 246]) {
     for (const side of [-1, 1]) {
-      street(edge + side * 11.86, 0, 0, 2.52, 0.15, 498, '#baad9f')
+      // End the outer sidewalk before the west boundary's tree wells.
+      const width = edge === -291 && side === 1 ? 1.16 : 2.52
+      street(edge + side * (10.6 + width / 2), 0, 0, width, 0.15, 498, '#baad9f')
       street(edge + side * 9.76, 0.018, 0, 0.16, 0.015, 496, '#efedcc')
       for (let j = 0; j < 31; j++) {
         const z = side * (16 + j * 7.7)

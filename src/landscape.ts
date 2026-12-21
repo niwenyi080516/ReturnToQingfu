@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { campuses, westCourts, fields, buildings, gardens, yardGrade, heritageGate, courtTrees, southTrees, clearApproach, onYellowPath } from './layout.ts'
+import {
+  buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
+  clearApproach, onNorthRoad, inWestGarden, onTerrace,
+} from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -8,7 +11,13 @@ export function groveGeometry() {
   const blades = []
   for (let i = 0; i < 3; i++)
     blades.push(new T.PlaneGeometry(2.35, 2.32).rotateX(0.25).rotateY((i * Math.PI) / 3))
-  blades.push(new T.PlaneGeometry(2.36, 2.32).rotateX(-Math.PI / 2).rotateY(0.25))
+  // Arch the top layer so it no longer cuts a straight line across the canopy.
+  const cap = new T.PlaneGeometry(2.2, 2.2, 3, 3).rotateX(-Math.PI / 2)
+  const p = cap.getAttribute('position')
+  for (let i=0; i<p.count; i++)
+    p.setY(i,0.43-0.51*(p.getX(i)**2+p.getZ(i)**2)+0.16*Math.sin(9*i))
+  cap.computeVertexNormals()
+  blades.push(cap.rotateY(0.25))
   return mergeGeometries(blades)
 }
 export function groveMaterial() {
@@ -78,6 +87,7 @@ export function shrubLayout() {
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
+    if (onNorthRoad(x, z, r * 1.16) || inWestGarden(x, z, r) || onTerrace(x, z)) return
     if (clearApproach(x, z, r + 0.48)) return
     if (onYellowPath(x, z, r + 0.24)) return
     if (buildings.some(b => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return
@@ -123,7 +133,10 @@ export function shrubLayout() {
       if (half > 16) row(-237, s * (z + 10), 25, true, 0.02, 1.1, 0.63)
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
-    for (const x of [-246, -111, 66]) row(x, s * 15, x === -111 ? 154 : 48, true, 0.01, 1, 0.8)
+    for (const x of [-246, -111, 66]) {
+      if (s < 0 && x < 0) continue
+      row(x, s * 15, x === -111 ? 154 : 48, true, 0.01, 1, 0.8)
+    }
     for (const z of [121, 193]) row(85, s * z, 55, false, 0.01, 1.34, 1.76)
     row(-277, s * 134, 210, false, 0, 1.6, 1.25)
     row(-88, s * 242, 366, true, 0, 1.4, 0.92)
@@ -166,8 +179,10 @@ export function shrubLayout() {
   }
   for (const side of [-1, 1])
     for (const [x, z] of [...courtTrees, [10, -111], ...southTrees, [10, 119]]) {
-      for (let i = 0; i < 18; i++)
-        bush(side * x + rand() * 3.69 - 1.84, z + rand() * 2.39 - 1.19, 0.59, 0.61, 0.52, 5)
+      for (let i = 0; i < 18; i++) {
+        const u=rand()*3.69-1.84, v=rand()*2.39-1.19
+        if(Math.hypot(u,v)>1.1) bush(side*x+u,z+v,0.59,0.61,0.52,5)
+      }
     }
   for (const { x, z, d, w } of fields) {
     for (const side of [-1, 1]) {

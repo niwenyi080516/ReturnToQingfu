@@ -58,6 +58,10 @@ export const shots: Shot[] = [
   { name: '广场石阶', start: [-74.3, 1.59, 79.2], end: [-78.3, 2.19, 81.3], target: [-85.3, 0.76, 82], fov: 48, light: 1 },
   { name: '南场斜阳', start: [-225, 84, 239], end: [-188, 78, 245], target: [-81, 0, 83], fov: 53, light: 1 },
   { name: '北场国旗', start: [-171, 2.6, -83], end: [-177, 3.3, -90], target: [-195.8, 7.55, -93.4], fov: 46, light: 1 },
+  { name: '体育馆花径', start: [-190, 2.1, -161.9], end: [-181, 1.36, -163.6], target: [-157, 1.52, -162], fov: 50, light: 0 },
+  { name: '临街校道', start: [-266, 2.86, -14.2], end: [-257, 2.15, -14.5], target: [-236, 1.45, -14.5], fov: 51, light: 0 },
+  { name: '海棠映窗', start: [-265.7, 1.68, -86.5], end: [-262.6, 2.49, -86.05], target: [-254, 2.44, -93.1], fov: 48, light: 0 },
+  { name: '海棠庭院', start: [-268, 3.07, -156.3], end: [-261, 1.78, -157], target: [-227, 2.49, -157], fov: 56, light: 0 },
   {
     name: '跑道尽头',
     start: [-178, 2.5, -62],
@@ -92,7 +96,7 @@ const end = new T.Vector3(),
 export function compose(camera: T.PerspectiveCamera, shot: Shot, progress: number) {
   camera.position.fromArray(shot.start).lerp(end.fromArray(shot.end), progress)
   camera.fov = Math.min(86, shot.fov * Math.max(1, Math.min(2.1, 1.55 / camera.aspect)))
-  camera.near = camera.position.y > 50 ? 2 : 0.1
+  camera.near = Math.max(0.1, (camera.position.y - 25) * 0.1)
   camera.lookAt(target.fromArray(shot.target))
   camera.updateProjectionMatrix()
   return camera.position.distanceTo(target)

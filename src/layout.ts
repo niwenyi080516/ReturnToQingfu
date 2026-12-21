@@ -46,7 +46,7 @@ export const landmarks = [
   { name: '南区广场', x: 3.3, z: 34, heading: Math.PI + 0.09 },
   { name: '北区操场', x: -161, z: -52, heading: 0 },
   { name: '南区操场', x: -140, z: 205, heading: 0 },
-  { name: '体育馆前', x: -138, z: -158.5, heading: 0 },
+  { name: '体育馆前', x: -138, z: -161.5, heading: 0 },
   { name: '北区长椅', x: -13.75, z: -49, heading: -Math.PI / 2 },
   { name: '西侧楼群', x: -205, z: 96, heading: -Math.PI / 2 },
   { name: '南区连廊', x: 9, z: 72, heading: Math.PI },
@@ -112,6 +112,28 @@ export const southFoot = southMouth + southPassage.steps * southPassage.tread
 // descend in the open. Under the court, a level slab spans the lower ground.
 export const sideGrade = { start: 108, end: southCourt.back, inner: 82, outer: 88 }
 export const spineRoad = { x: -76, width: 4 }
+// Shared bounds for the road mesh, map, surface sounds and plant clearances.
+// Contiguous strips share edges without rendering two coplanar surfaces.
+export const northRoads = [
+  { l: -276.2, r: -74, n: -241.2, s: -234.8 },
+  { l: -276.2, r: -269.8, n: -234.8, s: -12.2 },
+  { l: -207.4, r: -200.6, n: -234.8, s: -8.5 },
+  { l: -200.6, r: -78, n: -164.8, s: -158.2 },
+  { l: -269.8, r: -207.4, n: -16.8, s: -12.2 },
+  { l: -200.6, r: -78, n: -19.1, s: -13.3 },
+]
+export const fieldRise = 0.15
+export const terrace = { l: -268.3, r: -218.8, n: -29.6, s: -17, height: 1.08 }
+export function onNorthRoad(x: number, z: number, margin = 0) {
+  return northRoads.some(b => x >= b.l - margin && x <= b.r + margin && z >= b.n - margin && z <= b.s + margin)
+}
+export function onPitch(x: number, z: number) {
+  const f = fields[0]
+  return Math.abs(x - f.x) <= f.w / 2 && Math.abs(z - f.z) <= f.d / 2
+}
+export function onTerrace(x: number, z: number) {
+  return x >= terrace.l && x <= terrace.r && z >= terrace.n && z <= terrace.s
+}
 // Two paved stubs meet the same street. Only the rear one is below field level.
 export const fieldLinks = [
   { name: '南区后院石阶', z: 157, width: 5.4, steps: 16, rise: southCourt.height / 16, start: 81.76, tread: 0.38, level: false },
@@ -132,6 +154,8 @@ export function groundLevel(x: number, z: number) {
   return -southCourt.height * drop * edge
 }
 export function yardGrade(x: number, z: number) {
+  if (onPitch(x, z)) return fieldRise
+  if (onTerrace(x, z)) return terrace.height
   const ax = Math.abs(x)
   if (z <= southCourt.back && ax <= southCourt.half) return 0
   if (ax >= southPassage.inner && ax <= southPassage.outer && z > southCourt.back && z <= southMouth)
@@ -154,6 +178,16 @@ export const westLinks = westCourts.slice(1).map((court, i) => {
   const end = court.z - court.half - 6
   return { x: -225, z: (start + end) / 2, d: end - start, w: 11, door: i === 0 ? 82 : 157 }
 })
+export const westGardens = westLinks.map(link => ({
+  l: -269.8, r: link.x - link.w / 2, n: -link.z - link.d / 2, s: -link.z + link.d / 2,
+  walk: -link.door, bed: -link.z - link.d / 2 + 2.64,
+}))
+export const crabapples = westGardens.flatMap(g =>
+  [-260, -251.5, -243, -234.5].flatMap(x => [-1, 1].map(side => ({x, z: g.walk + side * 5.45}))))
+export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].map(x => ({x,z:-11.03}))
+export function inWestGarden(x: number, z: number, pad = 0) {
+  return westGardens.some(g => x >= g.l - pad && x <= g.r + pad && z >= g.n - pad && z <= g.s + pad)
+}
 export type Footprint = { x: number; z: number; w: number; d: number; floors: number }
 export const buildings: Footprint[] = []
 function add(x: number, z: number, w: number, d: number, floors: number) {
@@ -185,12 +219,14 @@ for (const { sign: s, floors: n, front, depth: frontDepth, rear, span, gap, retu
   // Three open courts per side in the west-facing aerial. Separate the
   // wings at the spine so roofs no longer pass through each other.
   for (const { z, half, near, far } of westCourts) {
-    add(-261, s * z, 13, 2 * half + 12, 5)
+    const setback = s === -1 && z === 44 ? 2.5 : 0
+    add(-261, s * (z + setback / 2), 13, 2 * half + 12 - setback, 5)
     for (const [end, tip] of [
       [-1, near],
       [1, far],
     ]) {
-      add((tip - 254.5) / 2, s * (z + end * half), tip + 254.5, 12, 5)
+      const inset = end < 0 ? setback : 0
+      add((tip - 254.5) / 2, s * (z + end * half + inset / 2), tip + 254.5, 12 - inset, 5)
     }
   }
 }
@@ -248,13 +284,18 @@ buildings.push(...backHalls, ...diningHalls)
 for (const hall of diningHalls) landmarks.push({ name: hall.name, x: -13, z: hall.z, heading: Math.PI / 2 })
 for (const { name, z } of fieldLinks) landmarks.push({ name, z, x: spineRoad.x, heading: -Math.PI / 2 })
 landmarks.push(roseWalk)
+landmarks.push(
+  { name: '西楼海棠庭院', x: -265, z: -157, heading: Math.PI / 2 },
+  { name: '临街校道', x: -266, z: -14.5, heading: Math.PI / 2 },
+  { name: '体育馆前路', x: -189, z: -161.5, heading: Math.PI / 2 },
+)
 // Low eastern courtyard, shown separately from the two main quadrangles.
 add(172, -95, 82, 13, 3)
 add(137.5, -72.5, 13, 32, 3)
 add(150, -54.5, 12, 19, 3)
 add(178, -38.5, 76, 13, 3)
 add(205, -57, 21, 24, 1)
-export const gym = { x: -138, z: -195, w: 94, d: 65 }
+export const gym = { x: -138, z: -201, w: 94, d: 64 }
 // Areas distinguishable in the 50 m crops, registered to the street and tracks.
 // The pale stepped surfaces by the east gardens have uncertain heights.
 export const terraces = [
@@ -275,11 +316,12 @@ for (const s of [-1, 1]) {
       gardens.push({ x: side * 21, z: s * z, w: 14, d: 4 })
     }
   }
-  // The inner western courts are paved. The planted pockets face the links.
-  for (const link of westLinks)
+  // The northern links now face the two stone crabapple courtyards.
+  if (s > 0) for (const link of westLinks)
     for (const dz of [-6, 6])
       gardens.push({ x: -248, z: s * (link.door + dz), w: 25, d: 4 })
-  for (const z of [26, 216]) gardens.push({ x: -216, z: s * z, w: 9, d: 8 })
+  if (s < 0) gardens.push({ x: -214.5, z: -28, w: 7.4, d: 4 })
+  for (const z of s > 0 ? [26, 216] : [216]) gardens.push({ x: -216, z: s * z, w: 9, d: 8 })
 }
 for (const x of [94, 112]) {
   for (const z of [-212, -178]) gardens.push({ x, z, w: 12, d: 26 })
@@ -313,6 +355,9 @@ export function inBounds(x: number, z: number) {
   return x >= limits.left && x <= limits.right && z >= limits.north && z <= limits.south
 }
 export function locationName(x: number, z: number) {
+  if (inWestGarden(x, z)) return '西楼海棠庭院'
+  if (x < -207.4 && z > -17 && z < -12 && onNorthRoad(x, z)) return '临街校道'
+  if (x < -150 && x > -201 && z < -158 && z > -165 && onNorthRoad(x, z)) return '体育馆前路'
   if (Math.abs(z - flagCourt.z) <= 6 && x >= -201 && x <= -174) return flagCourt.name
   if (Math.abs(z - roseWalk.z) <= 2.8 && Math.abs(x - roseWalk.x) < 6) return roseWalk.name
   for (const link of fieldLinks)
@@ -348,17 +393,20 @@ export function locationName(x: number, z: number) {
 }
 export function surface(x: number, z: number) {
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
+  if (onNorthRoad(x, z) || (Math.abs(x - spineRoad.x) <= spineRoad.width / 2 && z <= -9 && z >= northRoads[0].n)) return '柏油路'
+  if (inWestGarden(x, z) || onTerrace(x, z)) return '石板路'
   if (clearApproach(x, z, 0)) return '石板路'
   if (onYellowPath(x, z)) return '石板路'
   if (gardens.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2)) return '草地'
   if (bleachers.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.5 && Math.abs(z - b.z) < b.d / 2 + 2))
     return '石板路'
-  if (x >= -190 && x <= -84 && z >= -164 && z <= -153) return '石板路'
+  if (x >= -190 && x <= -84 && z >= -169 && z < -164) return '石板路'
   for (const f of fields) {
     const r = f.w / 2,
       d = Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w) / 2))
     if (d < r) return d > r - f.lanes * 1.12 ? '跑道' : '草地'
   }
+  if (onPitch(x,z)) return '草地'
   if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return '跑道'
   const az = Math.abs(z)
   return az < 12 ||

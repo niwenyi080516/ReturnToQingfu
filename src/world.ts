@@ -25,6 +25,7 @@ import {
   southCourt,
   sideGrade,
   spineRoad,
+  northRoads, onNorthRoad, fenceTrees, fieldRise, terrace, onTerrace, inWestGarden,
   groundLevel,
   southFoot,
   southTrees,
@@ -37,6 +38,8 @@ import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { flowerGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
 import { buildSiteworks } from './siteworks.ts'
+import { buildDrives } from './drives.ts'
+import { treeWells, type TreeSite } from './orchard.ts'
 import { perimeter } from './ironwork.ts'
 import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
@@ -274,6 +277,19 @@ export function campus(scene: T.Scene, editable = false) {
   })
   asphaltMap.wrapS = asphaltMap.wrapT = T.RepeatWrapping
   const asphalt = mat('#ffffff', asphaltMap, { bumpMap: grainBump, bumpScale: 0.02, roughness: 0.88 })
+  // Avoid painting repeated transverse wheel streaks across the north-south lanes.
+  const chip = paint(512,512,c=>{
+    let state=81419
+    const data=c.createImageData(512,512)
+    for (let i=0;i<data.data.length;i+=4) {
+      state = (Math.imul(state,1664525)+1013904223)>>>0
+      const value=67+((state>>>24)&63)+(state%37===0?45:0)
+      data.data.set([value,value+5,value+9,255],i)
+    }
+    c.putImageData(data,0,0)
+  })
+  chip.wrapS=chip.wrapT=T.RepeatWrapping
+  const internalRoad = mat('#ffffff', chip, { bumpMap: grainBump, bumpScale:0.018, roughness:0.9 })
   const roofMap = paint(256, 256, (c) => {
     c.fillStyle = '#254a70'
     c.fillRect(0, 0, 256, 256)
@@ -399,11 +415,15 @@ export function campus(scene: T.Scene, editable = false) {
     box(cream, 0, 0.01, i * 0.93, 10, 0.01, 0.43)
     box(cream, -204, 0.01, i * 0.93, 9, 0.01, 0.43)
   }
-  for (const x of [-273, -204, 79]) sitePlane(paving, x, 0, 8, 492, -0.008)
+  sitePlane(paving, 79, 0, 8, 492, -0.008)
+  for (const x of [-273, -204]) sitePlane(paving, x, 127.25, 8, 237.5, -0.008)
+  for (const {l,r,n,s} of northRoads)
+    sitePlane(internalRoad, (l+r)/2, (n+s)/2, r-l, s-n, 0.018, 7)
   const curbStone = mat('#b4ab96')
   // The western lane is one car wide. Leave pedestrian crossings clear.
   for (const s of [-1, 1]) {
-    sitePlane(asphalt, spineRoad.x, s * 127.5, spineRoad.width, 237, 0.018, 14)
+    const end = s < 0 ? -northRoads[0].s : 246
+    sitePlane(internalRoad, spineRoad.x, s * (end+9)/2, spineRoad.width, end-9, 0.018, 7)
     for (const dx of [-1, 1]) {
       for (const [a, b] of [[28, 78], [86, 153], [161, 233]]) {
         const edge = spineRoad.x + dx * (spineRoad.width / 2 + 0.12)
@@ -412,14 +432,23 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   // Gym forecourt & perimeter connector linking west road, north track, and east road (above track apron corner).
-  pavingAt(-138, -160.6, 114, 5.2, 0.032)
+  pavingAt(-138, -166.9, 104, 4.2, 0.008)
+  const roots: TreeSite[] = []
+  const {granite, updatePlanting} = buildDrives({scene, part, box, block, paint, grain: grainBump, roots,
+    groundCover, editable, section: name => { section = name }})
+  section = '场地与道路'
   for (const bl of bleachers) pavingAt(bl.x, bl.z, bl.w + 5.2, bl.d + 8, 0.004)
   pavingAt(-195.75, flagCourt.z, 8.5, 17, 0.006)
   for (const s of [-1, 1]) {
     sitePlane(paving, 0, s * 133, 146, 212, -0.012)
     pavingAt(-82, s * 19, 394, 20, 0.001)
     for (const z of [82, 157, 237]) {
-      pavingAt(-239, s * z, 80, 6, 0.004)
+      if (s > 0) pavingAt(-239, s * z, 80, 6, 0.004)
+      else if (z < 237) {
+        const link = westLinks.find(l => l.door === z)!
+        const start = link.x + link.w / 2, end = northRoads[2].l
+        pavingAt((start + end) / 2, -z, end - start, 6, 0.004)
+      }
       sitePlane(paving, 16, s * z, 193, 6, 0.004)
     }
     // Paved courtyard connectors from the west dorm U-courts to the x = -204 spine road.
@@ -436,7 +465,8 @@ export function campus(scene: T.Scene, editable = false) {
     ])
       box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
-    for (const x of [-228, -220, -191, -183, 215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
+    for (const x of [-228, -220, -191, -183, 215, 222, 229])
+      if (x > 0 || s > 0) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
     section = s < 0 ? '北区西便门' : '南区西便门'
     for (const px of [-211, -197]) {
@@ -445,9 +475,10 @@ export function campus(scene: T.Scene, editable = false) {
     }
     box(cream, -204, 3.66, s * 9.7, 15.2, 0.52, 1.0, true)
     box(navy, -204, 4.0, s * 9.7, 15.6, 0.18, 1.16)
-    box('#f6e9d4', -213.6, 1.55, s * 13.2, 3.6, 3.1, 3.2, true)
-    box('#52778a', -211.75, 1.65, s * 13.2, 0.12, 1.3, 2.2)
-    roof(-213.6, 3.15, s * 13.2, 4.4, 4.0, 0.72)
+    const lodge = s < 0 ? -22 : 13.2
+    box('#f6e9d4', -213.6, 1.55, lodge, 3.6, 3.1, 3.2, true)
+    box('#52778a', -211.75, 1.65, lodge, 0.12, 1.3, 2.2)
+    roof(-213.6, 3.15, lodge, 4.4, 4.0, 0.72)
     section = '场地与道路'
     // Planted verge follows the edge of the east walk, leaving its full width clear.
     sitePlane(groundCover, 72.5, s * 54, 4.6, 43, 0.012)
@@ -753,7 +784,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   const lamps: number[][] = []
   const kit = courtKit(() => section)
-  const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps })
+  const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots })
   const diningSign = paint(512, 128, (c) => {
     c.fillStyle = '#723128'
     c.fillRect(0, 0, 512, 128)
@@ -905,7 +936,7 @@ export function campus(scene: T.Scene, editable = false) {
       (b.z >= southCourt.back && b.z < 150 && Math.abs(b.x) < 67)
     )
       atGrade(b.x, b.z, () => north.hall(b))
-    else if (backHalls.includes(b)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
+    else if (backHalls.includes(b) || onTerrace(b.x,b.z)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
     else hall(b.x, b.z, b.w, b.d, b.floors)
   })
   // The east parcel is beyond the walking boundary. The curved glazed front and
@@ -1039,19 +1070,23 @@ export function campus(scene: T.Scene, editable = false) {
         [near, s * (z - half)],
         [far, s * (z + half)],
       ]) {
-        for (const dz of [-5.5, -2, 2, 5.5]) {
-          pier(x + 0.3, center + dz, 0.72, 18.72, 0.64)
-          box(cream, x + 0.59, 18.62, center + dz, 0.59, 0.16, 0.73)
+        const inset = s < 0 && z === westCourts[0].z && x === near ? 1.25 : 0
+        if (inset) baseY = terrace.height
+        for (const dz of [-5.5 + inset, -2, 2, 5.5 - inset]) {
+          pier(x + 0.3, center - inset + dz, 0.72, 18.72, 0.64)
+          box(cream, x + 0.59, 18.62, center - inset + dz, 0.59, 0.16, 0.73)
         }
-        box(cream, x + 0.42, 18.88, center, 1.24, 0.26, 12.88)
+        box(cream, x + 0.42, 18.88, center - inset, 1.24, 0.26, 12.88 - 2*inset)
+        baseY = 0
       }
     }
   }
   // Ochre cladding and inset window strips in the photographed courtyard.
   for (const side of [-1, 1]) {
     const edge = heritageGate.z + side * 15
+    baseY = side > 0 ? terrace.height : 0
     const bays = side === -1 ? 11 : 9
-    const pitch = (side === -1 ? 43.5 : 34.5) / bays
+    const pitch = (254.5 + (side === -1 ? westCourts[0].far : westCourts[0].near)) / bays
     for (let j = 0; j < bays; j++) {
       const x = -254.5 + (j + 0.5) * pitch
       if (j === Math.floor(bays * 0.55)) continue // projecting stair bays
@@ -1071,6 +1106,7 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
     box(cream, -254.5 + (pitch * bays) / 2, 18.53, edge - side * 0.51, pitch * bays, 0.18, 0.68)
+    baseY = 0
   }
   const arcade = portico(box, part, ochre)
   const gateSign = paint(2048, 256, (c) => {
@@ -1602,9 +1638,19 @@ export function campus(scene: T.Scene, editable = false) {
     turf.colorSpace = T.NoColorSpace
     const pitch = mat('#ffffff', tex, { bumpMap: turf, bumpScale: 0.018 })
     tracks.set(pitch, f)
-    part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, 0.029, z)
+    part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, z < 0 ? fieldRise : 0.029, z)
     if (z < 0) {
       box('#388780', -114.1, 0.011, z, 8.85, 0.022, 119)
+      // The textured track is the only top face, even from a high aerial camera.
+      const height = fieldRise + 0.04
+      for (const side of [-1, 1]) {
+        const end = new T.PlaneGeometry(w, height).rotateY(side < 0 ? Math.PI : 0)
+        const flank = new T.PlaneGeometry(d, height).rotateY(side * Math.PI / 2)
+        part(end, '#378078', x, fieldRise - height / 2, z + side * d / 2)
+        part(flank, '#378078', x + side * w / 2, fieldRise - height / 2, z)
+      }
+      block(x, z, w, d, fieldRise, -0.05)
+      baseY = fieldRise
       for (const side of [-1, 1]) {
         const cx = x + side * 15,
           cz = z + fd / 2 - 3.4
@@ -1635,6 +1681,7 @@ export function campus(scene: T.Scene, editable = false) {
       block(x, gzBack, 7.36, 0.14, 2.4)
       goalMesh(x, gz0, s)
     }
+    baseY = 0
     // Low trackside guardrail along straight edges with wide open central & end access gaps.
     for (const side of [-1, 1]) {
       const rx = x + side * (w / 2 + 1.0)
@@ -2063,8 +2110,8 @@ export function campus(scene: T.Scene, editable = false) {
     for (const { z: cz } of westCourts) bench(-222, s * (cz - 6.5), s < 0 ? Math.PI : 0)
     for (const x of [-10, 10]) atGrade(x, s * 154.5, () => bench(x, s * 154.5, s < 0 ? 0 : Math.PI))
   }
-  bench(-125, -161.2, Math.PI)
-  bench(-151, -161.2, Math.PI)
+  bench(-125, -167.4, Math.PI)
+  bench(-151, -167.4, Math.PI)
   const lightMap = paint(128, 128, (c) => {
     const glow = c.createRadialGradient(64, 64, 2, 64, 64, 64)
     glow.addColorStop(0, '#fff0c1')
@@ -2142,7 +2189,7 @@ export function campus(scene: T.Scene, editable = false) {
     trashBin(-224.2, s * 36.5)
     trashBin(-224.2, s * 112.5)
   }
-  trashBin(-122.4, -161.2)
+  trashBin(-122.4, -167.45)
   // Glass campus notice boards (校园宣传栏) with colorful poster display texture.
   const posterTex = paint(512, 256, (c) => {
     c.fillStyle = '#f6efe0'
@@ -2182,7 +2229,7 @@ export function campus(scene: T.Scene, editable = false) {
   noticeBoard(18, -40.5, true)
   noticeBoard(-18, 31, false)
   noticeBoard(18, 31, false)
-  noticeBoard(-88, -163.2, true)
+  noticeBoard(-88, -167.1, true)
   // Campus wayfinding signposts (校园指示牌) at key intersections.
   const guideTex = paint(256, 512, (c) => {
     c.fillStyle = '#203f5e'
@@ -2322,6 +2369,9 @@ export function campus(scene: T.Scene, editable = false) {
     sprays.get(key)!.push(...o.matrix.elements, color.r, color.g, color.b)
   }
   function treeClear(x: number, z: number) {
+    if (onNorthRoad(x,z,0.93) || onTerrace(x,z) || inWestGarden(x,z,0.85)) return false
+    if (roots.some(p => Math.abs(x - p.x) < 1.56 && Math.abs(z - p.z) < 1.56)) return false
+    if (Math.abs(x+213.6)<3 && Math.abs(z+22)<2.6) return false
     if (clearApproach(x, z, 2.35)) return false
     if (onYellowPath(x, z, 1.15)) return false
     if (Math.abs(x - spineRoad.x) < spineRoad.width / 2 + 0.5) return false
@@ -2330,7 +2380,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (x === -209 && (Math.abs(z) < 32 || [82, 157].some((lane) => Math.abs(Math.abs(z) - lane) < 4)))
       return false
     if ((x === -209 || x === -194) && Math.abs(z - heritageGate.z) < 9) return false
-    if (Math.abs(x + 204) < 8 && Math.abs(z) < 22) return false
+    if (Math.abs(x + 204) < 8 && Math.abs(z) < 22 && z !== -11.03) return false
     if (Math.abs(x - gym.x) < gym.w / 2 + 1.5 && Math.abs(z - gym.z) < gym.d / 2 + 1.5) return false
     if (fields.some(f => Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w)/2)) < f.w/2 + 1)) return false
     if (terraces.some(t => Math.abs(x - t.x) < t.w/2 && Math.abs(z - t.z) < t.d/2)) return false
@@ -2345,11 +2395,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (!treeClear(x, z)) return
     section = '绿化'
     const bark = '#684936'
-    // Granite tree pit & dark soil collar for trees standing on paved plazas and main avenues.
-    if ((Math.abs(x) < 73 && Math.abs(z) < 75) || Math.abs(z) < 22) {
-      box(graniteMid, x, 0.045, z, 1.46, 0.09, 1.46)
-      box('#4c4034', x, 0.055, z, 1.2, 0.08, 1.2)
-    }
+    roots.push({x,z,y:baseY})
     pole(bark, x, 0, z, h * 0.032, h * 0.78, h * 0.013)
     pole('#dfdcd1', x, 0, z, h * 0.033, 1.04, h * 0.029)
     if (z < 0 && z > -124 && Math.abs(x) < 69) pole('#8e2320', x, 1.038, z, h * 0.0293, 0.13, h * 0.029)
@@ -2497,47 +2543,52 @@ export function campus(scene: T.Scene, editable = false) {
     c.fill()
   })
   label(ax + 1.62, 1.28, az + 3.98, 1, 1, badge)
+  // Layout must not depend on how many branch and leaf samples the renderer uses.
+  let treeSeed = 77
+  const treeRandom = () => (treeSeed = (Math.imul(1664525, treeSeed) + 1013904223) >>> 0) / 4294967296
   for (const s of [-1, 1]) {
     for (const side of [-1, 1]) {
       if (s < 0) {
         for (const x of [21, 26, 32, 40, 46, 52, 58]) {
           for (const z of [-46, -54]) {
             if (Math.abs(x - 36) < 9) continue
-            tree(side * x, z, 4.5 + rand() * 1.7, x !== 52)
+            tree(side * x, z, 4.5 + treeRandom() * 1.7, x !== 52)
           }
         }
-        for (const [x, z] of courtTrees) tree(side * x, z, 5.9 + rand(), true)
+        for (const [x, z] of courtTrees) tree(side * x, z, 5.9 + treeRandom(), true)
       }
       if (s > 0) {
         // Sparse tree pits between the spokes. No continuous hedge inside the gate.
         for (const [x, z] of plazaTrees)
-          tree(side * x, z, 4 + rand() * 2.9, rand() < 0.14)
+          tree(side * x, z, 4 + treeRandom() * 2.9, treeRandom() < 0.14)
       }
       for (const z of s < 0 ? [32, 41, 60, 69] : [41, 60, 69])
-        tree(side * 10.4, s * z, 6.2 + rand(), z === 41 || z === 60)
+        tree(side * 10.4, s * z, 6.2 + treeRandom(), z === 41 || z === 60)
       if (side === 1)
         for (const x of [-209, 84])
           for (let j = 0; j < 12; j++) {
             const z = s * (26 + j * 18)
-            atGrade(x, z, () => tree(x, z, 6.3 + rand() * 3, rand() < 0.25))
+            atGrade(x, z, () => tree(x, z, 6.3 + treeRandom() * 3, treeRandom() < 0.25))
           }
     }
     for (const x of [-260, -237, -214, -191, -168, -145, -122, -99, -76, -53, 53, 76, 99, 122])
-      tree(x, s * 15, 7 + rand() * 2, false)
+      tree(x, s * 15, 7 + treeRandom() * 2, false)
     for (let i = 0; i < 30; i++) {
       const x = i * 14 - 278
-      atGrade(x, s * 244, () => tree(x, s * 244, 7 + rand() * 3, i % 4 === 0))
+      atGrade(x, s * 244, () => tree(x, s * 244, 7 + treeRandom() * 3, i % 4 === 0))
     }
   }
-  for (const x of [144, 151, 158, 170, 177, 184, 196, 203, 210]) tree(x, 24, 5.3 + rand() * 2, false)
-  for (const x of [134, 223]) for (const z of [31, 46, 61, 76, 91, 106]) tree(x, z, 6 + rand() * 2, false)
+  for (const {x,z} of fenceTrees) tree(x, z, 5.7 + treeRandom() * 1.3, false)
+  for (let x=-191; x<-80; x+=10) tree(x, -11.65, 6.4+treeRandom()*1.6, false)
+  for (const x of [144, 151, 158, 170, 177, 184, 196, 203, 210]) tree(x, 24, 5.3 + treeRandom() * 2, false)
+  for (const x of [134, 223]) for (const z of [31, 46, 61, 76, 91, 106]) tree(x, z, 6 + treeRandom() * 2, false)
   for (const dz of [-10.4, 10.4]) tree(heritageGate.x + 3.8, heritageGate.z + dz, 6.5, false)
   for (const x of [-194, -88])
     for (const s of [-1, 1])
-      for (let i = 0; i < 16; i++) tree(x, s * (30 + 13.2 * i), 7.3 + rand() * 1.8, i % 4 === 0)
+      for (let i = 0; i < 16; i++) tree(x, s * (30 + 13.2 * i), 7.3 + treeRandom() * 1.8, i % 4 === 0)
   for (let k = -4; k <= 4; k++) {
     if (Math.abs(k) < 2) continue
-    tree(gx + k * 9.2, -160.7, 5.5 + rand() * 1.2, false)
+    tree(gx + k * 9.2, -166.95, 5.5 + treeRandom() * 1.2, false)
   }
   for (const side of [-1, 1]) {
     for (const [x, z, h] of [
@@ -2560,28 +2611,28 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
   }
-  for (let j = 0; j < 15; j++) tree(-114, -143 + j * 6.6, 5.5 + rand() * 1.6, j % 4 === 0)
+  for (let j = 0; j < 15; j++) tree(-114, -143 + j * 6.6, 5.5 + treeRandom() * 1.6, j % 4 === 0)
   for (const { sign } of campuses) {
     for (const side of [-1, 1]) {
       if (sign < 0) continue
-      for (const [x, z] of southTrees) tree(side * x, z, 5.9 + rand(), true)
+      for (const [x, z] of southTrees) tree(side * x, z, 5.9 + treeRandom(), true)
     }
     // West court aprons are mostly hardscape. Trees concentrate against
     // Longdong Avenue, the field edge and in pockets between the blocks.
     for (const { z, half } of westCourts) if (half > 16)
-      for (const x of [-229, -246]) tree(x, sign * (z + 10), 4.4 + rand(), false)
+      for (const x of [-229, -246]) tree(x, sign * (z + 10), 4.4 + treeRandom(), false)
     for (let i = 0; i < 40; i++) {
       const z = sign * (19 + i * 5.65)
-      tree(-278, z, 7 + rand() * 4, false)
-      if (i % 2) tree(-276.3, z + sign * 2.6, 5.5 + rand() * 2, false)
+      tree(-278, z, 7 + treeRandom() * 4, false)
+      if (i % 2) tree(-276.3, z + sign * 2.6, 5.5 + treeRandom() * 2, false)
     }
-    for (let i = 0; i < 23; i++) tree(119, sign * (107 + i * 5.8), 5 + rand() * 3, false)
+    for (let i = 0; i < 23; i++) tree(119, sign * (107 + i * 5.8), 5 + treeRandom() * 3, false)
     for (let i = 0; i < 17; i++) {
       const z = sign * (113 + i * 7.5)
-      atGrade(85, z, () => tree(85, z, 5 + rand() * 3, i % 6 === 1))
+      atGrade(85, z, () => tree(85, z, 5 + treeRandom() * 3, i % 6 === 1))
     }
     for (let x = -270; x <= -82; x += 6) if (Math.abs(x + 204) > 10)
-      tree(x, sign * 14.5, 4.6 + rand() * 2, false)
+      tree(x, sign * 14.5, 4.6 + treeRandom() * 2, false)
   }
   // Tree groups at the corners of the sport grounds and east garden.
   for (const [cx, cz, nx, nz] of [
@@ -2591,13 +2642,13 @@ export function campus(scene: T.Scene, editable = false) {
     [92,88,1,3], [116,88,1,3], [66,34,2,5], [66,-56,2,5],
   ]) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const x = cx + 4.8 * i + (rand() - .5) * 2, z = cz + 5.4 * j + (rand() - .5) * 2
+      const x = cx + 4.8 * i + (treeRandom() - .5) * 2, z = cz + 5.4 * j + (treeRandom() - .5) * 2
       if (Math.abs(Math.abs(z) - 157) > 3 && Math.abs(Math.abs(z) - 82) > 3)
-        atGrade(x, z, () => tree(x, z, 4.9 + rand() * 3.7, rand() < .08))
+        atGrade(x, z, () => tree(x, z, 4.9 + treeRandom() * 3.7, treeRandom() < .08))
     }
   }
-  for (let i = 0; i < 19; i++) tree(-197.5, -45 - i * 5.8, 6.7 + rand(), false)
-  for (let i = 0; i < 10; i++) tree(-197, 58 + i * 5.8, 5.7 + rand(), false)
+  for (let i = 0; i < 19; i++) tree(-197.5, -45 - i * 5.8, 6.7 + treeRandom(), false)
+  for (let i = 0; i < 10; i++) tree(-197, 58 + i * 5.8, 5.7 + treeRandom(), false)
   // Aerial tree masses outside the walking boundary use the same instanced
   // crowns without close-up leaves. Jitter keeps canopy edges irregular.
   for (const [left,right,near,far,spacing] of [
@@ -2608,17 +2659,18 @@ export function campus(scene: T.Scene, editable = false) {
   ]) {
     for (let x = left; x <= right; x += spacing)
       for (let z = near; z <= far; z += spacing)
-        tree(x + (rand() - .5) * spacing * .78, z + (rand() - .5) * spacing * .78, 5 + rand() * 5.7, rand() < .06)
+        tree(x + (treeRandom() - .5) * spacing * .78, z + (treeRandom() - .5) * spacing * .78, 5 + treeRandom() * 5.7, treeRandom() < .06)
   }
   for (const { x, z, w, d } of gardens) {
     if (Math.abs(x) < 10) continue
     const n = Math.floor(Math.max(w, d) / 6.7)
     for (let k = 0; k < n; k++) {
       const u = (k - (n - 1) / 2) * 6.7
-      atGrade(x, z, () => tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + rand() * 2.7, k % 6 === 2))
+      atGrade(x, z, () => tree(x + (w > d ? u : 0), z + (d > w ? u : 0), 4.3 + treeRandom() * 2.7, k % 6 === 2))
     }
   }
   if (crowns.count > crowns.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
+  treeWells(scene, roots)
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
     for (const data of sprays.values()) {
@@ -2670,6 +2722,10 @@ export function campus(scene: T.Scene, editable = false) {
     stoneFinish(north.grey, finishes, 'brick')
     stoneFinish(plaster, finishes, 'plaster')
     stoneFinish(asphalt, finishes, 'road')
+    stoneFinish(internalRoad, finishes, 'road')
+    pavement.attach(internalRoad)
+    stoneFinish(granite, finishes, 'stone')
+    pavement.attach(granite)
     stoneFinish(ochre, finishes, 'pillar')
     stoneFinish(paving, finishes, 'tile')
     pavement.attach(paving)
@@ -2741,6 +2797,7 @@ export function campus(scene: T.Scene, editable = false) {
   function animate(t: number, eye: T.Vector3) {
     const altitude = eye.y
     fenceDetail(eye, detail.value)
+    updatePlanting(eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
     pavement.waterClock.value = t

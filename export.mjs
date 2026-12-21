@@ -15,7 +15,7 @@ const program = await build({
   import {campus} from './src/world.ts'
   import {heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
-  import {fieldLinks,flagCourt,fieldEdge} from './src/layout.ts'
+  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,northRoads,onNorthRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
   // The web foliage shader is unavailable in DCCs. Use linked, folded leaves
   // with the same sizes, centres, rotation and colours as the game.
@@ -110,6 +110,28 @@ const program = await build({
       {name:'West dorm courtyard entry',from:{x:-204,z:119,heading:-Math.PI/2},steps:1200,ok:p=>p.x<-248&&p.x>-254},
       {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
     ]
+    // Sweep every carriageway in both directions, including the entrances at each end.
+    for(const [i,road] of northRoads.entries()) {
+      const {l,r,n,s}=road
+      const horizontal=r-l>s-n
+      for(const dir of [-1,1]) for(const offset of [-1.5,0,1.5]) {
+        const start=horizontal?l:n,end=horizontal?r:s
+        const from=(dir>0?start:end)+dir*0.5
+        routes.push({name:'North road '+[i,dir,offset],
+          from:horizontal?{x:from,z:(n+s)/2+offset,heading:dir*Math.PI/2}
+                         :{x:(l+r)/2+offset,z:from,heading:dir>0?Math.PI:0},
+          steps:Math.ceil(20*(end-start)),check:p=>{if(p.y!==0)throw Error('Raised road '+i+' '+p.x+' '+p.z)},
+          ok:p=>Math.abs((horizontal?p.x:p.z)-(dir>0?end:start))<0.75})
+      }
+    }
+    for(const g of westGardens) routes.push({name:'Crabapple door '+g.walk,
+      from:{x:-273,z:g.walk,heading:Math.PI/2},steps:945,ok:p=>p.x>g.r-1 && p.x<g.r})
+    routes.push({name:'Terrace ascent',from:{x:-215.3,z:-18.31,heading:-Math.PI/2},
+      steps:950,ok:p=>p.x<-261&&p.y===terrace.height})
+    routes.push({name:'Terrace descent',from:{x:-260,z:-18.31,heading:Math.PI/2},
+      steps:908,ok:p=>p.x>-216&&p.y===0})
+    routes.push({name:'Gym to elevated track',from:{x:-138,z:-161.5,heading:Math.PI},
+      steps:121,ok:p=>p.y===fieldRise&&p.z>-156.5})
     for (const link of fieldLinks) for (const dir of [-1,1]) for (const offset of [-1.95,0,1.95]) {
       const x=dir<0 ? spineRoad.x+2 : fieldEdge-1, z=link.z+offset
       const levels=new Set()
@@ -166,6 +188,20 @@ const program = await build({
     // Test both directions at the former doors and on the bridge centreline.
     // A second, independent ray check catches leftover glass or facade geometry.
     scene.updateMatrixWorld(true)
+    const wells=[]
+    for(const name of ['石材树池与透水箅','草地树池与覆盖土']) {
+      const mesh=scene.getObjectByName(name)
+      for(let j=0;j<mesh.count;j++){
+        const matrix=new T.Matrix4()
+        mesh.getMatrixAt(j,matrix)
+        const p=new T.Vector3().setFromMatrixPosition(matrix)
+        if(onNorthRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
+        if(wells.some(q=>Math.abs(p.x-q.x)<1.54 && Math.abs(p.z-q.z)<1.54))throw Error('Overlapping wells '+p.toArray())
+        wells.push(p)
+      }
+    }
+    for(const {x,z} of [...crabapples,...fenceTrees]) if(!wells.some(p=>Math.hypot(p.x-x,p.z-z)<.01))throw Error('Missing tree well at '+[x,z])
+    console.log('Tree wells',wells.length,'playable',wells.filter(p=>inBounds(p.x,p.z)).length)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
     for(const link of westLinks)for(const s of [-1,1])for(const side of [-1,1]){
@@ -355,6 +391,8 @@ try {
     '北区东侧花架','北区孔子像','北区双水院','北区黄砖林荫路','南区黄砖路','北区门厅与坡道',
     '北区附中老校门',
     '北区西楼连廊',
+    '西楼海棠庭院','临街教学楼台地','体育馆花境与北场路缘','西楼环路与临街树带',
+    '西府海棠花枝1','石材树池与透水箅','草地树池与覆盖土',
     '南区西楼连廊',
     '北区穿楼通道','南区穿楼通道','南区教学楼中庭','南区双水院',
     '北区西便门',

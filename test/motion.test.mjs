@@ -109,7 +109,8 @@ test('north plaza landmark zone and tiered plinth collision', () => {
 })
 test('connected campus landmarks report accurate zones and paved surfaces', () => {
   assert.equal(locationName(-138, -156.5), '体育馆')
-  assert.equal(surface(-138, -156.5), '石板路')
+  assert.equal(surface(-138, -156.5), '草地')
+  assert.equal(surface(-138, -161.5), '柏油路')
   assert.equal(locationName(-204, 0), '校区间道路')
   assert.equal(surface(-204, 0), '石板路')
   assert.equal(locationName(-187.2, 150), '南区运动场')

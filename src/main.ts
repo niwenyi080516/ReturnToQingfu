@@ -4,6 +4,7 @@ import { shots, seconds, compose } from './tour.ts'
 import { film } from './film.ts'
 import {
   bleachers,
+  northRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
   flagCourt,
   fieldLinks,
   fieldEdge,
@@ -85,6 +86,8 @@ if (custom && Object.keys(defaults).every((action) => validCode.test(custom[acti
 }
 let saved = load('position-layout')
 if (saved && !player.restore(saved)) {
+  if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z)) && saved.y === 0)
+    saved = { ...saved, y: yardGrade(saved.x, saved.z) }
   // Only migrate a formerly valid elevation within the rebuilt south precinct.
   if (saved.z > 83 && saved.z <= 245 && Math.abs(saved.x) <= 88 && saved.y >= 0 && saved.y <= 4)
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
@@ -437,11 +440,19 @@ function map() {
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
-  rect(spineRoad.x, 0, spineRoad.width, 492, '#8a939a')
-  for (const x of [-290, 79, -204, -273]) rect(x, 0, 9, 520, '#f9f0dc')
+  rect(spineRoad.x, 127.5, spineRoad.width, 237, '#8a939a')
+  rect(spineRoad.x, (northRoads[0].s-9)/2, spineRoad.width, -9-northRoads[0].s, '#666d76')
+  for (const x of [-290, 79]) rect(x, 0, 9, 520, '#f9f0dc')
+  for (const x of [-204, -273]) rect(x, 127.25, 8, 237.5, '#f9f0dc')
   for (const t of terraces) rect(t.x, t.z, t.w, t.d, '#d1bb99')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
-  rect(-138, -158, 100, 10, '#f5e6ce')
+  for (const {l, r, n, s} of northRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
+  for (const g of westGardens) {
+    rect((g.l+g.r)/2, (g.n+g.s)/2, g.r-g.l, g.s-g.n, '#ebe6db')
+    rect(-247.5, g.bed, 32, 3, '#547852')
+  }
+  for (const p of crabapples) rect(p.x, p.z, 3.4, 3.4, '#c8788a')
+  for (const p of fenceTrees) rect(p.x, p.z, 2.4, 2.4, '#567348')
   rect(-70, 0, 500, 15, '#89918c')
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')

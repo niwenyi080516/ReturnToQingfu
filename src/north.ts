@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, yellowPaths, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
+import type { TreeSite } from './orchard.ts'
 import { carveStatue } from './sage.ts'
 
 type Finish = string | T.Material
 type Parts = {
+  roots: TreeSite[]
   attachPools: (m: T.MeshStandardMaterial, ponds: typeof pools) => void
   place: PlaceKit
   part: (g: T.BufferGeometry, m: Finish, x: number, y: number, z: number) => void
@@ -16,7 +18,7 @@ type Parts = {
   lamps: number[][]
 }
 export function northCampus({
-  attachPools, place, part, box, block, paint, roof, roofMat, lamps,
+  attachPools, place, part, box, block, paint, roof, roofMat, lamps, roots,
 }: Parts) {
   const limestone = '#d7cdbb',
     slate = '#424a4f',
@@ -442,6 +444,7 @@ export function northCampus({
     for (let i = 0; i < count; i++) {
       const u = (((i * 0.61803) % 1) - 0.5) * (w - 0.42),
         v = (((i * 0.4142) % 1) - 0.5) * (d - 0.44)
+      if (Math.hypot(u, v) < 1.12) continue
       const g = new T.IcosahedronGeometry(0.36 + 0.08 * Math.sin(i * 3.45), 1).scale(1.28, 0.83, 1.23)
       part(
         g,
@@ -487,6 +490,7 @@ export function northCampus({
     if (!place('Figure', x, 0, z)) carveStatue(part)
   }
   function pine(x: number, z: number, h: number) {
+    roots.push({ x, z, y: 0 })
     box('#584333', x, h * 0.37, z, 0.26, h * 0.74, 0.26, true)
     for (let i = 0; i < 13; i++) {
       const r = h * (0.168 - i * 0.01)
