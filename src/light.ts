@@ -199,5 +199,11 @@ export function daylight(scene: T.Scene) {
     fog.density = (look.glow > 0.8 ? 0.00315 : 0.00224) / (1 + Math.max(0, p.y - 20) / 64)
     return changed
   }
-  return { select, follow }
+  function shadowSize(size:number) {
+    if (sun.shadow.mapSize.x === size) return
+    sun.shadow.mapSize.set(size,size)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+  }
+  return { select, follow, shadowSize }
 }

@@ -76,7 +76,7 @@ const prefs = {
   fov: 62,
   bob: !reduced,
   light: 1,
-  quality: mobile ? 1 : 2,
+  quality: 1,
   third: true,
   ...load('settings'),
 }
@@ -139,7 +139,8 @@ let footY = 0,
   zoom = 3.65,
   clock = 0,
   saveTimer = 0,
-  showHints = 0
+  showHints = 0,
+  accumulator = 0
 const held = new Set<string>()
 const touch = touchControls(look)
 const hud = el('hud'),
@@ -154,10 +155,11 @@ function resize() {
   const height = rotated ? innerWidth : innerHeight
   camera.aspect = width / height
   const pixelBudget = Math.sqrt(3300000 / Math.max(1, innerWidth * innerHeight))
-  renderer.setPixelRatio(Math.min(pixelBudget, devicePixelRatio, [0.78, 1.15, 1.75][prefs.quality]))
+  renderer.setPixelRatio(Math.min(pixelBudget, devicePixelRatio, [0.78, 1.12, 1.35][prefs.quality]))
   renderer.setSize(width, height, false)
   picture.resize(prefs.quality)
   world.quality(prefs.quality)
+  lighting.shadowSize(prefs.quality === 2 ? 2048 : 1024)
   renderer.shadowMap.enabled = prefs.quality !== 0
   renderer.shadowMap.needsUpdate = true
   camera.updateProjectionMatrix()
@@ -200,6 +202,7 @@ function save() {
   return false
 }
 function resetInput() {
+  accumulator = 0
   held.clear()
   touch.reset()
   player.jumpTime = 0
@@ -268,6 +271,7 @@ function resume() {
   if (mobile && showHints > 10 && !canChat()) toast('左侧摇杆移动，右侧滑动转向')
 }
 function teleport(i: number) {
+  accumulator = 0
   touch.reset()
   player.reset(landmarks[i])
   if (landmarks[i].name.endsWith('地下通道')) player.pitch = -0.32
@@ -359,7 +363,7 @@ function tourFrame(dt: number) {
   hero.root.visible = hero.shadow.visible = false
   picture.focus(compose(camera, shots[shotIndex], elapsed / seconds))
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
-  world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position)
+  if (world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position)) renderer.shadowMap.needsUpdate = true
 }
 function button(name: string, fn: () => void, primary = false) {
   const b = document.createElement('button')
@@ -922,9 +926,11 @@ function showName() {
 }
 function view(dt: number) {
   const p = player
-  footY = T.MathUtils.damp(footY, p.y, p.grounded ? 22 : 55, dt)
+  const point = playing ? p.sample(clamp(accumulator * 120, 0, 1)) : p
+  const groundedFloor = p.grounded ? p.y : p.floor
+  footY = T.MathUtils.damp(footY, point.y, p.grounded ? 24 : 42, dt)
   eye = T.MathUtils.damp(eye, p.seat ? 1.31 : p.crouch ? 1.01 : 1.59, 14, dt)
-  hero.pose(p, clock, dt, footY)
+  hero.pose(p, clock, dt, footY, point, groundedFloor)
   hero.root.visible = true
   const portrait = camera.aspect < 1
   updateNi(p, reduced ? 0 : clock, dialog === 'talk')
@@ -949,7 +955,7 @@ function view(dt: number) {
     const tilt = third ? clamp(p.pitch - 0.086, -1.36, 1.14) : p.pitch
     camera.rotation.set(tilt, -p.heading, 0, 'YXZ')
     camera.getWorldDirection(forward)
-    anchor.set(p.seat?.x ?? p.x, footY + eye, p.seat?.z ?? p.z)
+    anchor.set(p.seat?.x ?? point.x, footY + eye, p.seat?.z ?? point.z)
     if (p.fly) camera.position.copy(p.fly)
     else if (!third) {
       hero.root.visible = false
@@ -969,17 +975,20 @@ function view(dt: number) {
     }
   }
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
-  camera.updateProjectionMatrix()
+  if (camera.fov !== projectedFov || camera.near !== projectedNear) {
+    projectedFov = camera.fov
+    projectedNear = camera.near
+    camera.updateProjectionMatrix()
+  }
   showName()
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
-  world.animate(reduced ? 0 : clock, camera.position)
+  if (world.animate(reduced ? 0 : clock, camera.position)) renderer.shadowMap.needsUpdate = true
 }
-let last = 0,
-  accumulator = 0,
-  lastShadow = -1
+let last = 0, lastHud = -1, projectedFov = NaN, projectedNear = NaN
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (!playing && !touring && dialog !== 'talk' && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
+  const prior = last
   const dt = clamp((now - last) * 0.001, 0, 0.1)
   last = now
   if (playing || dialog === 'talk' || (home && !dialog)) clock += dt
@@ -989,15 +998,16 @@ function frame(now: number) {
       simulate(1 / 120)
       accumulator -= 1 / 120
     }
-    updateHUD()
+    if (clock - lastHud >= .095 || now - prior > 180) {
+      updateHUD()
+      lastHud = clock
+    }
   }
-  if (touring) tourFrame(dt)
-  else view(dt)
-  if (playing && !player.fly && clock - lastShadow > (player.speed || !player.grounded ? 0.05 : 0.4)) {
-    renderer.shadowMap.needsUpdate = true
-    lastShadow = clock
-  }
-  picture.render()
+  if (touring) {
+    projectedFov = NaN
+    tourFrame(dt)
+  } else view(dt)
+  picture.render(!playing)
   el('loading').hidden = true
 }
 showHome()
