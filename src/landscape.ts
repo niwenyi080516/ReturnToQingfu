@@ -2,8 +2,9 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  clearApproach, onNorthRoad, inWestGarden, onTerrace,
+  clearApproach, onRoad, inWestGarden, onTerrace,
 } from './layout.ts'
+import { nearOpening } from './crossings.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
@@ -87,7 +88,8 @@ export function shrubLayout() {
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
-    if (onNorthRoad(x, z, r * 1.16) || inWestGarden(x, z, r) || onTerrace(x, z)) return
+    if (x>82 && x<126 && [20,101,139,195,229].some(v=>Math.abs(Math.abs(z)-v)<1.5+r)) return
+    if (onRoad(x, z, r * 1.16) || nearOpening(x, z, r + 0.65) || inWestGarden(x, z, r) || onTerrace(x, z)) return
     if (clearApproach(x, z, r + 0.48)) return
     if (onYellowPath(x, z, r + 0.24)) return
     if (buildings.some(b => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return

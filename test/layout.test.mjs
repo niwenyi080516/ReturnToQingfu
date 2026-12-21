@@ -90,7 +90,8 @@ test('south approaches line up with the road and never fall below the bank', () 
   for (const {z, name, start, rise, steps, tread, level} of fieldLinks) {
     assert.equal(locationName(spineRoad.x, z), name)
     assert.equal(yardGrade(fieldEdge, z), 0)
-    for (let x = spineRoad.x; x >= fieldEdge; x -= 0.1) assert.equal(surface(x, z), '石板路')
+    assert.equal(surface(spineRoad.x,z), '柏油路')
+    for (let x = spineRoad.x - spineRoad.width / 2 - 0.1; x >= fieldEdge; x -= 0.1) assert.equal(surface(x, z), '石板路')
     const base = yardGrade(spineRoad.x, z)
     for (let i = 1; i <= steps; i++)
       assert.ok(base + i * rise >= yardGrade(-start - i * tread, z))
@@ -152,7 +153,7 @@ test('both single-storey dining halls leave a three-bay entrance court between t
     }
     assert.equal(h.x + h.w / 2, Math.min(...dorms.map((b) => b.x + b.w / 2)))
     for (let x = -66; x < h.x - h.w / 2; x++)
-      for (const offset of [-5, 0, 5]) assert.equal(surface(x, Math.sign(h.z) * 193 + offset), '石板路')
+      for (const offset of [-h.approachHalf, 0, h.approachHalf]) assert.equal(surface(x, h.approachZ + offset), '石板路')
   }
 })
 test('each dorm has a street entrance and an entrance within the three exposed bays', () => {
@@ -224,12 +225,12 @@ test('front arch and twin water gardens stay level above the south dorms', () =>
     assert.equal(basin.bridge, basin.side * 33.25)
   }
   for (const x of [spineRoad.x, 79]) {
-    assert.equal(yardGrade(x, 104), 0)
+    assert.equal(yardGrade(x, 92), 0)
     assert.equal(yardGrade(x, 142), -southCourt.height)
-    for (let z = 108; z < 129; z++) assert(yardGrade(x, z) > yardGrade(x, z + 1))
+    for (let z = 92; z < 129; z++) assert(yardGrade(x, z) > yardGrade(x, z + 1))
   }
   for (const s of [-1, 1])
-    for (let z = 162; z <= 226; z++) assert.equal(surface(-9.5, s * z), '石板路')
+    for (let z = 165; z <= 226; z++) assert.equal(surface(-9.5, s * z), '石板路')
 })
 
 test('marked frontage beds leave the paved strip between planting and walls clear', () => {

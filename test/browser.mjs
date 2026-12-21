@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.0/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.11\.0/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -50,6 +50,10 @@ try {
     '穿过拱廊',
     '蓝顶庭院',
     '跑道尽头',
+    '南区缓坡',
+    '陇原长廊',
+    '广场下行',
+    '后院直路',
     '海棠庭院',
     '海棠映窗',
     '临街校道',
@@ -113,7 +117,7 @@ try {
       return { x: a.left, y: a.top, width: a.width, height: a.height }
     }),
   )
-  assert.equal(markers.length, 31)
+  assert.equal(markers.length, 33)
   for (const [i, a] of markers.entries())
     for (const b of markers.slice(i + 1))
       assert(
@@ -124,6 +128,8 @@ try {
   await page.locator('#loc').getByText('附中老校门').waitFor()
   await key('m')
   for (const site of [
+    '西地下通道',
+    '东地下通道',
     '西楼海棠庭院',
     '临街校道',
     '体育馆前路',
@@ -191,6 +197,10 @@ try {
   console.log('穿过南区连廊', door)
   assert(door.z > 80 && door.z < 92 && Math.abs(door.y - yardGrade(door.x, door.z)) < 0.1)
   for (const [x, z, oldY, expectedX, expected, expectedZ = z] of [
+    [-45, -187, 0, -45, 0, -198.5],
+    [-62.81, 0, -3.84, -62.81, -3.84],
+    [42.11, 0, -3.84, 42.11, -3.84],
+    [79, 104, 0, 79, yardGrade(79,104)],
     [33.25, 123, southCourt.height, 33.25, 0],
     [33.25, 157, 0, 33.25, -southCourt.height],
     [-225, 82, 0, -217.5, 0],

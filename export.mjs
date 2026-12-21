@@ -14,8 +14,9 @@ const program = await build({
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
   import {heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {crossings, axisAt, depth, mouth, portal, treads, passageFloor} from './src/crossings.ts'
   import {Walker,landmarks} from './src/motion.ts'
-  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,northRoads,onNorthRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
+  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,campusRoads,onRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
   // The web foliage shader is unavailable in DCCs. Use linked, folded leaves
   // with the same sizes, centres, rotation and colours as the game.
@@ -111,16 +112,16 @@ const program = await build({
       {name:'Gym entrance step-up',from:{x:-138,z:-158.5,heading:0},steps:360,ok:p=>Math.abs(p.y-0.32)<0.01&&p.z<-161.2},
     ]
     // Sweep every carriageway in both directions, including the entrances at each end.
-    for(const [i,road] of northRoads.entries()) {
+    for(const [i,road] of campusRoads.entries()) {
       const {l,r,n,s}=road
       const horizontal=r-l>s-n
       for(const dir of [-1,1]) for(const offset of [-1.5,0,1.5]) {
         const start=horizontal?l:n,end=horizontal?r:s
         const from=(dir>0?start:end)+dir*0.5
-        routes.push({name:'North road '+[i,dir,offset],
+        routes.push({name:'Campus road '+[i,dir,offset],
           from:horizontal?{x:from,z:(n+s)/2+offset,heading:dir*Math.PI/2}
                          :{x:(l+r)/2+offset,z:from,heading:dir>0?Math.PI:0},
-          steps:Math.ceil(20*(end-start)),check:p=>{if(p.y!==0)throw Error('Raised road '+i+' '+p.x+' '+p.z)},
+          steps:Math.ceil(20*(end-start)),check:p=>{if(Math.abs(p.y-yardGrade(p.x,p.z))>.001)throw Error('Raised road '+i+' '+p.x+' '+p.z)},
           ok:p=>Math.abs((horizontal?p.x:p.z)-(dir>0?end:start))<0.75})
       }
     }
@@ -195,7 +196,7 @@ const program = await build({
         const matrix=new T.Matrix4()
         mesh.getMatrixAt(j,matrix)
         const p=new T.Vector3().setFromMatrixPosition(matrix)
-        if(onNorthRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
+        if(onRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
         if(wells.some(q=>Math.abs(p.x-q.x)<1.54 && Math.abs(p.z-q.z)<1.54))throw Error('Overlapping wells '+p.toArray())
         wells.push(p)
       }
@@ -204,6 +205,32 @@ const program = await build({
     console.log('Tree wells',wells.length,'playable',wells.filter(p=>inBounds(p.x,p.z)).length)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
+    for(const c of crossings) {
+      const x=c.x+c.bend/2
+      const probe=(u,z,from,expected)=>{
+        const ray=new T.Raycaster(new T.Vector3(u,from,z),new T.Vector3(0,-1,0))
+        const hit=ray.intersectObjects(walkableMeshes,false)[0]
+        if(!hit||Math.abs(hit.point.y-expected)>.012)
+          throw Error(c.name+' floor at '+[u,z]+' expected '+expected+' saw '+hit?.point.y+' on '+hit?.object.parent.name)
+      }
+      for(const s of [-1,1]){
+        for(const t of treads)probe(c.x,s*(mouth-t.start-t.length/2),1.8,t.y)
+        const levels=new Set()
+        player.reset({x,z:-s*(mouth+2.45),heading:s>0?Math.PI:0})
+        for(let i=0;i<1140;i++){
+          player.step(1/120,input)
+          const floor=passageFloor(player.x,player.z,player.y)??0
+          if(Math.abs(player.y-floor)>.001||!player.grounded||player.crouch)
+            throw Error('Passage obstruction '+[c.name,player.z,player.y,floor])
+          levels.add(Math.round(player.y*100))
+        }
+        if(player.z*s<mouth+1||levels.size!==25)throw Error(c.name+' incomplete crossing '+[player.z,levels.size])
+      }
+      for(let z=-portal+.1;z<portal;z+=2.4)probe(axisAt(c,z),z,-1,-depth)
+      for(const y of [0,-depth])if(!player.restore({x,y,z:0,pitch:0,heading:0}))
+        throw Error(c.name+' restore failed y='+y)
+    }
+    console.log('Both underpasses: all treads, four crossings, curved floors and surface/underground saves passed')
     for(const link of westLinks)for(const s of [-1,1])for(const side of [-1,1]){
       const face=link.x+side*link.w/2, z=s*link.door
       const ray=new T.Raycaster(new T.Vector3(face+4*side,1.56,z+.55),new T.Vector3(-side,0,0),0,4)
@@ -228,8 +255,8 @@ const program = await build({
         check,ok:p=>p.x>counter-1 && p.x<counter-.5})
       routes.push({name:h.name+' exit',from:{x:counter-2,y,z,heading:-Math.PI/2},steps:2500,
         check,ok:p=>p.x<-60})
-      for(const dz of [-5,5])routes.push({name:h.name+' paved lane '+dz,
-        from:{x:-64,y,z:Math.sign(z)*193+dz,heading:Math.PI/2},steps:1130,check,ok:p=>p.x>-10})
+      for(const dz of [-h.approachHalf,h.approachHalf])routes.push({name:h.name+' paved lane '+dz,
+        from:{x:-64,y,z:h.approachZ+dz,heading:Math.PI/2},steps:1130,check,ok:p=>p.x>-10})
       // Walk up to both recessed windows and across the newly exposed forecourt.
       for(const side of [-1,1]){
         const lane=z+side*(h.d/2-2)
@@ -238,10 +265,11 @@ const program = await build({
         if(!hit||Math.abs(hit.point.x-door)>.4)throw Error('Incorrect dining frontage '+h.name)
         routes.push({name:h.name+' front '+side,from:{x:door-13,y,z:lane,heading:Math.PI/2},steps:310,
           check,ok:p=>p.x>door-.55&&p.x<door-.33})
-        routes.push({name:h.name+' forecourt '+side,from:{x:door-6,y,z:z-7*side,heading:side>0?Math.PI:0},
-          steps:288,check,ok:p=>(p.z-z)*side>6.8})
+        const span=Math.min(7,h.d/2-1.5)
+        routes.push({name:h.name+' forecourt '+side,from:{x:door-9.8,y,z:z-span*side,heading:side>0?Math.PI:0},
+          steps:Math.ceil(span*40)+8,check,ok:p=>(p.z-z)*side>span-.2})
       }
-      const seatZ=z+h.d*.155
+      const seatZ=z+h.d*(h.d<17?.22:.155)
       if(!player.restore({x:door+4,y,z:seatZ,pitch:0,heading:Math.PI/2}))throw Error('Blocked table approach')
       player.interact()
       if(!player.seat||player.y!==y)throw Error('Meal seat unavailable '+h.name)
@@ -321,6 +349,9 @@ const program = await build({
       }
       o.material=new T.MeshStandardMaterial({
         name:m.name,
+        emissive:m.emissive??0,
+        emissiveMap:m.emissiveMap??null,
+        emissiveIntensity:m.emissiveIntensity??1,
         normalMap:m.normalMap??null,
         normalScale:m.normalScale??new T.Vector2(1,1),
         map:m.map,

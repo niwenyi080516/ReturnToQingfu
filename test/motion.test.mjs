@@ -116,5 +116,5 @@ test('connected campus landmarks report accurate zones and paved surfaces', () =
   assert.equal(locationName(-187.2, 150), '南区运动场')
   assert.equal(surface(-187.2, 150), '石板路')
   assert.equal(locationName(0, -162), '北区后院')
-  assert.equal(surface(-204, 119), '石板路')
+  assert.equal(surface(-204, 119), '柏油路')
 })

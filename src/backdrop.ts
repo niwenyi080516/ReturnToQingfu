@@ -59,11 +59,23 @@ export function backdrop(scene: T.Scene) {
   farmland.wrapS = farmland.wrapT = T.RepeatWrapping
   farmland.anisotropy = 8
   farmland.repeat.set(4, 4)
+  // Keep the fields at grade outside the campus. The central cutout leaves
+  // the lower yard and both underground corridors free of backdrop geometry.
+  const groundMesh = new T.PlaneGeometry(4500,4500,3,3).rotateX(-Math.PI/2)
+  const vertices=groundMesh.getAttribute('position'), uv=groundMesh.getAttribute('uv')
+  for(let i=0;i<vertices.count;i++){
+    const x=[-2250,-290,245,2250][i%4], z=[-2250,-259,259,2250][Math.floor(i/4)]
+    vertices.setXYZ(i,x,0,z)
+    uv.setXY(i,.5+x/4500,.5-z/4500)
+  }
+  const faces=Array.from(groundMesh.getIndex()!.array)
+  faces.splice(4*6,6)
+  groundMesh.setIndex(faces)
   const landscape = new T.Mesh(
-    new T.PlaneGeometry(4500, 4500).rotateX(-Math.PI / 2),
+    groundMesh,
     new T.MeshStandardMaterial({ map: farmland }),
   )
-  landscape.position.y = -3
+  landscape.position.y = -0.07
   landscape.receiveShadow = true
   scene.add(landscape)
 

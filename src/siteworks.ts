@@ -59,7 +59,7 @@ export function buildSiteworks({ part, box, block, section, paint, grain }: Tool
     }
     deck(street, start, base + 0.024, base - 0.15)
     if (level) deck(crest, runOut, top, -0.1)
-    deck(end, -fieldEdge, 0.03, -0.13)
+    deck(end, -fieldEdge, 0.03, level ? -0.13 : base-0.13)
     // Rounded projecting nose, dark anti-slip inserts and independent stone joints.
     const profile = new T.Shape()
     profile.moveTo(-tread, 0)
@@ -74,7 +74,8 @@ export function buildSiteworks({ part, box, block, section, paint, grain }: Tool
       for (let i = 0; i < steps; i++) {
         const u = (dir > 0 ? start : end) + dir * i * tread
         const x = -u - dir * tread / 2, y = base + (i + 1) * rise
-        box(edge, x, y - 0.192, z, tread, 0.268, width)
+        const bottom = level ? y-.33 : base-.13
+        box(edge,x,(bottom+y-.058)/2,z,tread,y-.058-bottom,width)
         for (let j = -2; j <= 2; j++) {
           const g = cap.clone()
           if (dir < 0) g.rotateY(Math.PI)
@@ -82,7 +83,7 @@ export function buildSiteworks({ part, box, block, section, paint, grain }: Tool
         }
         for (const inset of [0.047, 0.078])
           box('#767876', -u - dir * inset, y + 0.001, z, 0.014, 0.003, width - 0.54)
-        block(x, z, tread, width, y, y - 0.33)
+        block(x, z, tread, width, y, bottom)
       }
     }
     // Drain between asphalt and first riser.

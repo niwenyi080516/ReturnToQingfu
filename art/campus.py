@@ -168,6 +168,20 @@ scene.frame_set(1)
 
 rig = bpy.data.collections.new('光照与机位')
 scene.collection.children.link(rig)
+for label, x, bend in [('西地下通道', -64, 2.38), ('东地下通道', 43.3, -2.38)]:
+    for section in ['北口', '南口', '地下连廊']:
+        assert bpy.data.objects[f'{label} · {section}'].children
+    for i in range(-4, 5):
+        z = 3.3 * i
+        u = x + .5 * bend * (1 + math.cos(math.pi*z/14.5))
+        lamp = bpy.data.lights.new(f'{label} 顶灯 {i+5}', 'AREA')
+        lamp.shape = 'RECTANGLE'
+        lamp.size, lamp.size_y = 2.1, .2
+        lamp.energy = 18
+        lamp.color = (1, .92, .82)
+        fixture = bpy.data.objects.new(lamp.name, lamp)
+        fixture.location = xyz((u, -.84, z))
+        rig.objects.link(fixture)
 sun = bpy.data.objects.new('西南日光', bpy.data.lights.new('阳光', 'SUN'))
 rig.objects.link(sun)
 sun.data.energy = 4.2
@@ -211,6 +225,11 @@ view('09 西墙内路', (-273, 2.64, -231), (-273, 0, -195), 21)
 scene.camera = view('10 海棠庭院', (-267.5, 2.76, -156), (-226, 2.31, -156), 18)
 view('11 临街校道', (-267, 2.85, -14.5), (-231, 0, -14.5), 21)
 view('12 大理石花池', (-265, 2.62, -87.3), (-253.5, 1.73, -95.1), 21)
+view('13 后院直路', (-86, 3.5, -161.5), (-52, .3, -161.5), 22)
+view('14 西通道北口', (-64, 2.25, -32.5), (-64, .47, -19), 23)
+view('15 东通道楼梯', (43.33, 1.7, -26.5), (43.33, -2.4, -17), 20)
+scene.camera = view('16 地下弯道', (-63.6, -2.2, -12.3), (-61.45, -2.4, 0), 20)
+view('17 南区缓坡', (79, 2.65, 92), (79, -1.6, 124), 24)
 for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type == 'VIEW_3D':

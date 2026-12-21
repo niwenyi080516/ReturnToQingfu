@@ -6,6 +6,8 @@ export type Input = { right: number; forward: number; run: boolean; low: boolean
 import { limits, inBounds, yardGrade, groundLevel } from './layout.ts'
 export { landmarks, locationName, surface } from './layout.ts'
 import { landmarks } from './layout.ts'
+import { passageFloor } from './crossings.ts'
+const floorAt = (p: Point) => passageFloor(p.x, p.z, p.y) ?? groundLevel(p.x,p.z)
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const radius = 0.29
 function overlaps(x: number, z: number, b: Block) {
@@ -66,14 +68,14 @@ export class Walker {
     if (
       ![p.x, p.y, p.z, p.heading, p.pitch].every(Number.isFinite) ||
       !inBounds(p.x, p.z) ||
-      p.y < groundLevel(p.x, p.z) - 0.001 ||
+      p.y < floorAt(p) - 0.001 ||
       p.y > 4
     )
       return false
     const under = this.blocks.filter((b) => overlaps(p.x, p.z, b))
     if (
       under.some((b) => b.top > p.y + 0.001 && b.bottom < p.y + 1.79) ||
-      (p.y > groundLevel(p.x, p.z) + 0.001 && !under.some((b) => Math.abs(b.top - p.y) < 0.001))
+      (p.y > floorAt(p) + 0.001 && !under.some((b) => Math.abs(b.top - p.y) < 0.001))
     )
       return false
     this.reset()
@@ -180,7 +182,7 @@ export class Walker {
       this.facing += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt))
       if (this.grounded) this.stride += (this.speed * dt * Math.PI) / stepLength(this.speed, this.crouch)
     }
-    let floor = groundLevel(this.x, this.z),
+    let floor = floorAt(this),
       ceiling = Infinity
     for (const b of blocks)
       if (overlaps(this.x, this.z, b)) {

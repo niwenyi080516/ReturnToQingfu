@@ -1,10 +1,11 @@
 import { backdrop } from './backdrop.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
+import { crossings, axisAt, mouth, nearOpening, passageFloor } from './crossings.ts'
 import { film } from './film.ts'
 import {
   bleachers,
-  northRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
+  campusRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
   flagCourt,
   fieldLinks,
   fieldEdge,
@@ -23,7 +24,6 @@ import {
   pools,
   southPools,
   southTrees,
-  spineRoad,
   passages,
   yardGrade,
   statue,
@@ -86,10 +86,15 @@ if (custom && Object.keys(defaults).every((action) => validCode.test(custom[acti
 }
 let saved = load('position-layout')
 if (saved && !player.restore(saved)) {
+  if (nearOpening(saved.x, saved.z, 0.5) && saved.y === 0)
+    saved = { ...saved, z: Math.sign(saved.z)*(mouth+2.4) }
   if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z)) && saved.y === 0)
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
+  // The former lane along the northern dining room is now inside a dorm.
+  if (saved.y === 0 && saved.z >= -193 && saved.z < -184 && saved.x >= -67 && saved.x <= 72)
+    saved = { ...saved, z: -198.5 }
   // Only migrate a formerly valid elevation within the rebuilt south precinct.
-  if (saved.z > 83 && saved.z <= 245 && Math.abs(saved.x) <= 88 && saved.y >= 0 && saved.y <= 4)
+  if (saved.z > 83 && saved.z <= 245 && Math.abs(saved.x) <= 120 && saved.y >= -2.48 && saved.y <= 4)
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
   // A save made beneath an old open link resumes on the nearer doorstep.
   for (const link of westLinks) {
@@ -235,6 +240,7 @@ function resume() {
 function teleport(i: number) {
   touch.reset()
   player.reset(landmarks[i])
+  if (landmarks[i].name.endsWith('地下通道')) player.pitch = -0.32
   if (landmarks[i].name.endsWith('食堂')) player.pitch = prefs.third ? 0.15 : 0.12
   if (landmarks[i].name === '南区东通道') player.pitch = prefs.third ? 0.19 : 0.31
   if (landmarks[i].name === '北区西通道') player.pitch = 0.11
@@ -440,13 +446,10 @@ function map() {
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
-  rect(spineRoad.x, 127.5, spineRoad.width, 237, '#8a939a')
-  rect(spineRoad.x, (northRoads[0].s-9)/2, spineRoad.width, -9-northRoads[0].s, '#666d76')
-  for (const x of [-290, 79]) rect(x, 0, 9, 520, '#f9f0dc')
-  for (const x of [-204, -273]) rect(x, 127.25, 8, 237.5, '#f9f0dc')
+  rect(-290, 0, 9, 520, '#f9f0dc')
   for (const t of terraces) rect(t.x, t.z, t.w, t.d, '#d1bb99')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
-  for (const {l, r, n, s} of northRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
+  for (const {l, r, n, s} of campusRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
   for (const g of westGardens) {
     rect((g.l+g.r)/2, (g.n+g.s)/2, g.r-g.l, g.s-g.n, '#ebe6db')
     rect(-247.5, g.bed, 32, 3, '#547852')
@@ -454,6 +457,10 @@ function map() {
   for (const p of crabapples) rect(p.x, p.z, 3.4, 3.4, '#c8788a')
   for (const p of fenceTrees) rect(p.x, p.z, 2.4, 2.4, '#567348')
   rect(-70, 0, 500, 15, '#89918c')
+  for (const route of crossings) {
+    for (let z = -24; z <= 24; z += 3) rect(axisAt(route,z), z, 2, 1.8, route.accent)
+    for (const sign of [-1,1]) rect(route.x, sign*20, 5, 11, route.accent)
+  }
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
   for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
   for (const h of diningHalls) rect(h.x, h.z, h.w, h.d, '#b46738')
@@ -532,6 +539,8 @@ function map() {
     南区后院石阶: [-83, 157],
     南区广场石阶: [-85, 82],
     临街蔷薇: [-91, -15],
+    西地下通道: [-49, 3],
+    东地下通道: [54, 0],
     西侧楼群: [-232, 90],
     北区网球场: [-124, -75],
     北区广场: [3, -46],
@@ -732,7 +741,7 @@ function updateHUD() {
   function display(id: string, text: string) {
     if (el(id).textContent !== text) el(id).textContent = text
   }
-  display('loc', locationName(p.x, p.z))
+  display('loc', locationName(p.x, p.z, p.y))
   display(
     'mode',
     player.fly
@@ -784,7 +793,7 @@ function simulate(dt: number) {
   const step = Math.floor(player.stride / Math.PI)
   player.step(dt, input)
   if (!player.fly && (player.landed || Math.floor(player.stride / Math.PI) !== step))
-    audio.play(surface(player.x, player.z), player.landed)
+    audio.play(surface(player.x, player.z, player.y), player.landed)
   saveTimer += dt
   if (saveTimer >= 3) {
     saveTimer = 0
@@ -830,7 +839,9 @@ function view(dt: number) {
       const limit = zoom * armFraction(anchor, end, world.blocks)
       arm = Math.min(limit, T.MathUtils.damp(arm, limit, 10, dt))
       camera.position.copy(anchor).addScaledVector(forward, -arm)
-      camera.position.y = Math.max(yardGrade(camera.position.x, camera.position.z) + 0.16, camera.position.y)
+      const {x, z} = camera.position
+      const floor = passageFloor(x, z, p.y) ?? yardGrade(x, z)
+      camera.position.y = Math.max(floor + 0.16, camera.position.y)
       hero.root.visible = arm > 0.54
     }
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { groundLevel, sideGrade } from './layout.ts'
+import { groundLevel, sideGrade, rearBank } from './layout.ts'
 import type { Block } from './motion.ts'
 
 const V = T.Vector3
@@ -166,7 +166,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
   })
   const boundaries: T.BufferGeometry[] = []
   function span(from: number, to: number, axis: number, alongX: boolean, roadside = false, sloping = false) {
-    const count = sloping ? 6 : Math.round((to - from) / bay), stride = (to - from) / count
+    const count = Math.max(sloping ? 6 : 1, Math.round((to - from) / bay)), stride = (to - from) / count
     const point = (u: number) => new V(alongX ? u : axis, 0, alongX ? axis : u)
     const yaw = alongX ? 0 : -Math.PI / 2
     for (let i = 0; i < count; i++) {
@@ -194,8 +194,8 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     for (const x of [-282, 128]) span(s < 0 ? -248 : 9.7, s < 0 ? -9.7 : 248, x, false)
   }
   span(-282, 128, -248, true)
-  const { inner, outer } = sideGrade
-  const breaks = [-282, -outer, -inner, inner, outer, 128]
+  const { inner, east } = sideGrade
+  const breaks = [-282, -rearBank.outer, -inner, inner, east, 128]
   for (let i = 1; i < breaks.length; i++)
     span(breaks[i - 1], breaks[i], 248, true, false, i === 2 || i === 4)
   parent.add(new T.Mesh(mergeGeometries(boundaries), capStone))
