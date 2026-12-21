@@ -4,6 +4,11 @@ import { plantGeometry } from './planting.ts'
 type Rect = {l: number; r: number; n: number; s: number}
 type Sample = {x: number; y: number; z: number; width: number; depth: number; height: number; variant: number; yaw: number; dx:number; dz:number}
 const tile = .64
+export const openStep = .87
+export const openScale = (openStep + .018) / tile
+export function lawnRadius(quality: number) {
+  return [11, 15, 19][quality]
+}
 
 export function lawnSamples({l,r,n,s}: Rect, grade:(x:number,z:number)=>number): Sample[] {
   const border = .095
@@ -28,9 +33,17 @@ export function lawnSamples({l,r,n,s}: Rect, grade:(x:number,z:number)=>number):
 
 export function lawnKit() {
   const blades=[plantGeometry('Lawn0'),plantGeometry('Lawn1')]
+  const mid=[plantGeometry('LawnMid0'),plantGeometry('LawnMid1')]
   const stats={beds:0,north:0,south:0,openNorth:0,openSouth:0}
   const groups=new Map<string,Sample[]>()
-  const batches: T.InstancedMesh[]=[]
+  type Batch = { mesh:T.InstancedMesh; variant:number; close:boolean }
+  const batches = new Map<string,Batch[]>()
+  const parent = new T.Group()
+  parent.name = 'Campus lawn'
+  const active = new Set<Batch>(), next = new Set<Batch>()
+  const lastEye = new T.Vector3(Infinity, Infinity, Infinity)
+  let lastQuality = -1
+  const cell = 4
   const gust={value:0}, reach={value:24}
   function cover(rect: Rect, y: (x:number,z:number)=>number) {
     if (!blades[0]||!blades[1]) return
@@ -40,7 +53,7 @@ export function lawnKit() {
     for(const s of tiles) put(s)
   }
   function put(s:Sample) {
-    const key=[Math.floor(s.x/9),Math.floor(s.z/9),s.variant].join('/')
+    const key=[Math.floor(s.x/cell),Math.floor(s.z/cell),s.variant].join('/')
     if(!groups.has(key))groups.set(key,[])
     groups.get(key)!.push(s)
     if(s.z<0)stats.north++
@@ -48,14 +61,14 @@ export function lawnKit() {
   }
   function coverExposed(rect:Rect,grade:(x:number,z:number)=>number,clear:(x:number,z:number)=>boolean) {
     if (!blades[0]||!blades[1]) return
-    const step=1.13, margin=.47
+    const step=openStep, margin=.55
     for(let x=rect.l+.65;x<rect.r-.65;x+=step)for(let z=rect.n+.65;z<rect.s-.65;z+=step){
       // With a full-cell margin the blades cannot grow through a street, hard
       // court or doorstep even when the wind nudges them past their pivots.
       if(!clear(x,z)||!clear(x-margin,z-margin)||!clear(x+margin,z-margin)||
         !clear(x-margin,z+margin)||!clear(x+margin,z+margin))continue
       const a=.5+.5*Math.sin(x*17.71+z*.93)
-      put({x,y:grade(x,z)-.012,z,width:1.36,height:.74+.58*a,depth:1.36,
+      put({x,y:grade(x,z)-.012,z,width:openScale,height:.77+.39*a,depth:openScale,
         variant:a<.5?0:1,yaw:a<.29?0:Math.PI,
         dx:(grade(x+.10,z)-grade(x-.10,z))/.2,dz:(grade(x,z+.10)-grade(x,z-.10))/.2})
       if(z<0)stats.openNorth++
@@ -63,9 +76,10 @@ export function lawnKit() {
     }
   }
   function mount(scene:T.Scene,editable:boolean) {
-    const material=new T.MeshStandardMaterial({
-      name:'Folded lawn blades', vertexColors:true, side:T.DoubleSide, roughness:.94,
-    })
+    scene.add(parent)
+    const material=editable
+      ? new T.MeshStandardMaterial({name:'Lawn blades', vertexColors:true, side:T.DoubleSide, roughness:.94})
+      : new T.MeshLambertMaterial({name:'Lawn blades', vertexColors:true, side:T.DoubleSide})
     if (!editable) material.onBeforeCompile=shader=>{
       shader.uniforms.lawnClock=gust
       shader.uniforms.lawnReach=reach
@@ -73,7 +87,7 @@ export function lawnKit() {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec3 grassOrigin=(modelMatrix*instanceMatrix[3]).xyz;
-        float weight=1.0-smoothstep(lawnReach*.72,lawnReach,distance(grassOrigin,cameraPosition));
+        float weight=1.0-smoothstep(lawnReach*.73,lawnReach,distance(grassOrigin,cameraPosition));
         float wave=sin(grassOrigin.x*.64+grassOrigin.z*.38+lawnClock*1.7)
                   +.32*sin(grassOrigin.z*1.81-grassOrigin.x*.7+lawnClock*2.6);
         transformed.x+=wave*transformed.y*.13*weight;
@@ -94,17 +108,47 @@ export function lawnKit() {
       })
       mesh.computeBoundingSphere()
       mesh.receiveShadow=true
-      mesh.visible=editable
-      scene.add(mesh)
-      batches.push(mesh)
+      mesh.matrixAutoUpdate=false
+      if (editable) parent.add(mesh)
+      else {
+        const coords=key.slice(0,key.lastIndexOf('/'))
+        const list=batches.get(coords) ?? []
+        list.push({mesh,variant:tiles[0].variant,close:true})
+        batches.set(coords,list)
+      }
     }
     scene.userData.lawnGeometry=stats
     groups.clear()
   }
   function animate(t:number, eye:T.Vector3, quality:number) {
     gust.value=t
-    reach.value=[15,23,32][quality]
-    for(const mesh of batches)mesh.visible=mesh.boundingSphere!.distanceToPoint(eye)<reach.value+.3
+    if (lastQuality === quality && lastEye.distanceToSquared(eye) < .32 ** 2) return
+    lastEye.copy(eye)
+    lastQuality=quality
+    reach.value=lawnRadius(quality)
+    const near=[4.5,6.1,7.4][quality]
+    const radius=reach.value+1
+    next.clear()
+    if (eye.y < 65) for(let x=Math.floor((eye.x-radius)/cell);x<=Math.floor((eye.x+radius)/cell);x++)
+      for(let z=Math.floor((eye.z-radius)/cell);z<=Math.floor((eye.z+radius)/cell);z++) {
+        for(const batch of batches.get(x+'/'+z) ?? []) {
+          const {mesh,variant}=batch
+          const bound=mesh.boundingSphere!
+          const d2=bound.center.distanceToSquared(eye)
+          if(d2>(radius+bound.radius)**2) continue
+          next.add(batch)
+          const threshold=near+(batch.close?.62:-.62)
+          const close=d2<threshold**2
+          if(batch.close!==close && mid[variant]) {
+            batch.close=close
+            mesh.geometry=(close?blades:mid)[variant]!
+          }
+          if(!active.has(batch)) parent.add(mesh)
+        }
+      }
+    for(const batch of active) if(!next.has(batch)) parent.remove(batch.mesh)
+    active.clear()
+    for(const batch of next) active.add(batch)
   }
   return {cover,coverExposed,mount,animate}
 }

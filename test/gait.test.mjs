@@ -1,3 +1,4 @@
+import { jumpPose } from '../src/gait.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -71,4 +72,15 @@ test('walk to run, landing and a wall stop advance strides only on grounded disp
     const shoe = hero.root.getObjectByName(name)
     assert(Math.abs(shoe.getWorldPosition(new T.Vector3()).z - p.z) < 0.001)
   }
+})
+
+test('jump pose tucks at apex, extends to land and recovers from contact', () => {
+  const launch = jumpPose(.015, 5.2, 3, 10, 0)
+  const apex = jumpPose(.32, .2, 3, 10, 0)
+  const fall = jumpPose(.61, -5.1, 3, 10, 0)
+  assert.ok(launch.blend < .06 && apex.blend === 1)
+  assert.ok(apex.tuck > .9 && fall.tuck < .3 && fall.reach > .9)
+  assert.equal(jumpPose(0,0,3,0,1).impact,0)
+  assert.equal(jumpPose(0,0,3,.055,1).impact,1)
+  assert.equal(jumpPose(0,0,3,.28,1).impact,0)
 })

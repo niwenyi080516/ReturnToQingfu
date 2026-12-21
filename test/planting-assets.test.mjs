@@ -22,7 +22,7 @@ async function model(name) {
 test('Blender plant modules use local pivots, bounded geometry and game-ready attributes', async () => {
   const scene = await model('planting')
   for (const [prefix, count, attribute, maxTriangles] of [
-    ['Flower', 4, 'color', 150], ['Grass', 2, 'color', 60], ['Lawn', 2, 'color', 192], ['Crown', 2, 'uv', 55],
+    ['Flower', 4, 'color', 150], ['Grass', 2, 'color', 60], ['Lawn', 2, 'color', 408], ['LawnMid', 2, 'color', 100], ['Crown', 2, 'uv', 55],
   ]) for (let i = 0; i < count; i++) {
     const part = scene.getObjectByName(prefix + i)
     assert.ok(part?.isMesh)
@@ -34,10 +34,11 @@ test('Blender plant modules use local pivots, bounded geometry and game-ready at
     const box = new Box3().setFromObject(local)
     if (prefix !== 'Crown') assert.ok(box.min.y >= -.001 && box.max.y <= .42)
     else assert.ok(box.min.y < -.5 && box.max.y > .5)
-    if (prefix==='Lawn') {
-      assert.ok(box.max.y>.084 && box.max.y<.13)
+    if (prefix.startsWith('Lawn')) {
+      assert.ok(box.max.y>.12 && box.max.y<.185)
       assert.ok(box.max.x-box.min.x>.5 && box.max.z-box.min.z>.5)
       assert.equal(part.material.transparent,false)
+      assert.ok(part.geometry.index.count / 3 >= (prefix === 'Lawn' ? 390 : 90))
     }
   }
 })

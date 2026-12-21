@@ -75,3 +75,15 @@ export function ankle(phase: number, pace: number, run: number, low: number) {
     pitch,
   }
 }
+
+// A short push-off, a relaxed tuck at the apex and feet reaching for the
+// floor. Landing compression is separate so stepping off a curb also works.
+export function jumpPose(airTime: number, vy: number, speed: number, landingTime: number, force: number) {
+  const blend = ease(airTime / .115)
+  const tuck = ease(airTime / .24) * (1 - .83 * ease((-vy - .5) / 4))
+  const reach = ease((-vy + .4) / 4.5)
+  const travel = ease(speed / 5)
+  const impact = landingTime < .27
+    ? force * ease(landingTime / .055) * (1 - ease((landingTime - .055) / .215)) : 0
+  return { blend, tuck, reach, travel, impact }
+}

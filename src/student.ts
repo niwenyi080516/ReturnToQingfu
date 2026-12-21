@@ -1,7 +1,7 @@
-import { ankle, runWeight, stepScale } from './gait.ts'
+import { ankle, runWeight, stepScale, jumpPose } from './gait.ts'
 import { classmate, yardGrade } from './layout.ts'
 import * as T from 'three'
-import type { Walker } from './motion.ts'
+import type { Point, Walker } from './motion.ts'
 
 function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'PlayerHead') {
   const root = new T.Group()
@@ -55,12 +55,14 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
       }
       return part
     }
+    if (face === 'PlayerHead') mesh.castShadow = false
     const crest=mount('SchoolCrest')
     crest.position.y=-.92
     crest.castShadow=false
     chest.add(crest)
     if (face === 'PlayerHead') {
       const playerHead = mount(face)
+      playerHead.castShadow = false
       playerHead.position.y = -1.56
       head.add(playerHead)
     } else {
@@ -76,10 +78,21 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   }
   limbs[0].shoe.name = 'leftAnkle'
   limbs[1].shoe.name = 'rightAnkle'
-  const shadow = new T.Mesh(
-    new T.CircleGeometry(0.36, 28),
-    new T.MeshBasicMaterial({ color: '#311e30', transparent: true, opacity: 0.24, depthWrite: false }),
-  )
+  const alpha = new Uint8Array(32 * 32)
+  for (let i = 0; i < alpha.length; i++) {
+    const r = Math.hypot((i % 32 - 15.5) / 15.5, (Math.floor(i / 32) - 15.5) / 15.5)
+    alpha[i] = Math.round(255 * (1 - T.MathUtils.smoothstep(r, .12, .98)) ** 2)
+  }
+  const mask = new T.DataTexture(alpha, 32, 32, T.RedFormat)
+  mask.minFilter = mask.magFilter = T.LinearFilter
+  mask.needsUpdate = true
+  const material = new T.MeshBasicMaterial({ color: '#281e29', alphaMap: mask, transparent: true, opacity: .47, depthWrite: false })
+  // Three normally reads green in alphaMap; this single-channel mask is red.
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphamap_fragment>',
+      '#ifdef USE_ALPHAMAP\n diffuseColor.a *= texture2D(alphaMap, vAlphaMapUv).r;\n #endif')
+  }
+  const shadow = new T.Mesh(new T.PlaneGeometry(1.35, 1.06), material)
   shadow.rotation.x = -Math.PI / 2
   scene.add(shadow)
   return { root, hips, chest, head, limbs, shadow }
@@ -116,12 +129,15 @@ export function student(scene: T.Scene, models?: T.Group) {
     low = 0,
     jog = 0,
     turn = 0,
-    previousAngle = 0
-  function pose(p: Walker, t: number, dt: number, footY: number) {
+    previousAngle = 0,
+    airborne = 0,
+    takeoffLead = 1,
+    poseY = 0
+  function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y) {
     const sit = !!p.seat,
-      air = !p.grounded
+      air = !p.grounded && !p.fly && !sit
     const angle = p.seat?.heading ?? p.facing
-    const moving = !air && !sit && !p.fly && p.speed > 0.08
+    const moving = !sit && !p.fly && p.speed > 0.08
     const run = p.crouch ? 0 : runWeight(p.speed)
     const amount = moving ? stepScale(p.speed) * Math.min(1, p.speed / 0.7) : 0
     const delta = angle - previousAngle
@@ -132,15 +148,28 @@ export function student(scene: T.Scene, models?: T.Group) {
     jog = T.MathUtils.damp(jog, run, 15, dt)
     low = T.MathUtils.damp(low, p.crouch ? 1 : 0, 16, dt)
     turn = T.MathUtils.damp(turn, moving ? T.MathUtils.clamp(yawRate * 0.045, -0.18, 0.18) : 0, 12, dt)
+    const jump = jumpPose(air ? p.airTime : 0, p.vy, p.speed, p.landingTime, p.landingForce)
+    // Hold the takeoff foot for the whole jump; the gait phase must not
+    // reassign the lead while the character is in the air.
+    if (air && airborne < .001) takeoffLead = Math.sin(p.stride + .3) < 0 ? -1 : 1
+    airborne = air ? jump.blend : T.MathUtils.damp(airborne, 0, 29, dt)
+    if (sit || p.fly) airborne = 0
+    const inAir = airborne
+    if (air) poseY = jump.tuck
+    const tuck = poseY * inAir
+    const impact = sit || p.fly ? 0 : jump.impact
     root.rotation.y = -angle
-    root.position.set(p.seat?.x ?? p.x, p.seat ? yardGrade(p.seat.x, p.seat.z) : footY, p.seat?.z ?? p.z)
-    shadow.visible = p.grounded && !sit
-    shadow.position.set(p.x, p.y + 0.028, p.z)
+    root.position.set(p.seat?.x ?? point.x, p.seat ? yardGrade(p.seat.x, p.seat.z) : footY, p.seat?.z ?? point.z)
+    const height = Math.max(0, footY - floor)
+    shadow.visible = !sit && !p.fly && height < 2
+    shadow.position.set(point.x, floor + .026, point.z)
+    shadow.scale.setScalar(1 + height * .5)
+    shadow.material.opacity = .48 / (1 + 2 * height)
 
     const cycle = (p.stride / (2 * Math.PI)) % 1
     const swing = -Math.cos(p.stride + 0.09 + 0.39 * jog) * pace
     const transfer = -Math.sin(p.stride + 0.18) * pace
-    const weight = air || sit ? 0 : pace
+    const weight = sit ? 0 : pace * (1 - inAir)
     const strideHeight = T.MathUtils.lerp(
       0.82 - 0.047 * Math.cos(2 * p.stride - 0.19),
       0.812 - 0.063 * Math.cos(2 * p.stride - 1.16),
@@ -149,14 +178,14 @@ export function student(scene: T.Scene, models?: T.Group) {
     const pelvis = T.MathUtils.lerp(0.88, strideHeight, weight)
     hips.position.y = sit
       ? 0.51
-      : T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low)
+      : T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low) - .105 * impact - .029 * tuck
     hips.position.z = low * 0.13
     const left = ankle(cycle, weight, jog, low)
     const right = ankle((cycle + 0.5) % 1, weight, jog, low)
     const sway = transfer * (0.023 - 0.012 * jog)
     chest.position.x = sway
     chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
-    chest.rotation.x = sit ? -0.06 : -0.48 * low - (0.061 + 0.175 * jog) * pace
+    chest.rotation.x = sit ? -0.06 : -0.48 * low - (0.061 + 0.175 * jog) * weight - .15 * impact - (.04 + .13 * jump.travel) * inAir
     chest.rotation.y = -swing * (0.088 + 0.085 * jog)
     chest.rotation.z = -turn * pace - transfer * 0.031
     head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
@@ -178,15 +207,21 @@ export function student(scene: T.Scene, models?: T.Group) {
         T.MathUtils.clamp((length ** 2 - 0.406 ** 2 - 0.394 ** 2) / (2 * 0.406 * 0.394), -1, 1),
       )
       const hip = Math.atan2(reach, drop) + Math.atan2(0.394 * Math.sin(knee), 0.406 + 0.394 * Math.cos(knee))
-      thigh.rotation.x = sit ? 1.57 : air ? 0.57 + 0.35 * s : hip
-      calf.rotation.x = sit ? -1.57 : air ? -0.88 : -knee
-      shoe.rotation.x = air ? 0 : target.pitch - thigh.rotation.x - calf.rotation.x
+      const lead = .5 + .5 * s * takeoffLead
+      const airborneHip = .09 + tuck * (.39 + .28 * lead) + jump.reach * .08
+      const airborneKnee = -.22 - tuck * (.67 + .15 * (1 - lead))
+      thigh.rotation.x = sit ? 1.57 : T.MathUtils.lerp(hip, airborneHip, inAir)
+      calf.rotation.x = sit ? -1.57 : T.MathUtils.lerp(-knee, airborneKnee, inAir)
+      shoe.rotation.x = T.MathUtils.lerp(target.pitch, -.24 * (1 - jump.reach) + .055 * jump.reach, inAir)
+        - thigh.rotation.x - calf.rotation.x
       const drive = -s * swing
-      arm.rotation.z = s * (0.078 + (air ? 0.74 : 0.036 * pace))
-      arm.rotation.x = sit ? 0.29 : air ? -0.48 * s : drive * (0.4 + 0.33 * jog) - 0.11 - 0.205 * jog * pace
+      arm.rotation.z = s * (.078 + .036 * pace + .14 * tuck + .086 * impact)
+      const armSwing = drive * (0.4 + 0.33 * jog) - 0.11 - 0.205 * jog * pace
+      const balance = -.28 - .39 * tuck + .14 * s * takeoffLead * jump.travel + .27 * jump.reach
+      arm.rotation.x = sit ? .29 : T.MathUtils.lerp(armSwing, balance, inAir) - .21 * impact
       forearm.rotation.x = sit
         ? 1.21
-        : 0.23 + (0.24 + 0.86 * jog) * pace + low * 0.63 + drive * (0.12 + 0.17 * jog)
+        : T.MathUtils.lerp(.23 + (.24 + .86 * jog) * pace + low * .63 + drive * (.12 + .17 * jog), .29 + .62 * tuck, inAir) + .21 * impact
     }
   }
   return { root, pose, shadow }

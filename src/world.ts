@@ -436,21 +436,28 @@ export function campus(scene: T.Scene, editable = false) {
   const lawnMesh = lawnKit()
   lawnCover = lawnMesh.cover
   const grass = paint(512, 512, (c) => {
-    c.fillStyle = '#79944d'
+    c.fillStyle = '#667c43'
     c.fillRect(0, 0, 512, 512)
+    const grassTone = ['#9ba75a72','#3649276e','#818e5090','#566a398e','#9c986456','#41593266']
     for (let i = 0; i < 42000; i++) {
-      c.fillStyle = i % 2 ? '#bdd25e59' : '#29301944'
-      c.fillRect(rand() * 512, rand() * 512, 1 + rand() * 2, 1 + rand() * 5)
+      const x=rand()*512, z=rand()*512, w=rand(), h=rand()
+      c.fillStyle=grassTone[i%grassTone.length]
+      // Weave clusters of fine crooked blades rather than disconnected flecks.
+      c.beginPath()
+      c.moveTo(x,z)
+      c.quadraticCurveTo(x+(w-.5)*5,z-1-h*2,x+(w-.5)*7,z-2-h*6)
+      c.lineTo(x+.9+w*1.5,z+.3)
+      c.fill()
     }
   })
   grass.wrapS = grass.wrapT = T.RepeatWrapping
   grass.repeat.set(68, 70)
-  const turfMaterial = mat('#ffffff', grass, { bumpMap: grass, bumpScale: 0.014 })
+  const turfMaterial = mat('#ffffff', grass, { bumpMap: grass, bumpScale: 0.006 })
   lawn.add(turfMaterial)
   sitePlane(turfMaterial, -16, 0, 580, 600, -0.02, 584)
   const gardenTexture = grass.clone()
   gardenTexture.repeat.set(1, 1)
-  const groundCover = mat('#bad388', gardenTexture, { roughness: 0.97 })
+  const groundCover = mat('#dbe4b4', gardenTexture, { roughness: 0.97 })
   lawn.add(groundCover)
   grassySurface=groundCover
   section = '校园绿岛'
@@ -3193,12 +3200,20 @@ export function campus(scene: T.Scene, editable = false) {
     if (bulbs) bulbs.emissiveIntensity = 1.3 + glow * 6
     lampLight.opacity = glow * 0.17
   }
+  const gateSteps = new Map<T.Group, number>()
   function animate(t: number, eye: T.Vector3) {
+    let shadowChanged = false
     const altitude = eye.y
     // Open before either a first-person or trailing camera reaches the track.
     for (const { foldingGate } of gates) {
-      foldingGate.scale.x = .02 + .98 * T.MathUtils.smoothstep(
+      const opened = T.MathUtils.smoothstep(
         Math.max(Math.abs(eye.z - foldingGate.position.z), Math.abs(eye.x) - 5, altitude - 3), 5, 13)
+      foldingGate.scale.x = .02 + .98 * opened
+      const step = Math.round(opened * 5)
+      if (gateSteps.get(foldingGate) !== step) {
+        gateSteps.set(foldingGate, step)
+        shadowChanged = true
+      }
     }
 
     fenceDetail(eye, detail.value)
@@ -3216,7 +3231,7 @@ export function campus(scene: T.Scene, editable = false) {
     for (const cell of leafCells)
       cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
     fall.visible = altitude < 20
-    if (!fall.visible) return
+    if (!fall.visible) return shadowChanged
     for (let i = 0; i < 50; i++) {
       o.position.set(
         5.2 * Math.sin(i * 23) + Math.sin(t + i),
@@ -3229,6 +3244,7 @@ export function campus(scene: T.Scene, editable = false) {
       fall.setMatrixAt(i, o.matrix)
     }
     fall.instanceMatrix.needsUpdate = true
+    return shadowChanged
   }
   function quality(level: number) {
     detail.value = level

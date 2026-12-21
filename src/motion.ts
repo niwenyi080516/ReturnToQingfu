@@ -10,6 +10,36 @@ import { passageFloor } from './crossings.ts'
 const floorAt = (p: Point) => passageFloor(p.x, p.z, p.y) ?? groundLevel(p.x,p.z)
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const radius = 0.29
+const cellSize = 8
+const cellAt = (v: number) => Math.floor(v / cellSize)
+// Immutable block arrays are shared by the camera and walker. Buckets retain
+// authored order; order matters for the existing stair/wall resolution.
+const indexes = new WeakMap<Block[], Map<number, Map<number, number[]>>>()
+export function nearbyBlocks(blocks: Block[], left: number, right: number, north: number, south: number) {
+  let index = indexes.get(blocks)
+  if (!index) {
+    index = new Map()
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i]
+      for (let x = cellAt(b.x - b.w / 2); x <= cellAt(b.x + b.w / 2); x++) {
+        let row = index.get(x)
+        if (!row) index.set(x, row = new Map())
+        for (let z = cellAt(b.z - b.d / 2); z <= cellAt(b.z + b.d / 2); z++) {
+          let cell = row.get(z)
+          if (!cell) row.set(z, cell = [])
+          cell.push(i)
+        }
+      }
+    }
+    indexes.set(blocks, index)
+  }
+  const x = cellAt(left), z = cellAt(north), r = cellAt(right), s = cellAt(south)
+  if (x === r && z === s) return (index.get(x)?.get(z) ?? []).map(i => blocks[i])
+  const ids = new Set<number>()
+  for (let i = x; i <= r; i++) for (let j = z; j <= s; j++)
+    for (const id of index.get(i)?.get(j) ?? []) ids.add(id)
+  return [...ids].sort((a, b) => a - b).map(i => blocks[i])
+}
 function overlaps(x: number, z: number, b: Block) {
   const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2),
     dz = Math.max(0, Math.abs(z - b.z) - b.d / 2)
@@ -34,6 +64,19 @@ export class Walker {
   jumpTime = 0
   grace = 0.09
   landed = false
+  floor = 0
+  airTime = 0
+  landingTime = 1
+  landingForce = 0
+  private previous: Point | null = null
+  sample(alpha: number) {
+    const p = this.previous
+    return !p || this.fly || this.seat ? this : {
+      x: p.x + (this.x - p.x) * alpha,
+      y: p.y + (this.y - p.y) * alpha,
+      z: p.z + (this.z - p.z) * alpha,
+    }
+  }
   blocks: Block[]
   seats: Seat[]
   private originalView = { heading: 0, pitch: 0 }
@@ -87,6 +130,7 @@ export class Walker {
     return true
   }
   interact() {
+    this.previous = null
     if (this.seat) {
       this.seat = null
       return
@@ -100,6 +144,7 @@ export class Walker {
     this.vx = this.vz = this.speed = this.jumpTime = 0
   }
   toggleFlight() {
+    this.previous = null
     this.seat = null
     if (this.fly) {
       this.fly = null
@@ -130,7 +175,10 @@ export class Walker {
       return
     }
     if (this.seat) return
-    const blocks = this.blocks.filter(
+    const wasGrounded = this.grounded
+    this.previous = { x: this.x, y: this.y, z: this.z }
+    this.landingTime += dt
+    const blocks = nearbyBlocks(this.blocks, this.x - 1, this.x + 1, this.z - 1, this.z + 1).filter(
       (b) => Math.abs(this.x - b.x) < b.w / 2 + 1 && Math.abs(this.z - b.z) < b.d / 2 + 1,
     )
     this.crouch =
@@ -189,6 +237,7 @@ export class Walker {
         if (b.top <= this.y + 0.0001) floor = Math.max(floor, b.top)
         if (b.bottom >= this.y + this.height) ceiling = Math.min(ceiling, b.bottom - this.height)
       }
+    this.floor = floor
     this.vy -= 16 * dt
     this.y += this.vy * dt
     if (this.y > ceiling) {
@@ -197,17 +246,23 @@ export class Walker {
     }
     if (this.y <= floor || (this.grounded && this.y - floor <= 0.225)) {
       this.landed = this.vy < -3
+      if (!wasGrounded && this.vy < -1.3) {
+        this.landingForce = clamp(-this.vy / 5.5, 0, 1)
+        this.landingTime = 0
+      }
       this.y = floor
       this.vy = 0
       this.grounded = true
     } else this.grounded = false
+    this.airTime = this.grounded ? 0 : this.airTime + dt
   }
 }
 
 // Shorten the third-person camera arm against padded scene obstacles.
 export function armFraction(a: Point, b: Point, blocks: Block[]) {
   let fraction = 1
-  for (const box of blocks) {
+  for (const box of nearbyBlocks(blocks, Math.min(a.x, b.x) - .13, Math.max(a.x, b.x) + .13,
+    Math.min(a.z, b.z) - .13, Math.max(a.z, b.z) + .13)) {
     let start = 0,
       end = fraction
     for (const k of ['x', 'y', 'z'] as const) {

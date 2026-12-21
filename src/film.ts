@@ -127,9 +127,12 @@ export function film(
     pong.setSize(ping.width, ping.height)
     composite.uniforms.pixel.value.set(1 / width, 1 / height)
   }
-  function render() {
-    pavement.update(renderer, scene, camera, enabled)
-    if (!enabled) return renderer.render(scene, camera)
+  function render(cinematic = true) {
+    // Exploration is one scene pass, even with the Film preset selected.
+    // Full HDR, depth effects and reflections are kept for photos and tours.
+    const effects = enabled && cinematic
+    pavement.update(renderer, scene, camera, effects)
+    if (!effects) return renderer.render(scene, camera)
     renderer.setRenderTarget(hdr)
     renderer.render(scene, camera)
     quad.material = blur

@@ -102,26 +102,35 @@ for variant in range(2):
               ('344927','607340','a1aa64') if i%3==0 else ('334d29','607e3b','8da84f'),-.52)
     finish('Grass'+str(variant),1.5+variant*.35,True,True)
 
-# Low, closely mown lawn modules. Each tile contains folded three-dimensional
-# blades in several directions, not an alpha card or a flat grass decal.
+# Nested lawn LODs. The 10x10 base remains in both meshes; a second jittered
+# layer fills the conspicuous gaps at eye level. Narrow curved ribbons with
+# self-darkened roots are opaque geometry, not alpha cards.
 for variant in range(2):
-    rng = Random(671 + variant)
-    for j in range(64):
-        a = rng.uniform(0, tau)
-        x = ((j % 8 + rng.uniform(.08,.92))/8-.5)*.62
-        y = ((j // 8 + rng.uniform(.08,.92))/8-.5)*.62
-        h = (.027+.077*rng.random()**1.52) * (1+.14*variant)
-        bend = rng.uniform(.012,.042)
-        width = rng.uniform(.005,.013)
-        dx,dy = cos(a),sin(a)
-        shade = rng.choice(['73864a','829553','6f8a40','9ca958','607a43','557746'])
-        a0=point(x+dy*width,y-dx*width,0,'46582e')
-        a1=point(x-dy*width,y+dx*width,0,'526736')
-        mid=point(x+dx*bend*.34,y+dy*bend*.34,h*.55,shade)
-        edge=point(x+dx*bend*.52-dy*width*.75,y+dy*bend*.52+dx*width*.75,h*.57,shade)
-        tip=point(x+dx*bend,y+dy*bend,h,shade)
-        face(a0,a1,mid);face(a1,edge,mid);face(mid,edge,tip)
-    finish('Lawn'+str(variant),5.7+variant*.76,True,True)
+    for close in [False, True]:
+        rng = Random(671 + variant)
+        for j in range(240 if close else 100):
+            a = rng.uniform(0, tau)
+            k, cols, rows = (j, 10, 10) if j < 100 else (j-100, 14, 10)
+            x = ((k % cols + rng.uniform(.06,.94))/cols-.5)*.637
+            y = ((k // cols + rng.uniform(.06,.94))/rows-.5)*.637
+            h = (.043+.115*rng.random()**1.7) * (1+.12*variant)
+            bend = rng.uniform(.014,.067)
+            width = rng.uniform(.0035,.0088) * (1 if close else 1.15)
+            dx,dy = cos(a),sin(a)
+            base, mid, tip = rng.choice([
+                ('34482a','658045','809854'),('3b4c2b','73874a','92a063'),
+                ('34492a','5d773e','849452'),('3b502c','6b844d','89a367'),
+                ('414d2d','778249','9aa36b'),('3b4b2d','657a42','8f9a5c')])
+            a0=point(x+dy*width,y-dx*width,0,base)
+            a1=point(x-dy*width,y+dx*width,0,base)
+            end=point(x+dx*bend,y+dy*bend,h,tip)
+            if close and j%3 == 0:
+                b0=point(x+dx*bend*.28+dy*width*.85,y+dy*bend*.28-dx*width*.85,h*.58,mid)
+                b1=point(x+dx*bend*.28-dy*width*.65,y+dy*bend*.28+dx*width*.65,h*.64,mid)
+                face(a0,a1,b0);face(a1,b1,b0);face(b0,b1,end)
+            else:
+                face(a0,a1,end)
+        finish(('Lawn' if close else 'LawnMid')+str(variant),5.7+variant*.76+(0 if close else .38),True,True)
 
 # Arched, intersecting sprays: the game supplies its alpha-cutout foliage
 # atlas. The UVs and asymmetrical surfaces come from this Blender asset.
