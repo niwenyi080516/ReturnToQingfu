@@ -115,12 +115,14 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
 export function classrooms(material: T.MeshStandardMaterial, glow: Strength, quality: Strength) {
   material.onBeforeCompile = (shader) => {
     project(shader)
+    shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
     shader.uniforms.windowGlow = glow
     shader.uniforms.yard = yard
     shader.uniforms.detail = quality
     shader.fragmentShader =
       `
     ${gradeShader}
+    ${renderCoat}
     uniform float windowGlow,detail;
     float randomBay(vec2 key) {
       vec3 q=fract(key.xyx*vec3(.137,.259,.197));
@@ -147,6 +149,12 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       diffuseColor.rgb*=mix(.68,1.,ao)*(.96+.07*room)*mix(.64,1.,smoothstep(.5,2.65,localHeight(vSite)));
       vec2 uv=vec2(pane.x,1.-pane.y)*512.;
       float inFrame=edgeBand(uv.x-256.,202.,pixel.x*256.)*edgeBand(uv.y-197.,144.,pixel.y*256.);
+      vec4 coat=sandFinish(vec2(dot(tangentX,vSite),vSite.y),detail);
+      float masonry=(1.-inFrame)*(1.-abs(vFace.y));
+      float drip=smoothstep(.66,.81,pane.y)*(1.-smoothstep(.81,.95,pane.y));
+      diffuseColor.rgb*=1.+masonry*(coat.z-.065*drip*ao);
+      roughnessFactor=mix(roughnessFactor,clamp(.91-.19*coat.w,.76,.99),masonry);
+      normal=normalize(normal+mat3(viewMatrix)*(tangentX*coat.x+vec3(0.,coat.y,0.))*masonry);
       float mullion=edgeBand(mod(uv.x-57.+49.,98.)-49.,4.8,pixel.x*230.);
       float transom=edgeBand(uv.y-142.,4.8,pixel.y*230.);
       float glass=inFrame*(1.-max(mullion,transom))*smoothstep(.04,.16,metalnessFactor);
@@ -228,7 +236,7 @@ export function siteLight(blocks: Block[], lamps: number[][]) {
   return atlas
 }
 
-// One seamless relief map, shared by all finishes. RG encodes height slopes,
+// Seamless relief for organic and painted finishes. RG encodes height slopes,
 // B irregular mineral clusters and A the fine aggregate. Mips filter subpixel grit.
 function reliefMap() {
   const n = 256,
@@ -252,6 +260,47 @@ function reliefMap() {
       pixels[k + 2] = 255 * (0.48 * at(x, y) + 0.13 * (u + v + a + b))
       pixels[k + 3] = 255 * at(x, y)
     }
+  return packedRelief(pixels, n)
+}
+
+// Rasterize irregular chips and small voids once. Wrap the height field before
+// taking derivatives so that normals match at tile edges, including in the mips.
+function aggregateMap() {
+  const n = 512
+  let seed = 24917
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const index = (x: number, y: number) => (x & (n - 1)) + n * (y & (n - 1))
+  const heights = Float32Array.from({length:n*n}, () => .24 + random() * .32)
+  const tones = new Float32Array(n*n).fill(.44)
+  for (let i = 0; i < 48000; i++) {
+    const cx = random()*n, cy = random()*n, pit = random() < .14
+    const r = .72 + random() ** 3 * (pit ? 1.1 : 2.95)
+    const slant = random() - .5, aspect = 1 + random() * .9
+    const height = pit ? -.36 : .12 + .38 * random()
+    const tint = pit ? .08 : .24 + .74 * random()
+    for (let y = Math.floor(cy-r); y <= cy+r; y++)
+      for (let x = Math.floor(cx-r*1.5); x <= cx+r*1.5; x++) {
+        const dy = (y-cy)/r, dx = (x-cx)/r+slant*dy
+        const k = index(x,y)
+        const shape = 1 - dx*dx - aspect*dy*dy + .4*(heights[k]-.5)
+        if (shape <= 0) continue
+        const weight = Math.min(1,shape*1.7)
+        heights[k] += (.38 + height - heights[k]) * weight * .82
+        tones[k] += (tint - tones[k]) * weight
+      }
+  }
+  const pixels = new Uint8ClampedArray(n*n*4)
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    const k = index(x,y)
+    pixels[4*k] = 128 + 196*(heights[index(x-1,y)] - heights[index(x+1,y)])
+    pixels[4*k+1] = 128 + 196*(heights[index(x,y-1)] - heights[index(x,y+1)])
+    pixels[4*k+2] = 255*heights[k]
+    pixels[4*k+3] = 255*tones[k]
+  }
+  return packedRelief(new Uint8Array(pixels.buffer), n)
+}
+
+function packedRelief(pixels: Uint8Array, n: number) {
   const map = new T.DataTexture(pixels, n, n)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.generateMipmaps = true
@@ -262,6 +311,20 @@ function reliefMap() {
   return map
 }
 let relief: T.DataTexture | undefined
+let aggregate: T.DataTexture | undefined
+
+// Use metres instead of facade UVs so sand grain size survives resizing a bay.
+const renderCoat = `
+  uniform sampler2D aggregate;
+  vec4 sandFinish(vec2 coord, float quality) {
+    if (quality < .5) return vec4(0.);
+    vec4 fine = texture2D(aggregate,coord*.86)-.5;
+    vec4 coarse = texture2D(aggregate,coord*.237)-.5;
+    vec2 slope = fine.rg*.86 + coarse.rg*.32;
+    float tone = dot(fine.ba,vec2(.51,.39)) + dot(coarse.ba,vec2(.18,.14));
+    return vec4(slope,tone,fine.b);
+  }
+`
 
 export function stoneFinish(
   material: T.MeshStandardMaterial,
@@ -300,6 +363,8 @@ export function stoneFinish(
     project(shader)
     shader.uniforms.lightField = { value: atlas }
     shader.uniforms.lampPower = glow
+    if (['road','tile','stone','pillar','plaster','brick'].includes(kind))
+      shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
     shader.uniforms.relief = { value: (relief ??= reliefMap()) }
     shader.uniforms.halls = halls
     shader.uniforms.yard = yard
@@ -312,6 +377,7 @@ export function stoneFinish(
       surface +
       `
       uniform sampler2D lightField,relief;
+      ${renderCoat}
       ${gradeShader}
       uniform vec4 halls[2];
       uniform float detail;
@@ -348,6 +414,7 @@ export function stoneFinish(
       if(detail>.5) grit=texture2D(relief,uvFine)-.5;
       if(detail>1.5) cluster=texture2D(relief,p*.085).b-.5;
       float speckle=grit.a*.9+cluster*.82;
+      vec4 coating=vec4(0.);
       float reliefDepth=.115;
       float variation=.91+.17*grain;
       #if SURFACE == 2 || SURFACE == 4
@@ -355,24 +422,41 @@ export function stoneFinish(
         reliefDepth=.38;
         diffuseColor.rgb*=mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain);
       #elif SURFACE == 1 || SURFACE == 0 || SURFACE == 11
-        variation=.72+.44*grain+.33*speckle;
-        reliefDepth=.21;
+        variation=.79+.37*grain+.14*speckle;
+        reliefDepth=.10;
+        #if SURFACE != 0
+          coating=sandFinish(p,detail)*.54;
+          variation+=coating.z;
+        #endif
         #if SURFACE == 1
           vec2 grid=vec2(p.x+mod(floor(p.y*1.5),2.)*.5,p.y*1.5);
           float slab=seedValue(floor(grid))-.5;
-          variation+=.23*slab;
+          variation+=.145*slab;
           diffuseColor.rgb*=vec3(1.+slab*.05,1.,1.-slab*.105);
           vec2 dist=abs(fract(grid)-.5);
           vec2 aa=clamp(fwidth(p)*vec2(.55,.82),vec2(.001),vec2(.24));
           vec2 seam=smoothstep(.483-aa,.497+aa,dist);
-          variation*=1.-.25*max(seam.x,seam.y)*(1.-smoothstep(.04,.18,max(aa.x,aa.y)));
+          float visible=1.-smoothstep(.04,.18,max(aa.x,aa.y));
+          variation*=1.-.26*max(seam.x,seam.y)*visible;
+          coating.xy+=sign(fract(grid)-.5)*seam*(1.-seam)*visible*.65;
         #elif SURFACE == 0
-          variation+=.4*speckle;
-          reliefDepth=.35;
+          // Dark binder with mineral flecks and broader patches of worn tar.
+          vec4 chips=vec4(0.), stones=vec4(0.);
+          if(detail>.5) {
+            chips=texture2D(aggregate,p*.48)-.5;
+            stones=texture2D(aggregate,p*.164)-.5;
+          }
+          coating.xy=chips.rg*.69+stones.rg*.31;
+          coating.w=chips.b*.8+stones.b*.4;
+          float tar=smoothstep(.48,.86,grain+.16*field(p*3.7));
+          variation=.92+.23*grain-.11*tar+.07*speckle;
+          variation+=dot(chips.ba,vec2(.33,.74))+dot(stones.ba,vec2(.13,.27));
+          diffuseColor.rgb*=mix(vec3(1.03,1.,.96),vec3(.96,.98,1.02),tar);
+          reliefDepth=.07;
         #endif
       #elif SURFACE == 3 || SURFACE == 5
         float layer=field(p*vec2(.5,4.)+grain*2.);
-        variation=.71+.27*grain+.24*layer+.29*speckle;
+        variation=.78+.23*grain+.17*layer+.09*speckle;
         variation-=.12*field(p*vec2(6.,.22))*smoothstep(.75,.98,layer);
         variation*=mix(.58,1.,smoothstep(-.04,.66+grain*.31,elevation));
         #if SURFACE == 3
@@ -397,7 +481,17 @@ export function stoneFinish(
           diffuseColor.rgb=mix(diffuseColor.rgb*1.45,vec3(.076,.112,.097),patina);
         }
       #elif SURFACE == 10
-        variation=.75+.3*grain+.18*speckle;
+        variation=.86+.28*grain;
+      #endif
+      #if SURFACE == 3 || SURFACE == 5 || SURFACE == 10
+        coating=sandFinish(p,detail);
+        #if SURFACE == 3
+          coating*=.52;
+        #endif
+        float streaks=field(p*vec2(10.,.38)+grain);
+        float splash=1.-smoothstep(.04,.48+.29*streaks,elevation);
+        variation*=1.+coating.z-.075*(streaks-.45)-.14*splash;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.92,.88),splash);
       #endif
       diffuseColor.rgb*=variation;
       #if SURFACE == 4
@@ -432,14 +526,19 @@ export function stoneFinish(
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+.32*(grain-.5)+.21*speckle,.13,.99);`,
+        #if SURFACE == 0 || SURFACE == 5 || SURFACE == 10
+          roughnessFactor=clamp(.89+.16*(grain-.5)-.25*coating.w,.69,.99);
+        #else
+          roughnessFactor=clamp(roughnessFactor+.32*(grain-.5)+.21*speckle,.13,.99);
+        #endif`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
+          grit.rg=grit.rg*reliefDepth+coating.xy;
           vec3 slope=abs(vFace.y)>.6?vec3(grit.r,0.,grit.g):
             (abs(vFace.x)>.6?vec3(0.,grit.g,grit.r):vec3(grit.r,grit.g,0.));
-          normal=normalize(normal+mat3(viewMatrix)*slope*reliefDepth);`,
+          normal=normalize(normal+mat3(viewMatrix)*slope);`,
         )
   }
 }

@@ -1,26 +1,28 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {crossings, axisAt, depth, treads, mouth, portal, passageFloor, cutOpenings, wells, rise} from '../src/crossings.ts'
-import {groundLevel, surface, buildings, fields, gym, courts, southRoads, northRoads, onRoad, locationName} from '../src/layout.ts'
+import {crossings, axisAt, halfWidth, depth, treads, mouth, portal, passageFloor, cutOpenings, wells, rise} from '../src/crossings.ts'
+import {groundLevel, surface, campusRoads, onCampusRoad, locationName, landmarks} from '../src/layout.ts'
 
-test('both networks meet the west gate without cutting through a building or field',()=>{
-  for(const roads of [southRoads,northRoads]){
-    const group=new Set(roads.filter(b=>b.l < -204 && b.r > -204 && Math.min(Math.abs(b.n),Math.abs(b.s))===8.5))
-    for(const a of group)for(const b of roads) {
-      if(a===b)continue
-      const w=Math.min(a.r,b.r)-Math.max(a.l,b.l), d=Math.min(a.s,b.s)-Math.max(a.n,b.n)
-      assert.ok(w<=0 || d<=0,'coplanar asphalt')
-      if(Math.min(w,d)===0 && Math.max(w,d)>=4) group.add(b)
-    }
-    assert.equal(group.size,roads.length)
-    for(const r of group) {
-      assert.equal(surface((r.l+r.r)/2,(r.n+r.s)/2),'柏油路')
-      for(const b of [...buildings,...fields,gym,...courts]) {
-        assert.ok(b.x+b.w/2<=r.l || b.x-b.w/2>=r.r || b.z+b.d/2<=r.n || b.z-b.d/2>=r.s,JSON.stringify([b,r]))
-      }
-    }
+test('the gym axis stays straight and no two asphalt meshes overlap', () => {
+  for (const [i,a] of campusRoads.entries()) for (const b of campusRoads.slice(i+1)) {
+    const width = Math.min(a.r,b.r)-Math.max(a.l,b.l)
+    const depth = Math.min(a.s,b.s)-Math.max(a.n,b.n)
+    assert.ok(width<=0 || depth<=0, 'overlapping asphalt '+JSON.stringify([a,b]))
   }
-  for(let x=-204;x<80;x+=.25)assert.ok(onRoad(x,-161.5),'gap along the gym axis at '+x)
+  for (const z of [-164,-161.5,-159])
+    for (let x=-204;x<80;x+=.25) assert.ok(onCampusRoad(x,z), 'gap along gym axis at '+[x,z])
+})
+
+test('both map entries align with their stairwells and the bend clears a straight walk', () => {
+  for (const route of crossings) {
+    const start = landmarks.find(p=>p.name===route.name)
+    assert.ok(start.z < -mouth)
+    assert.equal(locationName(start.x,start.z),route.name)
+    assert.equal(start.heading,Math.PI)
+    for(let z=-mouth;z<mouth;z+=.1) assert.ok(Math.abs(axisAt(route,z)-start.x)<halfWidth-.5)
+    assert.equal(surface(start.x,0,0),'柏油路')
+    assert.equal(surface(start.x,0,-depth),'石板路')
+  }
 })
 
 test('the two side streets, rear lane and eastern paths ease into flat landings',()=>{

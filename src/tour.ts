@@ -19,7 +19,7 @@ export const shots: Shot[] = [
     fov: 32,
     light: 0,
   },
-  { name: '校门回望', start: [-9, 1.6, 2], end: [-5, 2.1, -2.5], target: [0, 4.45, -21], fov: 48, light: 0 },
+  { name: '校门回望', start: [10, 6.5, 8], end: [-1, 4.3, 6.6], target: [0, 5, -21], fov: 56, light: 0 },
   {
     name: '附中老校门',
     start: [-202, 1.48, -36],
@@ -76,6 +76,8 @@ export const shots: Shot[] = [
   },
   { name: '蓝顶庭院', start: [107, 72, -9], end: [85, 64, -29], target: [-10, 4, -96], fov: 55, light: 1 },
   { name: '穿过拱廊', start: [-2, 1.4, -67], end: [0, 2.5, -73], target: [0, 4.05, -82], fov: 52, light: 1 },
+  { name: '北区田径器械区', start: [-117, 56, -26], end: [-110, 49, -35], target: [-92, 0, -90], fov: 61, light: 0 },
+  { name: '断臂维纳斯', start: [2.8, 2, 105.5], end: [-1.68, 2.32, 107.2], target: [0, 2.42, 113], fov: 43, light: 0 },
   { name: '向阳', start: [-8, 1.3, 50], end: [-7.95, 1.7, 47], target: [0, 5, 54], fov: 54, light: 1 },
   {
     name: '雨后广场',

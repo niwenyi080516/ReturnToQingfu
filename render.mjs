@@ -89,6 +89,16 @@ const program = await build({
         ['南区俯瞰',[-88,338,148],[-84,0,131]],
       ]) shots.push({name,start,end:start,target,fov:52,light})
     }
+    if(${process.argv.includes('--roads')}) {
+      const select = name => shots.find(s => s.name === name)
+      shots.splice(0, shots.length,
+        {name:'体育馆北路',start:[-84,3.65,-238],end:[-71,2.45,-238],target:[-43,.8,-238],fov:52,light:0},
+        {name:'后院东路',start:[79,3.1,-239],end:[79,2.4,-226],target:[79,.94,-199],fov:52,light:0},
+        select('后院直路'),select('广场下行'),select('陇原长廊'),
+        {name:'东通道南口',start:[47.7,3,36],end:[43.3,2.3,32.3],target:[43.3,.6,20],fov:52,light:0},
+        {name:'东口下行',start:[43.3,1.74,26.4],end:[43.3,.35,22.3],target:[43.3,-2.55,15.4],fov:56,light:0},
+        select('南区缓坡'))
+    }
     window.ready=loadCourt().then(()=>{
     const renderer=new T.WebGLRenderer({antialias:true})
     renderer.info.autoReset=false

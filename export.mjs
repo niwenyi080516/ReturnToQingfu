@@ -13,10 +13,10 @@ const program = await build({
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {southRearBeds,heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {crossings, axisAt, depth, mouth, portal, treads, passageFloor} from './src/crossings.ts'
   import {Walker,landmarks} from './src/motion.ts'
-  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,campusRoads,onRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
+  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,campusRoads,onCampusRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
   // The web foliage shader is unavailable in DCCs. Use linked, folded leaves
   // with the same sizes, centres, rotation and colours as the game.
@@ -98,6 +98,10 @@ const program = await build({
         {name:'Around statue '+s,from:{x:s*4.45,z:-91,heading:0},steps:410,ok:p=>p.z<-110&&p.y===0},
         {name:'Yellow path '+s,from:{x:s*17,z:-50,heading:s*Math.PI/2},steps:870,ok:p=>s*p.x>54&&p.y===0},
       ]),
+      {name:'South statue planter',from:{x:0,z:103,heading:Math.PI},steps:280,ok:p=>p.z>109&&p.z<110},
+      ...[-1,1].map(s=>({name:'South statue bypass '+s,from:{x:4.4*s,z:103,heading:Math.PI},steps:340,ok:p=>p.z>119&&p.y===0})),
+      {name:'Jump approach',from:{x:-86.5,z:-49,heading:0},steps:1390,ok:p=>p.z<-116&&p.y===0},
+      {name:'Training area to tennis',from:{x:-85,z:-57,heading:-Math.PI/2},steps:280,ok:p=>p.x<-97},
       {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
       {name:'South bleacher walk-up',from:{x:-187.2,z:150,heading:-Math.PI/2},steps:420,ok:p=>p.y===1&&p.x<-194&&p.x>-197},
@@ -189,6 +193,23 @@ const program = await build({
     // Test both directions at the former doors and on the bridge centreline.
     // A second, independent ray check catches leftover glass or facade geometry.
     scene.updateMatrixWorld(true)
+    const entrances = ['北区正门','南区正门'].map(name => {
+      const gate = scene.getObjectByName(name)
+      const track = gate.getObjectByName(name+'伸缩栏')
+      const pos = track.getWorldPosition(new T.Vector3())
+      if (Math.abs(pos.z - (name.startsWith('北') ? -19.48 : 19.48)) > .01)
+        throw Error('Incorrect gate track '+name)
+      return new T.Box3().setFromObject(gate).getSize(new T.Vector3())
+    })
+    if (entrances[0].distanceTo(entrances[1]) > .01) throw Error('Gate dimensions differ')
+    for (const dir of [-1,1]) {
+      for (const x of [-4.5, 4.5]) routes.push({
+        name:'Main gate crossing '+[dir,x], from:{x,z:-dir*30,heading:dir>0?Math.PI:0},
+        steps:1220, ok:p=>dir*p.z>29 && p.y===0})
+      routes.push({name:'East-west beside the rear beds '+dir,
+        from:{x:dir*-66,z:155.8,heading:dir*Math.PI/2,y:-southCourt.height},
+        steps:2680,ok:p=>dir*p.x>65 && p.y===-southCourt.height})
+    }
     const wells=[]
     for(const name of ['石材树池与透水箅','草地树池与覆盖土']) {
       const mesh=scene.getObjectByName(name)
@@ -196,12 +217,17 @@ const program = await build({
         const matrix=new T.Matrix4()
         mesh.getMatrixAt(j,matrix)
         const p=new T.Vector3().setFromMatrixPosition(matrix)
-        if(onRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
+        if(onCampusRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
         if(wells.some(q=>Math.abs(p.x-q.x)<1.54 && Math.abs(p.z-q.z)<1.54))throw Error('Overlapping wells '+p.toArray())
         wells.push(p)
       }
     }
     for(const {x,z} of [...crabapples,...fenceTrees]) if(!wells.some(p=>Math.hypot(p.x-x,p.z-z)<.01))throw Error('Missing tree well at '+[x,z])
+    for(const bed of southRearBeds) {
+      const trees=wells.filter(p=>Math.abs(p.x-bed.x)<bed.w/2 && Math.abs(p.z-bed.z)<bed.d/2)
+      if(!trees.length || trees.some(p=>Math.abs(p.y+southCourt.height-.07)>.001))
+        throw Error('Incorrect rear planting '+JSON.stringify(bed))
+    }
     console.log('Tree wells',wells.length,'playable',wells.filter(p=>inBounds(p.x,p.z)).length)
     const walkableMeshes=[]
     scene.traverse(o=>{if(o.isMesh)walkableMeshes.push(o)})
@@ -313,7 +339,9 @@ const program = await build({
       }
       routes.push({name:'Window below north gable '+side,from:{x:side*15.6,z:-109,heading:0},
         steps:165,ok:p=>Math.abs(p.z+113)<.12&&p.y===0})
-      routes.push({name:'South wall '+side,from:{x:side*15.6,z:126,heading:Math.PI},
+      routes.push({name:'Window below south gable '+side,from:{x:side*15.6,z:117,heading:Math.PI},
+        steps:180,ok:p=>Math.abs(p.z-121.47)<.15&&p.y===0})
+      routes.push({name:'South wall '+side,from:{x:side*6.7,z:126,heading:Math.PI},
         steps:255,ok:p=>Math.abs(p.z-128.47)<.15&&p.y===0})
     }
     for(const r of routes){
@@ -328,7 +356,7 @@ const program = await build({
     }
     console.log('Full-map walkability and collision routes passed ('+routes.length+' routes)')
     for(const s of [-1,1]){
-      player.reset({x:0,z:s*110,heading:s<0?0:Math.PI})
+      player.reset({x:0,z:s<0?-110:118,heading:s<0?0:Math.PI})
       for(let i=0;i<600;i++)player.step(1/120,input)
       if(Math.abs(player.y-yardGrade(0,s*110)-1.02)>.001||Math.abs(Math.abs(player.z)-(s<0?121.6:southCourt.back-.88))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
     }
@@ -412,7 +440,7 @@ try {
     '南区运动场',
     '北区运动场',
     '体育馆',
-    '北区正门',
+    '北区正门', '南区断臂维纳斯', '北区田径器械区',
     '南区正门',
     '北区升旗台','五星红旗','南区后院石阶','南区广场石阶',
     '双校区铁艺围栏','铁栅立柱与横档','铸铁环饰与铜箍','红蔷薇花枝1',
@@ -443,6 +471,8 @@ try {
     'Flower vertex colours',
   )
   assert(json.materials.some(m=>m.normalTexture && m.name==='Fangshan'), 'Blender statue normal map')
+  const cast=json.nodes.find(n=>n.name==='Venus_KAS434')
+  assert(cast && json.accessors[json.meshes[cast.mesh].primitives[0].indices].count===58000*3, 'High-detail Venus export')
   assert(json.nodes.some(n=>n.name?.startsWith('Bridge_')), 'Blender bridge')
   assert(!json.nodes.some(n=>n.name==='北区操场看台'), 'Remove former north stand')
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')

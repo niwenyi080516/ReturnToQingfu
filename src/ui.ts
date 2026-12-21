@@ -72,15 +72,18 @@ export function touchControls(look: (dx: number, dy: number) => void) {
     finger = -1,
     px = 0,
     py = 0
+  function axes(x: number, y: number) {
+    return document.body.classList.contains('rotated') ? [y,-x] : [x,y]
+  }
   function move(e: PointerEvent) {
     if (e.pointerId !== thumb) return
     const rect = stick.getBoundingClientRect()
-    const dx = e.clientX - rect.x - rect.width / 2,
-      dy = e.clientY - rect.y - rect.height / 2
-    const mag = Math.max(41, Math.hypot(dx, dy))
+    const [dx,dy] = axes(e.clientX - rect.x - rect.width / 2, e.clientY - rect.y - rect.height / 2)
+    const travel = rect.width * 0.3
+    const mag = Math.max(travel, Math.hypot(dx, dy))
     state.x = dx / mag
     state.z = -dy / mag
-    knob.style.transform = 'translate(' + 41 * state.x + 'px,' + -41 * state.z + 'px)'
+    knob.style.transform = 'translate(' + travel * state.x + 'px,' + -travel * state.z + 'px)'
   }
   function release() {
     thumb = -1
@@ -104,7 +107,8 @@ export function touchControls(look: (dx: number, dy: number) => void) {
   }
   canvas.onpointermove = (e) => {
     if (e.pointerId !== finger || document.pointerLockElement) return
-    look((e.clientX - px) * 1.8, (e.clientY - py) * 1.8)
+    const [dx,dy] = axes(e.clientX - px, e.clientY - py)
+    look(dx * 1.8, dy * 1.8)
     px = e.clientX
     py = e.clientY
   }

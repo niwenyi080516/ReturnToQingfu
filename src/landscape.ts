@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
-  buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  clearApproach, onRoad, inWestGarden, onTerrace,
+  venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
+  clearApproach, onCampusRoad, inWestGarden, onTerrace,
 } from './layout.ts'
 import { nearOpening } from './crossings.ts'
 
@@ -89,7 +89,7 @@ export function shrubLayout() {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
     if (x>82 && x<126 && [20,101,139,195,229].some(v=>Math.abs(Math.abs(z)-v)<1.5+r)) return
-    if (onRoad(x, z, r * 1.16) || nearOpening(x, z, r + 0.65) || inWestGarden(x, z, r) || onTerrace(x, z)) return
+    if (onCampusRoad(x, z, r * 1.16) || nearOpening(x, z, r + 0.65) || inWestGarden(x, z, r) || onTerrace(x, z)) return
     if (clearApproach(x, z, r + 0.48)) return
     if (onYellowPath(x, z, r + 0.24)) return
     if (buildings.some(b => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return
@@ -132,21 +132,19 @@ export function shrubLayout() {
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
     }
     for (const { z, half } of westCourts) {
-      if (half > 16) row(-237, s * (z + 10), 25, true, 0.02, 1.1, 0.63)
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
-    for (const x of [-246, -111, 66]) {
-      if (s < 0 && x < 0) continue
-      row(x, s * 15, x === -111 ? 154 : 48, true, 0.01, 1, 0.8)
-    }
-    for (const z of [121, 193]) row(85, s * z, 55, false, 0.01, 1.34, 1.76)
+    // Keep the lettering on both gate walls free of shrubs.
+    row(76, s * 15, 34, true, .01, 1, .8)
+    row(85, s * 120, 30, false, 0.01, 1.34, 1.76)
     row(-277, s * 134, 210, false, 0, 1.6, 1.25)
-    row(-88, s * 242, 366, true, 0, 1.4, 0.92)
+    row(-88, s < 0 ? -242 : 244.5, 366, true, 0, 1.4, 0.92)
     if (s === -1) {
       row(-199, -32, 11, false, 0, 0.85, 0.83)
       row(-199, -141, 181, false, 0, 0.85, 0.83)
     } else row(-199, s * 129, 205, false, 0, 0.85, 0.83)
-    row(-87, s * 120, 157, false, 0, 1.05, 1.1)
+    if (s < 0) row(-80, -120, 157, false, 0, 1.05, 1.1)
+    else row(-87, 66, 19, false, 0, 1.05, 1.1)
   }
   for (const { x, z, d, w } of gardens) {
     row(
@@ -173,6 +171,10 @@ export function shrubLayout() {
     const z = heritageGate.z + side * 9.8
     row(heritageGate.x + 2, z, 9.6, true, 0.04, 1.03, 1.35)
     for (let i = 0; i < 4; i++) bush(heritageGate.x + 2 + i * 0.9, z, 0.05, 1.38, 1.9 + rand() * 0.79, i % 3)
+  }
+  for (let i = 0; i < 165; i++) {
+    const a = i * 2.4, r = i < 78 ? venus.radius - .29 : 1.13 + rand() * 1.32
+    bush(venus.x + Math.sin(a)*r, venus.z + Math.cos(a)*r, .13, .39, .59 + rand()*.07, i%3===0 ? 7 : 2)
   }
   for (let i = 0; i < 156; i++) {
     const r = i < 85 ? 2.76 : Math.sqrt(rand()) * 2.5,
