@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Walker, armFraction, locationName, surface, landmarks } from '../src/motion.ts'
+import { Walker, armFraction, nearbyBlocks, locationName, surface, landmarks } from '../src/motion.ts'
 const wall = (x, z, w, d, top, bottom = 0) => ({ x, z, w, d, top, bottom })
 function advance(p, sec, input = {}) {
   const cmd = { forward: 0, right: 0, run: false, low: false, up: false, ...input }
@@ -117,4 +117,28 @@ test('connected campus landmarks report accurate zones and paved surfaces', () =
   assert.equal(surface(-187.2, 150), '石板路')
   assert.equal(locationName(0, -162), '北区后院')
   assert.equal(surface(-204, 119), '柏油路')
+})
+
+test('spatial queries retain collider order across cell boundaries', () => {
+  const blocks = [wall(-9, 0, 7, 1, 2), wall(240, 50, 3, 6, 2),
+    wall(0, 0, 24, 1, 1), wall(8, 1, .1, .1, 3)]
+  assert.deepEqual(nearbyBlocks(blocks, -8.1, 8.5, -.5, 1.5), [blocks[0], blocks[2], blocks[3]])
+  assert.ok(Math.abs(armFraction({x:7,y:2,z:1},{x:9,y:2,z:1},blocks)-.41)<1e-8)
+})
+
+test('walk interpolation and jump pose clocks reset without changing physics', () => {
+  const p = new Walker([], [])
+  advance(p, .1, walk)
+  const previous = p.sample(0)
+  const center = p.sample(.5)
+  assert.ok(Math.abs(center.z - (previous.z + p.z) / 2) < 1e-10)
+  p.jump()
+  advance(p, .20, run)
+  assert.ok(p.airTime > .18 && p.airTime < .21 && p.vy > 1)
+  advance(p, .51)
+  assert.ok(p.grounded && p.airTime === 0)
+  assert.ok(p.landingTime < .12 && p.landingForce > .8)
+  p.reset()
+  assert.equal(p.sample(0).z, p.z)
+  assert.equal(p.landingForce, 0)
 })
