@@ -4,7 +4,7 @@ import { shots, seconds, compose } from './tour.ts'
 import { film } from './film.ts'
 import {
   bleachers,
-  northRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
+  campusRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
   flagCourt,
   fieldLinks,
   fieldEdge,
@@ -23,7 +23,6 @@ import {
   pools,
   southPools,
   southTrees,
-  spineRoad,
   passages,
   yardGrade,
   statue, venus, training,
@@ -466,13 +465,10 @@ function map() {
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
-  rect(spineRoad.x, 127.5, spineRoad.width, 237, '#8a939a')
-  rect(spineRoad.x, (northRoads[0].s-9)/2, spineRoad.width, -9-northRoads[0].s, '#666d76')
   for (const x of [-290, 79]) rect(x, 0, 9, 520, '#f9f0dc')
-  for (const x of [-204, -273]) rect(x, 127.25, 8, 237.5, '#f9f0dc')
   for (const t of terraces) rect(t.x, t.z, t.w, t.d, '#d1bb99')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
-  for (const {l, r, n, s} of northRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
+  for (const {l, r, n, s} of campusRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
   for (const g of westGardens) {
     rect((g.l+g.r)/2, (g.n+g.s)/2, g.r-g.l, g.s-g.n, '#ebe6db')
     rect(-247.5, g.bed, 32, 3, '#547852')

@@ -7,7 +7,7 @@ import {
   hallHeight,
   southCourt,
   spineRoad,
-  northRoads, westGardens, fenceTrees, crabapples, fieldRise, terrace, onNorthRoad,
+  northRoads, southRoads, westGardens, fenceTrees, crabapples, fieldRise, terrace, onCampusRoad,
   bleachers,
   fieldLinks,
   fieldEdge,
@@ -37,21 +37,28 @@ import {
 function intersects(a, b) {
   return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2
 }
-test('the perimeter and gym lanes join the gate and the existing campus spine', () => {
-  const queue=[northRoads.find(b=>b.s===-8.5 && b.l<-204 && b.r>-204)]
-  for(const a of queue) for(const b of northRoads) {
+for (const roads of [northRoads, southRoads]) test((roads===northRoads?'north':'south') + ' asphalt lanes join the gate and spine without crossing sports grounds', () => {
+  const queue=[roads.find(b=>(b.s===-8.5 || b.n===8.5) && b.l<-204 && b.r>-204)]
+  for(const a of queue) for(const b of roads) {
     if(queue.includes(b))continue
     const w=Math.min(a.r,b.r)-Math.max(a.l,b.l),d=Math.min(a.s,b.s)-Math.max(a.n,b.n)
     if(Math.min(w,d)===0 && Math.max(w,d)>=4)queue.push(b)
   }
-  assert.equal(queue.length,northRoads.length)
+  assert.equal(queue.length,roads.length)
   assert(queue.some(b=>b.r===spineRoad.x-spineRoad.width/2))
-  for(const {l,r,n,s} of northRoads) {
+  for(const {l,r,n,s} of roads) {
     const road={x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n}
     assert.equal(surface(road.x,road.z),'柏油路')
-    for(const b of [...buildings,...fields,...courts,gym]) assert(!intersects(road,b),JSON.stringify([road,b]))
+    for(const b of [...buildings,...fields,...courts,...gardens,gym]) assert(!intersects(road,b),JSON.stringify([road,b]))
   }
-  for(const {x,z} of fenceTrees) assert(z < -10 && z > -12.2 && !onNorthRoad(x,z,0.85))
+  assert.equal(surface(spineRoad.x, roads[2].s-2),'柏油路')
+})
+test('the south basketball courts meet the track without an asphalt lane',()=>{
+  for(let x=-192; x<=-114; x++) for(let z=56; z<=63; z++)
+    assert(!onCampusRoad(x,z))
+})
+test('street verges stay clear of asphalt and the raised terrace',()=>{
+  for(const {x,z} of fenceTrees) assert(Math.abs(z) > 10 && Math.abs(z) < 12.2 && !onCampusRoad(x,z,0.85))
   assert.equal(yardGrade(-140,-157),fieldRise)
   assert.equal(yardGrade(-240,-18),terrace.height)
   assert.equal(yardGrade(-240,-14.5),0)
@@ -90,7 +97,7 @@ test('south approaches line up with the road and never fall below the bank', () 
   for (const {z, name, start, rise, steps, tread, level} of fieldLinks) {
     assert.equal(locationName(spineRoad.x, z), name)
     assert.equal(yardGrade(fieldEdge, z), 0)
-    for (let x = spineRoad.x; x >= fieldEdge; x -= 0.1) assert.equal(surface(x, z), '石板路')
+    for (let x = spineRoad.x; x >= fieldEdge; x -= 0.1) assert.equal(surface(x, z), x >= spineRoad.x-spineRoad.width/2 ? '柏油路' : '石板路')
     const base = yardGrade(spineRoad.x, z)
     for (let i = 1; i <= steps; i++)
       assert.ok(base + i * rise >= yardGrade(-start - i * tread, z))

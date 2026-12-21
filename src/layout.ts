@@ -127,10 +127,27 @@ export const northRoads = [
   { l: -269.8, r: -207.4, n: -16.8, s: -12.2 },
   { l: -200.6, r: -78, n: -19.1, s: -13.3 },
 ]
+// The southern courts meet the track apron. Only the north gym has a cross lane.
+const [rear, west, gateRoad, , front, east] = northRoads
+const southRear = { ...rear, n: 237.25, s: 243.35 }
+export const southRoads = [
+  southRear,
+  { ...west, n: -west.s, s: southRear.n },
+  { ...gateRoad, n: -gateRoad.s, s: southRear.n },
+  { ...front, n: -front.s, s: 16.4 },
+  { ...east, n: -east.s, s: -east.n },
+]
+const lane = { l: spineRoad.x - spineRoad.width / 2, r: spineRoad.x + spineRoad.width / 2 }
+export const campusRoads = [
+  ...northRoads, ...southRoads,
+  { ...lane, n: rear.s, s: -9 },
+  { ...lane, n: 9, s: southRear.n },
+  { ...lane, n: southRear.s, s: 246 },
+]
 export const fieldRise = 0.15
 export const terrace = { l: -268.3, r: -218.8, n: -29.6, s: -17, height: 1.08 }
-export function onNorthRoad(x: number, z: number, margin = 0) {
-  return northRoads.some(b => x >= b.l - margin && x <= b.r + margin && z >= b.n - margin && z <= b.s + margin)
+export function onCampusRoad(x: number, z: number, margin = 0) {
+  return campusRoads.some(b => x >= b.l - margin && x <= b.r + margin && z >= b.n - margin && z <= b.s + margin)
 }
 export function onPitch(x: number, z: number) {
   const f = fields[0]
@@ -189,7 +206,7 @@ export const westGardens = westLinks.map(link => ({
 }))
 export const crabapples = westGardens.flatMap(g =>
   [-260, -251.5, -243, -234.5].flatMap(x => [-1, 1].map(side => ({x, z: g.walk + side * 5.45}))))
-export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].map(x => ({x,z:-11.03}))
+export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].flatMap(x => [{x,z:-11.03}, {x,z:11.03}])
 export function inWestGarden(x: number, z: number, pad = 0) {
   return westGardens.some(g => x >= g.l - pad && x <= g.r + pad && z >= g.n - pad && z <= g.s + pad)
 }
@@ -397,8 +414,9 @@ export function inBounds(x: number, z: number) {
 }
 export function locationName(x: number, z: number) {
   if (inWestGarden(x, z)) return '西楼海棠庭院'
-  if (x < -207.4 && z > -17 && z < -12 && onNorthRoad(x, z)) return '临街校道'
-  if (x < -150 && x > -201 && z < -158 && z > -165 && onNorthRoad(x, z)) return '体育馆前路'
+  if (x < -207.4 && z > 12 && z < 17 && onCampusRoad(x, z)) return '南区临街校道'
+  if (x < -207.4 && z > -17 && z < -12 && onCampusRoad(x, z)) return '临街校道'
+  if (x < -150 && x > -201 && z < -158 && z > -165 && onCampusRoad(x, z)) return '体育馆前路'
   if (inTraining(x,z)) return training.name
   if (Math.hypot(x - venus.x, z - venus.z) < 10.5) return venus.name
   if (Math.abs(z - flagCourt.z) <= 6 && x >= -201 && x <= -174) return flagCourt.name
@@ -437,7 +455,7 @@ export function locationName(x: number, z: number) {
 export function surface(x: number, z: number) {
   if (inTraining(x,z)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
-  if (onNorthRoad(x, z) || (Math.abs(x - spineRoad.x) <= spineRoad.width / 2 && z <= -9 && z >= northRoads[0].n)) return '柏油路'
+  if (onCampusRoad(x, z)) return '柏油路'
   if (inWestGarden(x, z) || onTerrace(x, z)) return '石板路'
   if (clearApproach(x, z, 0)) return '石板路'
   if (onYellowPath(x, z)) return '石板路'

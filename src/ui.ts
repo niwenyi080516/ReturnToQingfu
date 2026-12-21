@@ -79,10 +79,11 @@ export function touchControls(look: (dx: number, dy: number) => void) {
     if (e.pointerId !== thumb) return
     const rect = stick.getBoundingClientRect()
     const [dx,dy] = axes(e.clientX - rect.x - rect.width / 2, e.clientY - rect.y - rect.height / 2)
-    const mag = Math.max(41, Math.hypot(dx, dy))
+    const travel = rect.width * 0.3
+    const mag = Math.max(travel, Math.hypot(dx, dy))
     state.x = dx / mag
     state.z = -dy / mag
-    knob.style.transform = 'translate(' + 41 * state.x + 'px,' + -41 * state.z + 'px)'
+    knob.style.transform = 'translate(' + travel * state.x + 'px,' + -travel * state.z + 'px)'
   }
   function release() {
     thumb = -1

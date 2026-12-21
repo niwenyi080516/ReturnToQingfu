@@ -25,7 +25,7 @@ import {
   southCourt,
   sideGrade,
   spineRoad,
-  northRoads, onNorthRoad, fenceTrees, fieldRise, terrace, onTerrace, inWestGarden,
+  northRoads, southRoads, campusRoads, onCampusRoad, fenceTrees, fieldRise, terrace, onTerrace, inWestGarden,
   groundLevel,
   southFoot,
   southTrees,
@@ -259,7 +259,7 @@ export function campus(scene: T.Scene, editable = false) {
     return mat('#ffffff', t, { bumpMap: bump, bumpScale: 0.024, roughnessMap: rough, roughness: 0.95 })
   }
   const asphaltMap = paint(256, 256, (c) => {
-    c.fillStyle = '#62676b'
+    c.fillStyle = '#5d6063'
     c.fillRect(0, 0, 256, 256)
     // Subtle wheel-track wear darkening across lanes.
     for (const y of [44, 88, 168, 212]) {
@@ -271,25 +271,35 @@ export function campus(scene: T.Scene, editable = false) {
       c.fillRect(0, y - 16, 256, 32)
     }
     for (let i = 0; i < 20000; i++) {
-      c.fillStyle = rand() < 0.5 ? '#ffffff14' : '#181a1d22'
+      c.fillStyle = rand() < 0.5 ? '#ffffff07' : '#181a1d0b'
       c.fillRect(rand() * 256, rand() * 256, 1 + rand() * 2, 1 + rand() * 2)
     }
   })
   asphaltMap.wrapS = asphaltMap.wrapT = T.RepeatWrapping
-  const asphalt = mat('#ffffff', asphaltMap, { bumpMap: grainBump, bumpScale: 0.02, roughness: 0.88 })
-  // Avoid painting repeated transverse wheel streaks across the north-south lanes.
-  const chip = paint(512,512,c=>{
-    let state=81419
-    const data=c.createImageData(512,512)
-    for (let i=0;i<data.data.length;i+=4) {
-      state = (Math.imul(state,1664525)+1013904223)>>>0
-      const value=67+((state>>>24)&63)+(state%37===0?45:0)
-      data.data.set([value,value+5,value+9,255],i)
-    }
-    c.putImageData(data,0,0)
+  const asphalt = mat('#ffffff', asphaltMap, { roughness: 0.88 })
+  // Only broad tyre wear and dust use lane-local UVs. The aggregate is continuous
+  // in world space across all joins. Fade the tyre paths into each junction.
+  const wear = paint(256, 256, c => {
+    c.fillStyle = '#5b5e61'
+    c.fillRect(0, 0, 256, 256)
+    const bands = c.createLinearGradient(0, 0, 0, 256)
+    for (const [edge, color] of [
+      [0, '#beaa8955'], [.04, '#b4a78a19'], [.14, '#aaa08700'],
+      [.26, '#26272a00'], [.33, '#26272a38'], [.42, '#26272a00'],
+      [.58, '#26272a00'], [.67, '#26272a38'], [.74, '#26272a00'],
+      [.86, '#aaa08700'], [.96, '#b4a78a19'], [1, '#beaa8955'],
+    ] as const) bands.addColorStop(edge, color)
+    c.fillStyle = bands
+    c.fillRect(0, 0, 256, 256)
+    const join = c.createLinearGradient(0,0,256,0)
+    join.addColorStop(0,'#5b5e61')
+    join.addColorStop(.05,'#5b5e6100')
+    join.addColorStop(.95,'#5b5e6100')
+    join.addColorStop(1,'#5b5e61')
+    c.fillStyle = join
+    c.fillRect(0,0,256,256)
   })
-  chip.wrapS=chip.wrapT=T.RepeatWrapping
-  const internalRoad = mat('#ffffff', chip, { bumpMap: grainBump, bumpScale:0.018, roughness:0.9 })
+  const internalRoad = mat('#ffffff', wear, { roughness: 0.9 })
   const roofMap = paint(256, 256, (c) => {
     c.fillStyle = '#254a70'
     c.fillRect(0, 0, 256, 256)
@@ -361,7 +371,10 @@ export function campus(scene: T.Scene, editable = false) {
     for (let i = 0; i < pos.count; i++) {
       const a = xs[i % xs.length], b = zs[Math.floor(i / xs.length)]
       pos.setXYZ(i, a, groundLevel(a, b), b)
-      uv.setXY(i, a / tile, -b / tile)
+      if (m === internalRoad) {
+        const u = (a-x)/w+.5, v = (b-z)/d+.5
+        uv.setXY(i, w > d ? u : v, w > d ? v : u)
+      } else uv.setXY(i, a / tile, -b / tile)
     }
     g.computeVertexNormals()
     part(g, m, 0, y, 0)
@@ -369,7 +382,10 @@ export function campus(scene: T.Scene, editable = false) {
   function asphaltAt(x: number, z: number, w: number, d: number, y = 0) {
     const g = new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)
     const uv = g.getAttribute('uv')
-    for (let j = 0; j < uv.count; j++) uv.setXY(j, (uv.getX(j) * w) / 14, (uv.getY(j) * d) / 14)
+    for (let j = 0; j < uv.count; j++) {
+      const u = uv.getX(j)*w/14, v = uv.getY(j)*d/14
+      uv.setXY(j, w>d ? u : v, w>d ? v : u)
+    }
     part(g, asphalt, x, y, z)
   }
   const grass = paint(512, 512, (c) => {
@@ -416,16 +432,18 @@ export function campus(scene: T.Scene, editable = false) {
     box(cream, -204, 0.01, i * 0.93, 9, 0.01, 0.43)
   }
   sitePlane(paving, 79, 0, 8, 492, -0.008)
-  for (const x of [-273, -204]) sitePlane(paving, x, 127.25, 8, 237.5, -0.008)
-  for (const {l,r,n,s} of northRoads)
-    sitePlane(internalRoad, (l+r)/2, (n+s)/2, r-l, s-n, 0.018, 7)
+  for (const {l,r,n,s} of campusRoads)
+    sitePlane(internalRoad, (l+r)/2, (n+s)/2, r-l, s-n, 0.018)
+  // Both gatehouses sit on the paved side of the lane.
+  const lodgeZ = (side: number) => side < 0 ? -22 : 20
   const curbStone = mat('#b4ab96')
   // The western lane is one car wide. Leave pedestrian crossings clear.
   for (const s of [-1, 1]) {
-    const end = s < 0 ? -northRoads[0].s : 246
-    sitePlane(internalRoad, spineRoad.x, s * (end+9)/2, spineRoad.width, end-9, 0.018, 7)
+    const spans = s < 0
+      ? [[28, 78], [86, 153], [-northRoads[3].n, -northRoads[0].s]]
+      : [[28, 78], [86, 153], [161, southRoads[0].n]]
     for (const dx of [-1, 1]) {
-      for (const [a, b] of [[28, 78], [86, 153], [161, 233]]) {
+      for (const [a, b] of spans) {
         const edge = spineRoad.x + dx * (spineRoad.width / 2 + 0.12)
         sitePlane(curbStone, edge, s * (a + b) / 2, 0.24, b - a, 0.023)
       }
@@ -465,8 +483,7 @@ export function campus(scene: T.Scene, editable = false) {
     ])
       box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
-    for (const x of [-228, -220, -191, -183, 215, 222, 229])
-      if (x > 0 || s > 0) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
+    for (const x of [215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
     section = s < 0 ? '北区西便门' : '南区西便门'
     for (const px of [-211, -197]) {
@@ -475,7 +492,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
     box(cream, -204, 3.66, s * 9.7, 15.2, 0.52, 1.0, true)
     box(navy, -204, 4.0, s * 9.7, 15.6, 0.18, 1.16)
-    const lodge = s < 0 ? -22 : 13.2
+    const lodge = lodgeZ(s)
     box('#f6e9d4', -213.6, 1.55, lodge, 3.6, 3.1, 3.2, true)
     box('#52778a', -211.75, 1.65, lodge, 0.12, 1.3, 2.2)
     roof(-213.6, 3.15, lodge, 4.4, 4.0, 0.72)
@@ -2516,9 +2533,9 @@ export function campus(scene: T.Scene, editable = false) {
     sprays.get(key)!.push(...o.matrix.elements, color.r, color.g, color.b)
   }
   function treeClear(x: number, z: number) {
-    if (onNorthRoad(x,z,0.93) || onTerrace(x,z) || inWestGarden(x,z,0.85)) return false
+    if (onCampusRoad(x,z,0.93) || onTerrace(x,z) || inWestGarden(x,z,0.85)) return false
     if (roots.some(p => Math.abs(x - p.x) < 1.56 && Math.abs(z - p.z) < 1.56)) return false
-    if (Math.abs(x+213.6)<3 && Math.abs(z+22)<2.6) return false
+    if (Math.abs(x+213.6)<3 && Math.abs(z-lodgeZ(z))<2.6) return false
     if (inTraining(x,z)) return false
     if (clearApproach(x, z, 2.35)) return false
     if (onYellowPath(x, z, 1.15)) return false
@@ -2528,7 +2545,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (x === -209 && (Math.abs(z) < 32 || [82, 157].some((lane) => Math.abs(Math.abs(z) - lane) < 4)))
       return false
     if ((x === -209 || x === -194) && Math.abs(z - heritageGate.z) < 9) return false
-    if (Math.abs(x + 204) < 8 && Math.abs(z) < 22 && z !== -11.03) return false
+    if (Math.abs(x + 204) < 8 && Math.abs(z) < 22 && Math.abs(z) !== 11.03) return false
     if (Math.abs(x - gym.x) < gym.w / 2 + 1.5 && Math.abs(z - gym.z) < gym.d / 2 + 1.5) return false
     if (fields.some(f => Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w)/2)) < f.w/2 + 1)) return false
     if (terraces.some(t => Math.abs(x - t.x) < t.w/2 && Math.abs(z - t.z) < t.d/2)) return false
@@ -2585,7 +2602,7 @@ export function campus(scene: T.Scene, editable = false) {
           .multiplyScalar(0.82 + rand() * 0.54),
       )
     }
-    if (x <= -276 || x === 119 || Math.abs(z) === 244 || x > 125) return
+    if (x <= -276 || x === 119 || Math.abs(z) >= 244 || x > 125) return
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4,
         dx = Math.cos(a) * h * 0.24,
@@ -2723,11 +2740,12 @@ export function campus(scene: T.Scene, editable = false) {
       tree(x, s * 15, 7 + treeRandom() * 2, false)
     for (let i = 0; i < 30; i++) {
       const x = i * 14 - 278
-      atGrade(x, s * 244, () => tree(x, s * 244, 7 + treeRandom() * 3, i % 4 === 0))
+      const z = s > 0 && x < -78 ? 244.6 : s * 244
+      atGrade(x, z, () => tree(x, z, 7 + treeRandom() * 3, i % 4 === 0))
     }
   }
   for (const {x,z} of fenceTrees) tree(x, z, 5.7 + treeRandom() * 1.3, false)
-  for (let x=-191; x<-80; x+=10) tree(x, -11.65, 6.4+treeRandom()*1.6, false)
+  for (const z of [-11.65,11.65]) for (let x=-191; x<-80; x+=10) tree(x, z, 6.4+treeRandom()*1.6, false)
   for (const x of [144, 151, 158, 170, 177, 184, 196, 203, 210]) tree(x, 24, 5.3 + treeRandom() * 2, false)
   for (const x of [134, 223]) for (const z of [31, 46, 61, 76, 91, 106]) tree(x, z, 6 + treeRandom() * 2, false)
   for (const dz of [-10.4, 10.4]) tree(heritageGate.x + 3.8, heritageGate.z + dz, 6.5, false)
@@ -2783,8 +2801,6 @@ export function campus(scene: T.Scene, editable = false) {
       const z = sign * (113 + i * 7.5)
       atGrade(85, z, () => tree(85, z, 5 + treeRandom() * 3, i % 6 === 1))
     }
-    for (let x = -270; x <= -82; x += 6) if (Math.abs(x + 204) > 10)
-      tree(x, sign * 14.5, 4.6 + treeRandom() * 2, false)
   }
   // Tree groups at the corners of the sport grounds and east garden.
   for (const [cx, cz, nx, nz] of [
@@ -2875,7 +2891,8 @@ export function campus(scene: T.Scene, editable = false) {
           stoneFinish(m, finishes, 'stone')
         if (name === wood || name === '#dec8a3' || name === '#96613b') stoneFinish(m, finishes, 'wood')
         if (metalSet.has(name) || bronzeSet.has(name)) stoneFinish(m, finishes, 'metal')
-        if (['#99918a', '#809c96', '#477c80', '#dda970', '#d2c5b4'].includes(name))
+        if (['#99918a', '#809c96', '#477c80', '#dda970', '#d2c5b4', '#dfbc82', '#e8c58e',
+          '#d3a572', '#92836e', '#f6e9d4', gold, '#bcb3a6', '#c4bcad', '#978977'].includes(name))
           stoneFinish(m, finishes, 'plaster')
         if (name === '#684936' || name === '#584332') stoneFinish(m, finishes, 'bark')
       }

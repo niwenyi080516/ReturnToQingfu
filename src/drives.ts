@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { westGardens, crabapples, terrace, fields, northRoads } from './layout.ts'
+import { westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
 import { boxwood, crabapple, instances, type TreeSite } from './orchard.ts'
 import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
@@ -121,24 +121,31 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
   curb(f.x - f.w / 2, f.x + f.w / 2, f.z - f.d / 2 - 0.1, 0.2, 0.19)
   for (let x = -186; x < -119; x += 17) grate(x, -158.45)
   section('西楼环路与临街树带')
-  const [, west, spine, , front, east] = northRoads
-  curb(west.n, front.n - 0.2, west.l - 0.095, 0.19, 0.145, true)
-  for (const [a, b] of [[spine.n, northRoads[3].n - 0.2], [northRoads[3].s + 0.2, -95], [-89, east.n - 0.2]])
-    curb(a, b, spine.r + 0.095, 0.19, 0.14, true)
-  // Leave the entire junction, including the two branches at the gym, open.
-  for (const road of [front, east]) {
-    const a = road.l, b = road.r, n = road.s
-    const fence = -10.04
-    box('#53693d', (a + b) / 2, 0.014, (n + fence) / 2, b - a, 0.05, fence - n)
-    const lawn = new T.PlaneGeometry(b - a, fence - n).rotateX(-Math.PI / 2)
-    const uv = lawn.getAttribute('uv')
-    for (let i = 0; i < 4; i++) uv.setXY(i, (b - a) * uv.getX(i) / 5, (fence - n) * uv.getY(i) / 5)
-    part(lawn, groundCover, (a + b) / 2, 0.043, (n + fence) / 2)
-    curb(a, b, n + 0.105, 0.21, 0.156)
-    for (let x = a + 6; x < b - 2; x += 18) grate(x, n - 0.23)
-    for (let x = a + 0.45; x < b - 0.45; x += 0.47) {
-      if (Math.abs(x + 211) < 0.9 || Math.abs(x + 197) < 0.9) continue
-      green.push(plant(x, 0.035, n + 0.49, 0.38 + rand() * 0.18, 0.66))
+  for (const sign of [-1, 1]) {
+    const roads = sign < 0 ? northRoads : southRoads
+    const [, west, spine] = roads
+    const [front, east] = roads.slice(-2)
+    const cross = northRoads[3]
+    curb(sign < 0 ? west.n : front.s + 0.2, sign < 0 ? front.n - 0.2 : west.s, west.l - 0.095, 0.19, 0.145, true)
+    // Leave breaks at junctions and pedestrian approaches.
+    const spans = sign < 0
+      ? [[spine.n, cross.n - 0.2], [cross.s + 0.2, -95], [-89, east.n - 0.2]]
+      : [[east.s + 0.2, 78], [86, 146], [158, spine.s]]
+    for (const [a, b] of spans) curb(a, b, spine.r + 0.095, 0.19, 0.14, true)
+    for (const road of [front, east]) {
+      const a = road.l, b = road.r, n = sign < 0 ? road.s : road.n
+      const fence = sign * 10.04, depth = Math.abs(n - fence)
+      box('#53693d', (a + b) / 2, 0.014, (n + fence) / 2, b - a, 0.05, depth)
+      const lawn = new T.PlaneGeometry(b - a, depth).rotateX(-Math.PI / 2)
+      const uv = lawn.getAttribute('uv')
+      for (let i = 0; i < 4; i++) uv.setXY(i, (b - a) * uv.getX(i) / 5, depth * uv.getY(i) / 5)
+      part(lawn, groundCover, (a + b) / 2, 0.043, (n + fence) / 2)
+      curb(a, b, n - sign * 0.105, 0.21, 0.156)
+      for (let x = a + 6; x < b - 2; x += 18) grate(x, n + sign * 0.23)
+      for (let x = a + 0.45; x < b - 0.45; x += 0.47) {
+        if (Math.abs(x + 211) < 0.9 || Math.abs(x + 197) < 0.9) continue
+        green.push(plant(x, 0.035, n - sign * 0.49, 0.38 + rand() * 0.18, 0.66))
+      }
     }
   }
 
@@ -161,13 +168,6 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
     box('#e3decd', x + 0.01, y - 0.021, -18.3, 0.38, 0.042, 2.59)
     block(x, -18.3, 0.36, 2.55, y)
   }
-  for (let i = 0; i <= 33; i++) {
-    const x = l + 0.11 + i * (r - l - 0.22) / 33
-    box(steel, x, h + 0.43, s - 0.1, 0.046, 0.86, 0.046, true)
-    box(steel, x, h + 0.035, s - 0.1, 0.13, 0.07, 0.13)
-  }
-  for (const y of [0.24, 0.51, 0.88])
-    box(steel, cx, h + y, s - 0.1, r - l, y === 0.88 ? 0.066 : 0.024, 0.055, true)
 
   section('西楼海棠庭院')
   for (const g of westGardens) {

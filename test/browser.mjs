@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.2/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.10\.3/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
@@ -233,11 +233,23 @@ try {
   await m.tap('#endTour')
   await m.tap('#start')
   await m.waitForSelector('#stick')
+  for (const [width,height] of [[568,320],[320,568],[390,844],[844,390],[390,844]]) {
+    await m.setViewportSize({width,height})
+    await m.waitForSelector(width<height?'body.rotated #stick':'body:not(.rotated) #stick')
+    assert(await m.evaluate(()=>{
+      const boxes = [...document.querySelectorAll('#stick, #gameTools button, #touchBtns button, #place')]
+        .map(el=>el.getBoundingClientRect())
+      return boxes.every((a,i)=>a.left>0 && a.top>0 && a.right<innerWidth && a.bottom<innerHeight &&
+        boxes.slice(i+1).every(b=>a.right<=b.left || a.left>=b.right || a.bottom<=b.top || a.top>=b.bottom))
+    }), 'mobile controls overlap or clip at '+width+'x'+height)
+  }
   await m.tap('#camBtn')
   await m.tap('#lowBtn')
   await m.waitForFunction(() => document.querySelector('#mode').textContent === '蹲下')
   await m.tap('#lowBtn')
+  await m.tap('#jumpBtn')
   await m.tap('#runBtn')
+  assert(await m.locator('#runBtn').evaluate(b=>b.classList.contains('on')))
   const cdp = await m.context().newCDPSession(m)
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   for (const rotated of [true,false]) {
@@ -250,7 +262,7 @@ try {
       return Math.abs(canvas.width / canvas.height - 844/390)<.01
     }))
     const r = await m.locator('#stick').boundingBox()
-    const thumb = { x: r.x + (rotated?103:62), y: r.y + (rotated?62:21), id: 0 }
+    const thumb = { x: r.x + r.width * (rotated ? .83 : .5), y: r.y + r.height * (rotated ? .5 : .17), id: 0 }
     const point = (x,y) => rotated ? {x:390-y,y:x,id:1} : {x,y,id:1}
     await send('touchStart', [thumb])
     await send('touchStart', [thumb, point(580,155)])

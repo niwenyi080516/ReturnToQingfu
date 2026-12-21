@@ -15,7 +15,7 @@ const program = await build({
   import {campus} from './src/world.ts'
   import {southRearBeds,heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {Walker,landmarks} from './src/motion.ts'
-  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,northRoads,onNorthRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
+  import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,northRoads,onCampusRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
   import {shrubLayout} from './src/landscape.ts'
   // The web foliage shader is unavailable in DCCs. Use linked, folded leaves
   // with the same sizes, centres, rotation and colours as the game.
@@ -216,7 +216,7 @@ const program = await build({
         const matrix=new T.Matrix4()
         mesh.getMatrixAt(j,matrix)
         const p=new T.Vector3().setFromMatrixPosition(matrix)
-        if(onNorthRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
+        if(onCampusRoad(p.x,p.z,.81))throw Error('Tree well in traffic lane '+p.toArray())
         if(wells.some(q=>Math.abs(p.x-q.x)<1.54 && Math.abs(p.z-q.z)<1.54))throw Error('Overlapping wells '+p.toArray())
         wells.push(p)
       }

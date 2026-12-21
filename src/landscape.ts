@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  clearApproach, onNorthRoad, inWestGarden, onTerrace,
+  clearApproach, onCampusRoad, inWestGarden, onTerrace,
 } from './layout.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
@@ -87,7 +87,7 @@ export function shrubLayout() {
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
-    if (onNorthRoad(x, z, r * 1.16) || inWestGarden(x, z, r) || onTerrace(x, z)) return
+    if (onCampusRoad(x, z, r * 1.16) || inWestGarden(x, z, r) || onTerrace(x, z)) return
     if (clearApproach(x, z, r + 0.48)) return
     if (onYellowPath(x, z, r + 0.24)) return
     if (buildings.some(b => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return
@@ -133,14 +133,10 @@ export function shrubLayout() {
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
     // Keep the lettering on both gate walls free of shrubs.
-    if (s > 0) {
-      row(-246, 15, 48, true, .01, 1, .8)
-      row(-123, 15, 130, true, .01, 1, .8)
-    }
     row(76, s * 15, 34, true, .01, 1, .8)
     row(85, s * 120, 30, false, 0.01, 1.34, 1.76)
     row(-277, s * 134, 210, false, 0, 1.6, 1.25)
-    row(-88, s * 242, 366, true, 0, 1.4, 0.92)
+    row(-88, s < 0 ? -242 : 244.5, 366, true, 0, 1.4, 0.92)
     if (s === -1) {
       row(-199, -32, 11, false, 0, 0.85, 0.83)
       row(-199, -141, 181, false, 0, 0.85, 0.83)
