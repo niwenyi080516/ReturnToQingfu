@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import venusAsset from '../assets/venus.glb'
 import { venus } from './layout.ts'
 import archive from '../assets/north.glb'
+import streetAsset from '../assets/street.glb'
+import { registerStreetModels } from './street.ts'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 const names = ['Figure', 'Bridge', 'Rock', 'Bay'] as const
@@ -19,7 +21,8 @@ async function decode(archive: Uint8Array<ArrayBuffer>) {
 }
 
 export async function loadCourt() {
-  const [scene, sculpture] = await Promise.all([decode(archive), decode(venusAsset)])
+  const [scene, sculpture, street] = await Promise.all([decode(archive), decode(venusAsset), decode(streetAsset)])
+  registerStreetModels(street)
   function model(name: string): Piece {
     const mesh = sculpture.getObjectByName(name)
     if (!(mesh instanceof T.Mesh) || !mesh.geometry.hasAttribute('color')) throw Error('Missing baked statue '+name)

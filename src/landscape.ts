@@ -8,18 +8,27 @@ import { nearOpening } from './crossings.ts'
 
 // Render an irregular, sunlit crown into a cut-out once. Multiple intersecting
 // planes keep a full silhouette when viewed from the air and from the ground.
-export function groveGeometry() {
-  const blades = []
-  for (let i = 0; i < 3; i++)
-    blades.push(new T.PlaneGeometry(2.35, 2.32).rotateX(0.25).rotateY((i * Math.PI) / 3))
-  // Arch the top layer so it no longer cuts a straight line across the canopy.
-  const cap = new T.PlaneGeometry(2.2, 2.2, 3, 3).rotateX(-Math.PI / 2)
-  const p = cap.getAttribute('position')
-  for (let i=0; i<p.count; i++)
-    p.setY(i,0.43-0.51*(p.getX(i)**2+p.getZ(i)**2)+0.16*Math.sin(9*i))
-  cap.computeVertexNormals()
-  blades.push(cap.rotateY(0.25))
-  return mergeGeometries(blades)
+export function groveGeometry(tree = false) {
+  // A crown consists of several arched sprays. Avoid the old horizontal card
+  // running through the crown at eye level. Keep roadside shrubs inexpensive.
+  const sprays = []
+  const count = tree ? 6 : 4
+  for(let i=0;i<count;i++) {
+    const azimuth = i*2.39996
+    const a = tree ? 2 : 1
+    const g = new T.PlaneGeometry(tree?1.89:2.05,1.97,a,2)
+    const p = g.getAttribute('position')
+    for(let j=0;j<p.count;j++) {
+      const x=p.getX(j), y=p.getY(j)
+      p.setZ(j,.39 - .37*x*x - .31*y*y + .058*Math.sin(3*j+i))
+    }
+    g.computeVertexNormals()
+    const elevation = i < count-1 ? .11+Math.sin(i*4)*.37 : -1.19
+    g.rotateZ(Math.sin(i*13)*.36).rotateX(elevation)
+    g.translate(0,i===count-1 ? .33 : .025, tree ? .28 : .17).rotateY(azimuth)
+    sprays.push(g)
+  }
+  return mergeGeometries(sprays)
 }
 export function groveMaterial() {
   const canvas = document.createElement('canvas')

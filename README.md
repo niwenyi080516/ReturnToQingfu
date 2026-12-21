@@ -1,6 +1,22 @@
-# 重返庆附 · 0.11.0 东西地下通道与双校区路网
+# 重返庆附 · 0.12.0 校园近景
 
 在 Chrome 或 Edge 中打开 [dist/index.html](./dist/index.html) 即可离线探索。需要 WebGL 2，渲染库、程序化材质和环境音效随页面一起加载。也可访问 [GitHub Pages 上的已发布版本](https://niwenyi080516.github.io/ReturnToQingfu/)，线上版本随 gh-pages 分支单独更新。
+
+按 **M** 打开地图，先去 **35 东地下通道**。两端车棚都有新自行车，走近可以看到前叉、挡泥板、辐条、链条、车筐和停车架。北区广场可以坐下看路灯亮起。沿操场走向西楼，再去后院看两种窗框、外挑窗台和门厅。
+
+![东地下通道旁的自行车](./docs/city-bike.jpg)
+
+| 更新前 | 同机位更新后 |
+| --- | --- |
+| ![简化自行车](./docs/detail-shed-before.jpg) | ![自行车棚与车架](./docs/detail-shed.jpg) |
+| ![原长椅](./docs/detail-bench-before.jpg) | ![木条座面、铸铁脚和扶手](./docs/detail-bench.jpg) |
+| ![原后院窗面](./docs/detail-windows-before.jpg) | ![后院四扇窗与窗台](./docs/detail-windows.jpg) |
+| ![原玻璃门](./docs/detail-door-before.jpg) | ![双开门和门把手](./docs/detail-door.jpg) |
+| ![替换前的方块车](./docs/detail-sedan-before.jpg) | ![新车身和车轮](./docs/detail-sedan.jpg) |
+
+[东通道南口](./docs/detail-portal.jpg) · [校道树影](./docs/detail-drive.jpg) · [广场路灯](./docs/detail-dusk.jpg) · [建模依据](./art/reference_notes.md)
+
+## 双校区路网与地下通道
 
 按 **M** 或点地图，选择 **34 西地下通道** 或 **35 东地下通道**。从北区入口按住 **W** 或前推摇杆，可沿三段楼梯下行，经过平坦的弯道，再上三段楼梯到南区。西通道用青绿色标识，东通道用蓝色标识，靠近自行车棚。两条都可以反向走，地上校门也照常通行。
 
@@ -85,7 +101,9 @@
 
 ### Blender 与 UE5
 
-- 先执行 `npm run model`，再执行 `blender -b --factory-startup --python-exit-code 1 -P art/campus.py`，生成双校区 `renders/Campus.blend`。在 Blender 5.3 中，展开「光照与机位」可选 17 个机位。第 06 至 11 号对应北区六处改动，第 12 号看大理石花池。第 13 至 17 号依次看北区直路、西通道北口、东通道楼梯、地下弯道和南区缓坡。国旗有 48 帧循环形态键，树冠与栏片使用关联副本。直接导入 GLB 时需要支持 EXT_mesh_gpu_instancing 的工具，GLB 单独保留简化树冠与静止旗面。
+- [近景构件库](./assets/CampusDetail.blend) 包含 7 组可编辑模型。修改 [生成脚本](./art/street.py) 后，在项目根目录运行 `blender -b --factory-startup --python-exit-code 1 -P art/street.py -- --check`，会覆盖构件库和 [street.glb](./assets/street.glb)，并重导入核对尺寸。手动编辑的版本请另存。网页按局部原点安装模型，运行 `npm run build` 会重新打包。
+
+- 先执行 `npm run model`，再执行 `blender -b --factory-startup --python-exit-code 1 -P art/campus.py`，生成双校区 `renders/Campus.blend`。在 Blender 5.3 中，展开「光照与机位」可选 22 个机位。默认打开第 18 号车架近景。第 19 至 22 号依次看长椅、宿舍窗台、后院门厅和路口车辆。第 06 至 11 号对应北区六处改动，第 12 号看大理石花池。第 13 至 17 号依次看北区直路、西通道北口、东通道楼梯、地下弯道和南区缓坡。国旗有 48 帧循环形态键，树冠与栏片使用关联副本。直接导入 GLB 时需要支持 EXT_mesh_gpu_instancing 的工具，GLB 单独保留简化树冠与静止旗面。
 
 - [Blender 中庭部件](./assets/NorthCourt.blend) 内有石像、窗套、石桥和景石。四组部件在工作台上分开放置，场景里使用各自的局部原点。网页把 [north.glb](./assets/north.glb) 打包进 HTML，再按建筑和水院坐标摆放。
 - 用 UE 5.8.4 打开 [ue/Qingfu.uproject](./ue/Qingfu.uproject)，等待首次着色器编译。项目直接打开 NorthCourt 关卡，点击 Play 从雕像正面开始自由飞行。这里是北区中庭的 PC 样板，整校步行、地图、存档和触屏功能保留在网页。原生项目的使用和重建步骤见 [UE 工程说明](./ue/README.md)。
@@ -162,7 +180,7 @@ npm run render
 
 浏览器测试、模型导出和镜头渲染均需要本机已安装 Chrome。运行 npm start 可构建并在 http://127.0.0.1:5173 预览。修改后重新运行。GitHub Pages 使用 gh-pages 分支根目录，发布时将 dist 目录同步推送到 origin gh-pages。npm run model 生成 dist/campus.glb，使用本机 Chrome 完成导出并重载验证。该文件为独立静态模型，树冠已简化，没有角色和碰撞体。游戏从布局代码与内嵌的 Blender 部件创建场景，单独修改整校导出文件不会更新网页。建议在 Blender 中导入 glTF 2.0，单位为米，移动每个楼栋的父节点可保持墙体和屋顶对齐。
 
-运行 `npm run render` 会将 30 张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、150 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。只看路网与地下通道时，运行 `node render.mjs renders/roads --roads --video` 生成 40 秒的八镜短片，或运行 `node render.mjs renders/links --inspect --links` 导出 15 张定点对照图。仅预览构图可用 `node render.mjs renders --preview`。
+运行 `npm run render` 会将 30 张 1920 × 816 剧照写入 `renders/`。运行 `node render.mjs renders --video` 可以逐帧生成 24 fps、150 秒的无声 H.264 短片。需将支持 libx264 的 FFmpeg 加入 PATH 或设置 FFMPEG 指向其可执行文件。若视频已存在，请指定新目录。查看本版新增构件时，运行 `node render.mjs renders/detail --inspect --detail` 输出 19 个定点视角，或运行 `node render.mjs renders/precision --precision --video` 生成 40 秒的近景短片。只看路网与地下通道时，运行 `node render.mjs renders/roads --roads --video` 生成 40 秒的八镜短片，或运行 `node render.mjs renders/links --inspect --links` 导出 15 张定点对照图。仅预览构图可用 `node render.mjs renders --preview`。
 
 运行 `node render.mjs renders --preview --inspect` 可额外检查 38 个固定机位。加上 `--district` 可单独输出北区改造的 10 个对照机位。输出依次为机位名、绘制调用数、三角形数，统计采用静态第二帧，不包含阴影贴图更新。
 

@@ -474,6 +474,16 @@ try {
   const cast=json.nodes.find(n=>n.name==='Venus_KAS434')
   assert(cast && json.accessors[json.meshes[cast.mesh].primitives[0].indices].count===58000*3, 'High-detail Venus export')
   assert(json.nodes.some(n=>n.name?.startsWith('Bridge_')), 'Blender bridge')
+  for (const [prefix,expected] of Object.entries({
+    Bicycle_Wheelsets:16, Bench_Cast_iron:25, Lamp_Opal:56, Door_Storefront:14,
+    Sedan_Body:5, Quad_Reveals:1709, West_Reveals:1661
+  })) {
+    const copies=json.nodes.filter(n=>n.name?.startsWith(prefix)).reduce((count,node)=>{
+      const id=node.extensions?.EXT_mesh_gpu_instancing?.attributes.TRANSLATION
+      return count+(id===undefined ? 1 : json.accessors[id].count)
+    },0)
+    assert.equal(copies,expected,prefix)
+  }
   assert(!json.nodes.some(n=>n.name==='北区操场看台'), 'Remove former north stand')
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {

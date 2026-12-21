@@ -112,18 +112,19 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
 
 // Intersect the viewing ray with a virtual room behind each set of four panes.
 // No additional rooms, lights or draw calls are needed for the distant buildings.
-export function classrooms(material: T.MeshStandardMaterial, glow: Strength, quality: Strength) {
+export function classrooms(material: T.MeshStandardMaterial, glow: Strength, quality: Strength, west=false) {
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
     shader.uniforms.windowGlow = glow
+    shader.uniforms.westBay = { value: west ? 1 : 0 }
     shader.uniforms.yard = yard
     shader.uniforms.detail = quality
     shader.fragmentShader =
       `
     ${gradeShader}
     ${renderCoat}
-    uniform float windowGlow,detail;
+    uniform float windowGlow,detail,westBay;
     float randomBay(vec2 key) {
       vec3 q=fract(key.xyx*vec3(.137,.259,.197));
       q+=dot(q,q.zxy+21.1);
@@ -148,15 +149,18 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       float ao=smoothstep(.085,.21,edge)*smoothstep(.015,.2,pane.y);
       diffuseColor.rgb*=mix(.68,1.,ao)*(.96+.07*room)*mix(.64,1.,smoothstep(.5,2.65,localHeight(vSite)));
       vec2 uv=vec2(pane.x,1.-pane.y)*512.;
-      float inFrame=edgeBand(uv.x-256.,202.,pixel.x*256.)*edgeBand(uv.y-197.,144.,pixel.y*256.);
+      // West wings have a narrower three-light opening with a lower head.
+      vec4 bay=mix(vec4(202.,197.,144.,142.),vec4(153.,224.,118.,159.),westBay);
+      float inFrame=edgeBand(uv.x-256.,bay.x,pixel.x*256.)*edgeBand(uv.y-bay.y,bay.z,pixel.y*256.);
       vec4 coat=sandFinish(vec2(dot(tangentX,vSite),vSite.y),detail);
       float masonry=(1.-inFrame)*(1.-abs(vFace.y));
       float drip=smoothstep(.66,.81,pane.y)*(1.-smoothstep(.81,.95,pane.y));
       diffuseColor.rgb*=1.+masonry*(coat.z-.065*drip*ao);
       roughnessFactor=mix(roughnessFactor,clamp(.91-.19*coat.w,.76,.99),masonry);
       normal=normalize(normal+mat3(viewMatrix)*(tangentX*coat.x+vec3(0.,coat.y,0.))*masonry);
-      float mullion=edgeBand(mod(uv.x-57.+49.,98.)-49.,4.8,pixel.x*230.);
-      float transom=edgeBand(uv.y-142.,4.8,pixel.y*230.);
+      float spacing=mix(98.,97.,westBay);
+      float mullion=edgeBand(mod(uv.x-mix(57.,108.5,westBay)+spacing*.5,spacing)-spacing*.5,4.,pixel.x*230.);
+      float transom=edgeBand(uv.y-bay.w,4.,pixel.y*230.);
       float glass=inFrame*(1.-max(mullion,transom))*smoothstep(.04,.16,metalnessFactor);
       float closeView=(1.-smoothstep(64.,155.,distanceToEye))*step(.5,detail);
       vec3 lightColor=mix(vec3(1.,.52,.18),vec3(.96,.91,.78),randomBay(seed+7.1)*.74);
@@ -185,7 +189,12 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         vec3 roomCol=(shade*.59+tube*clearPane*2.7)*lightColor;
         vec3 daytime=mix(vec3(.066,.108,.149),vec3(.21,.30,.36),facing)*shade;
         daytime+=vec3(.136,.144,.146)*(curtain*fold+slat*blind+.73*tube*clearPane);
+        float haze = smoothstep(-.12,.47,ray.y+.032*ray.x);
+        vec3 reflection=mix(vec3(.028,.049,.052),vec3(.225,.32,.405),haze);
+        float sheen=(.20+.48*facing)*(1.-.8*windowGlow);
+        daytime=mix(daytime,reflection,sheen);
         diffuseColor.rgb=mix(diffuseColor.rgb,daytime,glass*closeView*.84);
+        totalEmissiveRadiance+=reflection*glass*sheen*.42*closeView;
         float cool=1.-.66*windowGlow;
         totalEmissiveRadiance+=glass*lit*mix(vec3(.4,.275,.146),roomCol,closeView)*
           (.45+room*1.25)*(.56+.44*frameShadow)*(1.-.6*facing);

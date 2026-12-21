@@ -43,6 +43,7 @@ import { buildUnderpasses } from './underpasses.ts'
 import { buildDrives } from './drives.ts'
 import { treeWells, type TreeSite } from './orchard.ts'
 import { perimeter } from './ironwork.ts'
+import { streetModels } from './street.ts'
 import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
@@ -767,7 +768,7 @@ export function campus(scene: T.Scene, editable = false) {
     metalnessMap: westMap,
     roughness: 0.74,
   })
-  classrooms(residenceMat, windowGlow, detail)
+  classrooms(residenceMat, windowGlow, detail, true)
   function hall(x: number, z: number, w: number, d: number, n: number) {
     const h = hallHeight(n)
     block(x, z, w, d, h + 1.8)
@@ -815,8 +816,10 @@ export function campus(scene: T.Scene, editable = false) {
     }
     roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174)
     volumes.hall(x, z, w, d, n, h)
+    street.elevation(x,z,w,d,n,h,baseY)
   }
   const lamps: number[][] = []
+  const street = streetModels(() => section)
   const kit = courtKit(() => section)
   const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots })
   const diningSign = paint(512, 128, (c) => {
@@ -2239,7 +2242,8 @@ export function campus(scene: T.Scene, editable = false) {
           ez = z + (dir * d) / 2
         box(graniteLight, ex, 0.08, ez + dir * 0.6, 7.2, 0.16, 1.2, true)
         box(iron, ex, 1.85, ez + dir * 0.18, 5.4, 3.4, 0.36, true)
-        for (const dx of [-1.6, 0, 1.6]) box('#5d869b', ex + dx, 1.75, ez + dir * 0.38, 1.38, 2.9, 0.08)
+        if (!street.place('Door',ex,baseY,ez+dir*.36,dir>0?0:Math.PI))
+          for (const dx of [-1.6, 0, 1.6]) box('#5d869b', ex + dx, 1.75, ez + dir * 0.38, 1.38, 2.9, 0.08)
         box(cream, ex, 3.72, ez + dir * 0.72, 6.8, 0.26, 1.44, true)
         for (const side of [-1, 1]) box(cream, ex + side * 2.9, 1.9, ez + dir * 1.05, 0.34, 3.48, 0.34, true)
       })
@@ -2250,7 +2254,8 @@ export function campus(scene: T.Scene, editable = false) {
         ez = s * cz
       box(graniteLight, ex + 1.0, 0.08, ez, 2.0, 0.16, 6.8, true)
       box(iron, ex + 0.18, 1.8, ez, 0.36, 3.3, 4.8, true)
-      for (const dz of [-1.2, 0, 1.2]) box('#5d869b', ex + 0.38, 1.7, ez + dz, 0.08, 2.8, 1.05)
+      if (!street.place('Door',ex+.36,baseY,ez,Math.PI/2,.949,.979))
+        for (const dz of [-1.2, 0, 1.2]) box('#5d869b', ex + 0.38, 1.7, ez + dz, 0.08, 2.8, 1.05)
       box(cream, ex + 1.0, 3.58, ez, 2.0, 0.24, 6.2, true)
       for (const side of [-1, 1]) box(cream, ex + 1.78, 1.82, ez + side * 2.65, 0.32, 3.32, 0.32, true)
     }
@@ -2262,6 +2267,11 @@ export function campus(scene: T.Scene, editable = false) {
     const backX = -Math.sin(facing) * 0.285,
       backZ = Math.cos(facing) * 0.285
     const vertical = Math.abs(Math.sin(facing)) > 0.7
+    if (street.place('Bench',x,baseY,z,-facing)) {
+      block(x,z,vertical ? .54 : 2.35, vertical ? 2.35 : .54,.48)
+      block(x+backX,z+backZ,vertical ? .12 : 2.35, vertical ? 2.35 : .12,.97)
+      return
+    }
     if (vertical) {
       const s = -Math.sign(Math.sin(facing))
       for (let i = -2; i <= 2; i++) box(wood, x + i * 0.105, 0.435, z, 0.092, 0.09, 2.36)
@@ -2326,6 +2336,10 @@ export function campus(scene: T.Scene, editable = false) {
   function lamp(x: number, z: number) {
     lamps.push([x, z])
     if (!editable) part(new T.PlaneGeometry(7.8, 7.8).rotateX(-Math.PI / 2), lampLight, x, 0.055, z)
+    if (street.place('Lamp',x,baseY,z)) {
+      block(x,z,.28,.28,4.56)
+      return
+    }
     pole(iron, x, 0, z, 0.17, 0.58, 0.11)
     pole(iron, x, 0.57, z, 0.068, 3.16, 0.045)
     pole(iron, x, 3.68, z, 0.11, 0.16, 0.225)
@@ -2357,10 +2371,26 @@ export function campus(scene: T.Scene, editable = false) {
   }
   // Dual-compartment street trash bins placed cleanly near plaza benches, gates, and dorm walkways.
   function trashBin(x: number, z: number) {
-    box('#3c4b57', x, 0.46, z, 0.84, 0.92, 0.44, true)
-    box('#3f7f4c', x - 0.2, 0.46, z, 0.36, 0.76, 0.46)
-    box('#356794', x + 0.2, 0.46, z, 0.36, 0.76, 0.46)
-    box(iron, x, 0.96, z, 0.9, 0.08, 0.5)
+    const along = Math.abs(x)<20
+    const panel = (m:string,u:number,y:number,v:number,w:number,h:number,d:number) =>
+      box(m,x+(along?v:u),y,z+(along?u:v),along?d:w,h,along?w:d)
+    block(x,z,along ? .48 : .88, along ? .88 : .48,1.05)
+    panel(iron,0,.066,0,.82,.132,.405)
+    panel('#42505a',0,.401,0,.866,.63,.432)
+    for(const u of [-.42,0,.42]) panel(iron,u,.57,0,.044,.88,.462)
+    for(const s of [-1,1]) {
+      const color=s<0?'#306889':'#52846c'
+      const u=s*.208
+      panel('#162733',u,.786,0,.384,.236,.30)
+      for(const side of [-1,1]) {
+        panel(color,u,.373,side*.22,.363,.517,.023)
+        panel('#7d959b',u,.66,side*.219,.376,.036,.051)
+        panel('#cdd5c8',u,.53,side*.235,.122,.024,.012)
+        for(let j=-2;j<=2;j++)panel('#243847',u+j*.05,.265,side*.233,.017,.138,.008)
+      }
+    }
+    panel('#9da9ab',0,.925,0,.95,.041,.53)
+    panel(iron,0,.984,0,.923,.081,.512)
   }
   for (const s of [-1, 1]) {
     for (const side of [-1, 1]) {
@@ -2390,9 +2420,23 @@ export function campus(scene: T.Scene, editable = false) {
     for (const [cx, col, txt] of cards) {
       c.fillStyle = col
       c.fillRect(cx, 58, 148, 108)
-      c.fillStyle = '#ffffffcc'
-      c.fillRect(cx + 12, 174, 124, 14)
-      c.fillRect(cx + 12, 196, 92, 12)
+      c.save()
+      c.beginPath(); c.rect(cx,58,148,108); c.clip()
+      c.fillStyle='#fff5d435'
+      c.beginPath(); c.arc(cx+118,83,43,0,2*Math.PI); c.fill()
+      c.fillStyle='#0c2a4a58'
+      c.beginPath(); c.moveTo(cx,157); c.lineTo(cx+52,124); c.lineTo(cx+98,144)
+      c.lineTo(cx+137,121); c.lineTo(cx+164,151); c.lineTo(cx+148,166); c.lineTo(cx,166); c.fill()
+      c.strokeStyle='#fff9ddaa'; c.lineWidth=1.5
+      for(let j=0;j<3;j++){
+        c.beginPath(); c.moveTo(cx,74+j*7); c.quadraticCurveTo(cx+47,95+j*5,cx+141,60+j*4); c.stroke()
+      }
+      c.restore()
+      c.fillStyle = '#425364'
+      c.font = '13px "Microsoft YaHei", sans-serif'
+      c.fillText(col==='#d45a3a'?'书香校园  ·  晨读':col==='#3d7c68'?'观察  ·  探索  ·  实践':'奔跑在阳光下',cx+74,190)
+      c.fillStyle=col
+      c.fillRect(cx+50,202,48,2)
       c.fillStyle = '#fffaf0'
       c.font = 'bold 20px sans-serif'
       c.fillText(txt, cx + 74, 118)
@@ -2404,6 +2448,11 @@ export function campus(scene: T.Scene, editable = false) {
     box('#528198', x, 1.48, z + (facingSouth ? 0.1 : -0.1), 3.84, 1.44, 0.04)
     const m = label(x, 1.48, z + (facingSouth ? 0.13 : -0.13), 3.76, 1.38, posterTex)
     if (!facingSouth) m.rotation.y = Math.PI
+    for(const side of [-1,1]) {
+      box(iron,x+side*2,.12,z,.32,.24,.31)
+      box(iron,x+side*1.72,2.382,z,.108,.25,.47)
+      box('#ba935f',x+side*2,.285,z,.157,.051,.153)
+    }
     box(navy, x, 2.58, z, 4.6, 0.18, 0.88, true)
     box(cream, x, 2.46, z, 4.4, 0.1, 0.72)
   }
@@ -2451,17 +2500,50 @@ export function campus(scene: T.Scene, editable = false) {
   function bikeShed(x: number, z: number) {
     const len = 14
     box(graniteLight, x, 0.04, z, len + 0.6, 0.08, 3.6)
-    for (const dx of [-6.4, -2.1, 2.1, 6.4]) {
-      box(iron, x + dx, 1.25, z - 1.35, 0.14, 2.5, 0.14, true)
-      box(iron, x + dx, 2.52, z, 0.12, 0.12, 3.2)
+    const post = '#335062', trim = '#94a5a8'
+    const direction = Math.sign(z)
+    const girder = (px:number,a:number,h:number,b:number,k:number,thickness:number) => {
+      const pitch = new T.BoxGeometry(thickness,thickness,Math.hypot(b-a,k-h))
+      pitch.rotateX(-Math.atan2(k-h,b-a))
+      part(pitch,post,px,(h+k)/2,z+(a+b)/2)
     }
-    box('#3d6d8e', x, 2.66, z, len + 0.4, 0.14, 3.4, true)
-    box(iron, x, 0.14, z - 1.0, len - 0.8, 0.12, 0.14, true)
-    // Stylized parked bicycles/scooters inside the shed.
+    for(const dx of [-5.99,-1.525,1.525,5.99]) {
+      const u=x+dx, foot=-direction*1.37
+      box(post,u,.129,z+foot,.37,.098,.34)
+      for(const a of [-.12,.12]) for(const b of [-.105,.105])
+        pole(trim,u+a,.175,z+foot+b,.019,.025)
+      box(post,u,1.317,z+foot,.13,2.395,.16,true)
+      girder(u,-1.65,2.53-.064*direction,1.65,2.53+.064*direction,.116)
+      girder(u,foot,1.79,.07*direction,2.53,.082)
+      box(trim,u,.45,z+foot,.144,.15,.17)
+    }
+    const panel = new T.BoxGeometry(len+.4,.095,3.43).rotateX(-direction*.039)
+    part(panel,'#437396',x,2.64,z)
+    block(x,z,len+.4,3.43,2.76,2.42)
+    for(let i=0;i<=36;i++) part(new T.BoxGeometry(.03,.036,3.43).rotateX(-direction*.039),
+      '#77a3bb',x-7.18+i*14.36/36,2.694,z)
+    for(const s of [-1,1]) {
+      box(post,x,2.62+s*.067,z+direction*s*1.703,len+.52,.163,.069)
+      box(trim,x,2.646+s*.067,z+direction*s*1.74,len+.52,.019,.012)
+      box(post,x,2.438+.035*s,z+direction*s*1.07,len+.1,.098,.102)
+    }
+    box(iron,x,.139,z-direction*1.03,len-.8,.118,.115,true)
+    // Galvanized wheel guides meet the rack on the low side of the canopy.
     const bikeColors = ['#3b6d94', '#c94c38', '#e2a83e', '#4a5560', '#5a8f6a']
     for (let i = 0; i < 8; i++) {
       const bx = x - 5.4 + i * 1.55
       const bc = bikeColors[i % bikeColors.length]
+      const offset = (-.068+.025*Math.sin(i*4))*direction
+      if(street.place('Bicycle',bx,.08,z+offset, direction===1?Math.PI:0,1,1,bc)) {
+        for(const side of [-1,1]) {
+          const bar=new T.CatmullRomCurve3([new T.Vector3(0,.135,-1.04*direction),
+            new T.Vector3(0,.46,-1.04*direction),new T.Vector3(0,.475,-.93*direction),
+            new T.Vector3(0,.097,-.685*direction)])
+          part(new T.TubeGeometry(bar,10,.016,6),trim,bx+side*.067,0,z)
+        }
+        block(bx,z+offset,.61,1.805,1.155)
+        continue
+      }
       part(new T.TorusGeometry(0.3, 0.045, 6, 12).rotateY(Math.PI / 2), '#262b30', bx, 0.34, z - 0.55)
       part(new T.TorusGeometry(0.3, 0.045, 6, 12).rotateY(Math.PI / 2), '#262b30', bx, 0.34, z + 0.55)
       box(bc, bx, 0.68, z, 0.08, 0.34, 1.05)
@@ -2473,6 +2555,11 @@ export function campus(scene: T.Scene, editable = false) {
   bikeShed(54, 24.5)
   // Stylized parked sedans along the central avenue curb margins (clear of both crosswalks and traffic lanes).
   function parkedCar(x: number, z: number, paintColor: string, dir = 1) {
+    if(street.place('Sedan',x,.001,z,dir===1?0:Math.PI,1,1,paintColor)) {
+      block(x,z,4.35,1.79,.95,.18)
+      block(x-dir*.22,z,2.79,1.54,1.5,.89)
+      return
+    }
     const carMat = mat(paintColor, null, { roughness: 0.22, metalness: 0.45, envMapIntensity: 1.35 })
     box(carMat, x, 0.58, z, 4.35, 0.62, 1.78, true)
     box(carMat, x - dir * 0.22, 1.12, z, 2.25, 0.54, 1.54, true)
@@ -2532,7 +2619,7 @@ export function campus(scene: T.Scene, editable = false) {
   leafMat.side = T.DoubleSide
   const crownMat = groveMaterial()
   const shrubs = editable ? undefined : planting(scene, crownMat)
-  const crowns = new T.InstancedMesh(groveGeometry(), crownMat, 7500)
+  const crowns = new T.InstancedMesh(groveGeometry(true), crownMat, 7500)
   crowns.count = 0
   crowns.receiveShadow = crowns.castShadow = true
   if (!editable) scene.add(crowns)
@@ -2969,6 +3056,7 @@ export function campus(scene: T.Scene, editable = false) {
   groups.get(editable ? flagCourt.name : '校园')!.add(ceremony.flag)
   for (const gate of gates) groups.get(editable ? gate.section : '校园')!.add(gate.foldingGate)
   kit.mount(scene, groups, editable)
+  street.mount(scene,groups,editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
@@ -2987,6 +3075,7 @@ export function campus(scene: T.Scene, editable = false) {
   function illuminate(glow: number, wet = false) {
     pavement.select(wet)
     windowGlow.value = glow
+    street.illuminate(glow)
     arcade.illuminate(glow)
     north.glass.emissiveIntensity = 0.42 * glow
     floodPanel.emissiveIntensity = glow * 7
@@ -2994,7 +3083,7 @@ export function campus(scene: T.Scene, editable = false) {
     gymGlass.emissiveIntensity = glow * 0.85
     monument.intensity = 80 * glow
     const bulbs = colors.get('#fff6c6') as T.MeshStandardMaterial
-    bulbs.emissiveIntensity = 1.3 + glow * 6
+    if (bulbs) bulbs.emissiveIntensity = 1.3 + glow * 6
     lampLight.opacity = glow * 0.17
   }
   function animate(t: number, eye: T.Vector3) {
@@ -3009,6 +3098,7 @@ export function campus(scene: T.Scene, editable = false) {
     updatePlanting(eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
+    street.update(eye,detail.value)
     pavement.waterClock.value = t
     breeze.value = t
     for (const row of flowerRows)
