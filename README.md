@@ -1,4 +1,6 @@
-# 重返庆附 · 0.12.0 校园近景
+# 重返庆附 · 0.13.0 双校区细节
+
+南北校区共用一套可编辑的 [Blender 场地构件](assets/SiteDetail.blend)：沿原有道路布置排水口，给两片运动场补齐边缘排水细节，细化花池石边与教学、宿舍楼端墙落水管。构件为可替换的近似设计，不改道路、建筑占地、通行碰撞及存档坐标。近景按区域显示，整校模型导出则保留全部。重新生成构件：`blender -b --factory-startup -P art/site_detail.py`。手工编辑的工程请先另存。
 
 在 Chrome 或 Edge 中打开 [dist/index.html](./dist/index.html) 即可离线探索。需要 WebGL 2，渲染库、程序化材质和环境音效随页面一起加载。也可访问 [GitHub Pages 上的已发布版本](https://niwenyi080516.github.io/ReturnToQingfu/)，线上版本随 gh-pages 分支单独更新。
 
