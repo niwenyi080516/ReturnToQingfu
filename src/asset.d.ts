@@ -2,3 +2,8 @@ declare module '*.glb' {
   const gzip: Uint8Array<ArrayBuffer>
   export default gzip
 }
+
+declare module '*.webp' {
+  const dataURL: string
+  export default dataURL
+}

@@ -21,6 +21,7 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
     import * as T from 'three'
+    import {inscriptionsReady} from './src/inscriptions.ts'
     import {loadCourt} from './src/court-kit.ts'
     import {campus} from './src/world.ts'
     import {daylight} from './src/light.ts'
@@ -136,7 +137,7 @@ const program = await build({
         ['路灯暮色',[-12.1,2.33,-33.3],[-10.9,2.77,-31.7],[-8.6,3.35,-35],54,2],
       ]) shots.push({name,start,end,target,fov,light})
     }
-    window.ready=loadCourt().then(()=>{
+    window.ready=Promise.all([loadCourt(), inscriptionsReady]).then(()=>{
     const renderer=new T.WebGLRenderer({antialias:true})
     renderer.info.autoReset=false
     renderer.setSize(innerWidth,innerHeight)

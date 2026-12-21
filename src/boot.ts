@@ -1,6 +1,8 @@
 import { loadCourt } from './court-kit.ts'
+import { inscriptionsReady } from './inscriptions.ts'
 
-// The procedural model remains playable if an older browser cannot decode the kit.
-loadCourt()
-  .catch((error) => console.warn('使用内置中庭模型', error))
-  .then(() => import('./main.ts'))
+// A failed asset should not prevent the procedural campus from starting.
+Promise.all([
+  loadCourt().catch((error) => console.warn('使用内置中庭模型', error)),
+  inscriptionsReady.catch((error) => console.warn('题字贴图加载失败', error)),
+]).then(() => import('./main.ts'))

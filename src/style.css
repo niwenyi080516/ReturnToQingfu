@@ -740,7 +740,25 @@ body.rotated {
   .mobile #body:has(.map) { padding: 0 6px 12px; gap: 4px; }
 }
 @media (max-height: 540px), (max-width: 540px) {
-  .mobile footer { display: none; }
+  .mobile #home footer {
+    display: flex;
+    top: var(--top);
+    right: calc(var(--right) + 112px);
+    left: auto;
+    bottom: auto;
+    height: 42px;
+    font-size: 12px;
+    letter-spacing: .06em;
+    font-weight: 600;
+    text-shadow: 0 1px 4px #000;
+  }
+  .mobile footer > :first-child {
+    padding: 4px 9px;
+    border-radius: 14px;
+    background: #14242da8;
+    color: #fffaf0;
+  }
+  .mobile footer > :not(:first-child) { display: none; }
   .mobile .map button { width: clamp(17px, 5vmin, 23px); min-height: clamp(17px, 5vmin, 23px); font-size: 11px; }
   .mobile header { padding: 3px 12px 3px 18px; }
   .mobile h2 { font-size: 18px; }

@@ -1,3 +1,4 @@
+import { motto } from './inscriptions.ts'
 import {
   bleachers,
   flagCourt,
@@ -1579,20 +1580,8 @@ export function campus(scene: T.Scene, editable = false) {
     -54.82,
   )
   block(0, -53.8, 11.4, 2.1, 3.22, 0.34)
-  const motto = paint(3072, 500, (c) => {
-    c.scale(2, 2)
-    c.textAlign = 'center'
-    c.font = 'bold 163px STXingkai,STKaiti,KaiTi,serif'
-    c.fillStyle = '#fff8e4'
-    c.fillText('守正出新  止于至善', 768, 175.8)
-    c.fillStyle = '#483526'
-    c.shadowColor = '#55352688'
-    c.shadowBlur = 2
-    c.fillText('守正出新  止于至善', 768, 172.7)
-    c.fillStyle = '#221b16'
-    c.fillText('守正出新  止于至善', 768, 174)
-  })
-  label(0.26, 1.64, -52.77, 10.15, 1.76, motto)
+  // 守正出新  止于至善
+  label(0, 1.64, -52.77, 10.15, 1.76, motto.texture)
 
   section = '北区铜钟'
   // In the school's front view the dark monument is an open, tapered

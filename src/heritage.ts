@@ -1,3 +1,4 @@
+import { oldGate } from './inscriptions.ts'
 import * as T from 'three'
 import { heritageGate } from './layout.ts'
 
@@ -57,22 +58,8 @@ export function buildHeritageGate(part: Part, block: Block, paint: Paint) {
     bumpScale: 0.018,
     roughness: 0.94,
   })
-  const plaque = new T.MeshStandardMaterial({
-    map: paint(1536, 304, (c) => {
-      c.fillStyle = '#b5aa9b'
-      c.fillRect(0, 0, 1536, 304)
-      c.lineWidth = 7
-      c.strokeStyle = '#756c63'
-      c.strokeRect(16, 16, 1504, 272)
-      c.fillStyle = '#332e29'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.font = 'bold 159px KaiTi, STKaiti, serif'
-      c.shadowColor = '#ede0c8'
-      c.shadowOffsetY = 5
-      Array.from('校學中屬附').forEach((ch, i) => c.fillText(ch, 218 + i * 275, 160))
-    }),
-  })
+  // 附屬中學校, read from right to left on both faces.
+  const plaque = new T.MeshStandardMaterial({ map: oldGate.texture, roughness: 0.88 })
   function place(g: T.BufferGeometry, m: Finish, u: number, y: number, v: number) {
     if (m === brick) {
       const pos = g.getAttribute('position'),

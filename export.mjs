@@ -9,6 +9,7 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
   import * as T from 'three'
+  import {inscriptionsReady} from './src/inscriptions.ts'
   import {loadCourt} from './src/court-kit.ts'
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -68,7 +69,7 @@ const program = await build({
     }
   }
   window.writeModel=async function(){
-    await loadCourt()
+    await Promise.all([loadCourt(), inscriptionsReady])
     const scene=new T.Scene()
     const {blocks,seats}=campus(scene,true)
     const player=new Walker(blocks,seats)

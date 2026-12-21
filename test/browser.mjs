@@ -20,12 +20,13 @@ async function launch(mobile) {
   page.setDefaultTimeout(18000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
+    if (m.type() === 'error' || m.text().includes('题字贴图加载失败')) errors.push(m.text())
   })
   await page.goto(url)
   // Compiling the first frame on software WebGL can exceed the interaction timeout.
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal(await page.locator('#game').getAttribute('data-court'), 'blender')
+  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.3')
   const detail = JSON.parse(await page.locator('#game').getAttribute('data-site-detail'))
   assert.ok(detail.north > 100 && detail.south > 100 && detail.total === detail.north + detail.south)
   return page
@@ -41,7 +42,6 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.13\.0/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
