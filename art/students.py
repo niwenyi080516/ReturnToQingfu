@@ -57,6 +57,9 @@ def bridge(rows,cap=True,loop=True):
     if cap:
         faces.extend([tuple(reversed(rows[0])),tuple(rows[-1])])
 
+def gauss(t):
+    return exp(-t*t)
+
 def cloth(spec,c,count,amplitude,sleeve=0):
     # Cross-grain folds bunch diagonally at articulated joints.
     rows=[]
@@ -76,7 +79,13 @@ def cloth(spec,c,count,amplitude,sleeve=0):
                 else:
                     squeeze=exp(-((h-.982)/.069)**2)+.45*exp(-((h-1.24)/.104)**2)
                     f=fold+squeeze*(sin(103*h+4*sin(a*2))+.6*cos(131*h+4*a))
-                    if abs(x)<.001: f*=min(1,abs(cos(a))*3)
+                    if abs(x)<.001:
+                        f*=min(1,abs(cos(a))*3)
+                        f+=.48*gauss((h-1.039)/.091)*sin(85*h+8*cos(a))*abs(cos(a))
+                    else:
+                        # Knees and ankles compress fabric into broken diagonal folds.
+                        knees=gauss((h-.458)/.075)+.72*gauss((h-.155)/.046)
+                        f+=knees*(.75*sin(106*h+4*cos(a))+.4*sin(74*h-3*a))
                     tint=c
                 f*=amplitude
                 row.append(point((x+cos(a)*(w+f),y+sin(a)*(d+f),h),
@@ -194,13 +203,40 @@ for s,k in [(-1,'L'),(1,'R')]:
         a=tau*i/48
         line([(x+w*cos(a),w*1.08*sin(a),z) for w,z in [(.047,.824),(.05,.871)]],.00081,'861633',4)
     base,chain='Elbow'+k,[]
-    rings([(.728,x,0,.018,.035),(.752,x,0,.024,.044),(.784,x,0,.023,.04),(.81,x,0,.02,.029),(.842,x,0,.027,.032)],skin,16)
+    # Asymmetric palm section, tapered phalanges, finger padding and nail beds.
+    rings([(.729,x-.009*s,0,.015,.034),(.75,x-.005*s,0,.020,.041),
+           (.779,x,0,.022,.038),(.802,x+.001*s,.002,.020,.032),
+           (.817,x,.003,.018,.027),(.846,x,.002,.022,.029)],skin,26)
     for j in range(4):
-        y=.03-j*.02
-        end=[.668,.66,.667,.682][j]
-        curve([(x,.98*y,.748),(x+.005*s,y,.704),(x-.014*s,y-.004,end),(x-.031*s,y,end)],
-              lambda t:.011-.004*t,skin,8,6)
-    curve([(x-.008*s,.025,.788),(x-.028*s,.056,.76),(x-.038*s,.046,.72)],lambda t:.018-.009*t,skin)
+        y=.028-j*.020
+        tipz=[.673,.662,.668,.684][j]
+        curl=[.025,.030,.033,.034][j]
+        radii=[.0095,.0095,.0088,.0079][j]
+        rows=[]
+        for u in [0,.19,.4,.52,.69,.79,.89,.96,1]:
+            z=.748 + u*(tipz-.748)
+            cx=x-s*(.007+.012*u+curl*u*u*.5)
+            cy=y+(j-1.5)*.0014*u-.003*u*u
+            r=radii*(1-.24*u+.12*gauss((u-.43)/.08))
+            r*=sqrt(max(.026,1-(max(0,u-.81)/.196)**2))
+            row=[]
+            for i in range(12):
+                a=tau*i/12
+                col=mix(skin,'aa6455',.35*gauss((u-.51)/.08)+.18*gauss((u-.78)/.08))
+                col=mix(col,'edbb98',max(0,s*cos(a))*.32)
+                row.append(point((cx+r*cos(a),cy+r*1.02*sin(a),z),col))
+            rows.append(row)
+        bridge(rows)
+        oval(x-s*(.007+.012*.91+curl*.91*.91*.5)+s*.0048,
+             y+(j-1.5)*.0014*.91-.003*.91*.91,tipz+.0065,
+             .0024,.0044 if j<3 else .0038,.0062,'ddb09c',10,7)
+        curve([(x+s*.021,y*.45,.793),(x+s*.024,y*.71,.775),(x+s*.016,y,.749)],
+              lambda t:.0017*sin(pi*t)+.00015,'e0a586',5,11)
+    curve([(x-.004*s,.022,.796),(x-.017*s,.048,.778),(x-.025*s,.054,.752),
+           (x-.034*s,.045,.727)],lambda t:.015-.007*t,'d49a7d',12,18)
+    oval(x-.031*s,.052,.735,.004,.003,.0065,'dcb19c',10,7)
+    curve([(x-.015*s,.035,.788),(x-.023*s,.023,.772),(x-.024*s,-.017,.76)],
+          lambda t:.00075*sin(pi*t)+.00016,'b87a63',5,10)
 
 base,chain='Chest',[]
 rings([(1.422,0,0,.084,.076),(1.49,0,0,.059,.054),(1.54,0,-.009,.041,.046),(1.595,0,-.012,.041,.044)],skin)
@@ -263,22 +299,57 @@ line([(-.003,.098,1.498),(-.004,.109,1.473),(.004,.109,1.473),(.003,.098,1.498)]
 for j in range(104):
     a=tau*j/104
     line([(.085*cos(a),.081*sin(a),1.491),(.082*cos(a),.079*sin(a),1.505)],.00055,'74132c',4)
-# Sewn patch with raised perimeter.
-for r,y,c in [(.032,.113,'f7efda'),(.029,.115,navy),(.024,.117,'efebde'),(.021,.119,'20456d')]:
-    oval(.095,y,1.378,r,.006,r,c,40)
-for j in range(84):
-    a=tau*j/84
-    line([(.095+.03*cos(a),.117,1.378+.03*sin(a)),(.095+.031*cos(a+.024),.116,1.378+.031*sin(a+.024))],.00045,'d4c2a0',4)
-for s in [-1,1]:
-    line([(.095,.126,1.364),(.095+s*.013,.126,1.372),(.095+s*.013,.126,1.382),(.095,.126,1.374),(.095,.126,1.364)],.0022,cream)
-oval(.095,.126,1.388,.005,.002,.005,'ffc849')
 for i in range(start,len(verts)):
     t=min(1,max(0,(verts[i][2]-.896)/.149))
     weights[i]=[('Hips',1-t),('Chest',t)]
 finish('Uniform',True)
 
-def gauss(t):
-    return exp(-t*t)
+def crest_patch():
+    # A soft, curved embroidered plate on the existing chest location.
+    # Apply the exact supplied bell, lettering and date as a texture, not traced letters.
+    verts,faces=[],[]
+    div=9
+    for j in range(div+1):
+        for i in range(div+1):
+            x=.095+(i/div-.5)*.062
+            z=1.405+(j/div-.5)*.075
+            d=.129*sqrt(max(0,1-(x/.206)**2))+.0039
+            verts.append((x,d,z))
+    for j in range(div):
+        for i in range(div):
+            a=j*(div+1)+i
+            faces.append((a,a+div+1,a+div+2,a+1))
+    mesh=bpy.data.meshes.new('Crest stitch plate')
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    uv=mesh.uv_layers.new()
+    for loop in mesh.loops:
+        i=loop.vertex_index%(div+1)
+        j=loop.vertex_index//(div+1)
+        # From the front (+Y), the camera's screen right is model -X.
+        uv.data[loop.index].uv=(1-i/div,j/div)
+    mat=bpy.data.materials.new('School crest • stitched')
+    mat.use_nodes=True
+    nodes=mat.node_tree.nodes
+    links=mat.node_tree.links
+    tex=nodes.new('ShaderNodeTexImage')
+    tex.image=bpy.data.images.load(str(out/'school-crest.png'),check_existing=True)
+    tex.image.pack()
+    tex.extension='CLIP'
+    bs=nodes.get('Principled BSDF')
+    bs.inputs['Roughness'].default_value=.87
+    links.new(tex.outputs['Color'],bs.inputs['Base Color'])
+    clip=nodes.new('ShaderNodeMath')
+    clip.operation='GREATER_THAN'
+    clip.inputs[1].default_value=.5
+    links.new(tex.outputs['Alpha'],clip.inputs[0])
+    links.new(clip.outputs[0],bs.inputs['Alpha'])
+    mesh.materials.append(mat)
+    ob=bpy.data.objects.new('SchoolCrest',mesh)
+    bpy.context.collection.objects.link(ob)
+
+crest_patch()
+
 
 # Stylised students share a face construction. No photos or external textures.
 def portrait(ni):
@@ -307,8 +378,11 @@ def portrait(ni):
         y-=2*gauss(x/13)*gauss((h-1576)/3)
         y+=gauss((a-12)/6)*gauss((h-1583)/5.6)*4
         y+=gauss((a-30)/19)*(3*gauss((h-1640)/7)-4*gauss((h-1624)/12))
-        y+=3*gauss((a-39)/17)*gauss((h-1601)/16)
-        y+=gauss(x/21)*(3.5*gauss((h-1553)/7)-1.5*gauss((h-1541)/6)+3*gauss((h-1530)/10))
+        y+=3.8*gauss((a-40)/16)*gauss((h-1605)/19)
+        y-=1.7*gauss((a-23)/11)*gauss((h-1612)/6.6)
+        y+=gauss(x/21)*(3.15*gauss((h-1553)/8)-1.75*gauss((h-1541)/5.6)+3.2*gauss((h-1530)/11))
+        y+=1.4*gauss((a-5.2)/2.7)*gauss((h-1568)/5)
+        y-=1.7*gauss((a-25)/7)*gauss((h-1552)/4.8)
         return y
     def facepoint(x,h,offset=0):
         return (x/1000,(front(x,h)+offset)/1000,h/1000)
@@ -326,7 +400,10 @@ def portrait(ni):
             if j<=count/2:
                 tone=mix(tone,'ce716a',.38*gauss((abs(x)-43)/19)*gauss((h-1594)/15))
                 tone=mix(tone,'894d3c',.33*gauss((abs(x)-32)/19)*gauss((h-1624)/11)+.34*gauss(x/15)*gauss((h-1579)/4))
-                tone=mix(tone,'924e46',.22*gauss(x/24)*gauss((h-1552)/9))
+                tone=mix(tone,'924e46',.20*gauss(x/24)*gauss((h-1552)/9))
+                tone=mix(tone,'f6c5a1',.24*gauss((abs(x)-29)/18)*gauss((h-1607)/10)
+                                      +.15*gauss(x/11)*gauss((h-1599)/18))
+                tone=mix(tone,'674b49',.13*gauss((abs(x)-37)/19)*gauss((h-1612)/4.7))
             row.append(point((x*.001,depth*.001,h*.001),tone))
         rows.append(row)
     bridge(rows)
@@ -344,21 +421,33 @@ def portrait(ni):
             for t in ts:
                 p=eye(t,j/10)
                 dist=sqrt((t*15.4)**2+(p[2]*1000-1624)**2)
-                col='161321' if dist<4 else '533126' if dist<6 else '271919' if dist<6.8 else 'eee1d8'
+                iris=mix('39251e','906543',.23+.30*(1-j/10)+.17*sin(t*101+j*2))
+                sclera=mix('e7dcd2','b28179',.36*abs(t)**3+.24*(j/10)**3)
+                col='171419' if dist<3.8 else iris if dist<6 else '3b2925' if dist<6.6 else sclera
                 row.append(point(p,col))
             eyeRows.append(row[::(-s)])
         bridge(eyeRows,False,False)
         for u,c,r in [(1,'422722',.00105),(0,'b27261',.00048)]:
             line([eye(t,u) for t in ts[::2]],[r*(1-.72*t*t) for t in ts[::2]],c)
         x,y,z=eye(s*.15,.69)
-        oval(x,y+.00045,z,.00114,.0008,.00114,cream,7,4)
+        oval(x,y+.00042,z,.0009,.00068,.00104,cream,8,5)
+        x,y,z=eye(-s*.09,.32)
+        oval(x,y+.00025,z,.00051,.00044,.00054,'d9c0ad',7,4)
         line([facepoint(s*(32+t*14),1632+1.4*t-4*t*t,.4) for t in ts[::4]],.00043,'995b46')
         line([facepoint(s*(32+t*21),1643+1.4*t-3.6*t*t,1.3) for t in ts[::4]],
              [.0033*(1-.52*t*t-.31*t) for t in ts[::4]],'422c28',9)
-        line([facepoint(s*(9+3*t),1580.6-1.2*t*t,.56) for t in ts[::5]],.00088,'793e34')
+        line([facepoint(s*(9+3*t),1580.6-1.2*t*t,.56) for t in ts[::5]],.00067,'854b3f')
+        for q in range(17):
+            t=q/8-1
+            xx=32+t*18
+            zh=1643+1.4*t-3.6*t*t
+            curve([facepoint(s*(xx-1.2),zh-.9,.94),
+                   facepoint(s*xx,zh+.6,1.9),
+                   facepoint(s*(xx+1.8),zh+1.65,1.8)],.00037,'48322a',4,4)
+    # The cupid's bow, lower lip and damp transition are separate surfaces.
     for j in [-1,0,1]:
         line([facepoint(24*t,1553+(5.8 if ni else 2.7)*t*t+j*(1.9+.5*gauss((abs(t)-.32)/.2))*(1-t*t),1) for t in ts[::2]],
-            [(.0011 if j==0 else .0019)*(1-.94*t*t) for t in ts[::2]],['86423f','ae5b55','cc786d'][j])
+            [(.0011 if j==0 else .0019)*(1-.94*t*t) for t in ts[::2]],['824841','994e4a','b96f64'][j])
 
     if ni:
         finish('NiHead')
@@ -384,7 +473,7 @@ def portrait(ni):
             ctrl=[(-.008*s,-.018,1.755),(.059*s*u,.083*v,1.773+random.uniform(-.006,.004)),
                   (.099*s*u,-.006+.119*v,1.701+random.uniform(-.012,.008)),(.085*s*u,-.008+.108*v,1.633+.058*v+length),
                   (.071*s*u,-.008+.085*v,1.612+.062*v+length*1.7)]
-            curve(ctrl,lambda t:.001+.009*sin(pi*t)**.72,random.choice(['211d22','221d20','19171c','29232a']),8)
+            curve(ctrl,lambda t:.00065+.0075*sin(pi*t)**.82,random.choice(['211d22','261f23','19171c','2d272a']),8)
             for q in range(2):
                     drift=random.uniform(-.013,.013)
                     path=[(s*.01,.004,1.752),(.084*s*u,.1*v+drift,1.761+drift),
@@ -488,7 +577,7 @@ def coiffure():
             for k in range(n):
                 a=tau*k/n
                 q=p+t*(width*cos(a)*side+thickness*sin(a)*up)
-                tint=mix(c,'55515c',.044*(1+cos(7*a))+.066*gauss((v-.3)/.15))
+                tint=mix(c,'65554e',.045*(1+cos(7*a))+.13*gauss((v-.37)/.22)*max(0,sin(a)))
                 row.append(point(q*.001,tint))
             rows.append(row)
             for k,path in enumerate(fibres):
@@ -538,7 +627,7 @@ def coiffure():
         for q in range(3 if not narrow else 2):
             delta=(q-1.5)*3.3
             ctrl=[(x+delta+random.uniform(-3,3),y+random.uniform(-2,3),z+random.uniform(-4,5)) for x,y,z in guide]
-            tuft(ctrl,random.uniform(5,9) if not narrow else 2.5,4.9 if not narrow else 1.7,(0,1,.31),random.choice(shades),18,9,2)
+            tuft(ctrl,random.uniform(4,7.8) if not narrow else 2.3,4.5 if not narrow else 1.6,(0,1,.31),random.choice(shades),18,10,3)
     # The fringe curls back above the temples. Fine loose hairs break the outer silhouette.
     for i in range(28):
         s=random.choice([-1,1])
@@ -559,7 +648,7 @@ spectacles()
 def export():
     bpy.context.view_layer.objects.active=rig
     bpy.ops.export_scene.gltf(filepath=str(out/'students.glb'),export_format='GLB',
-                              export_vertex_color='ACTIVE',export_texcoords=False,
+                              export_vertex_color='ACTIVE',export_texcoords=True,
                               export_animations=False,export_yup=True)
 
 def studio():
@@ -607,7 +696,7 @@ def runtime():
     objects['PlayerHead'].hide_set(False)
     objects['PlayerHead'].hide_render=False
     rig.hide_set(False)
-    for name,limit in [('NiHead',22000),('NiHair',21000),('NiFrames',3000),('Uniform',33000),('PlayerHead',15000)]:
+    for name,limit in [('NiHead',24500),('NiHair',23600),('NiFrames',3000),('Uniform',36000),('PlayerHead',18000)]:
         ob=objects[name]
         simplify(ob,limit)
         if name.startswith('Ni'):
