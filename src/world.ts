@@ -44,6 +44,7 @@ import { buildDrives } from './drives.ts'
 import { treeWells, type TreeSite } from './orchard.ts'
 import { perimeter } from './ironwork.ts'
 import { streetModels } from './street.ts'
+import { siteDetail } from './site-detail.ts'
 import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
@@ -817,9 +818,11 @@ export function campus(scene: T.Scene, editable = false) {
     roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174)
     volumes.hall(x, z, w, d, n, h)
     street.elevation(x,z,w,d,n,h,baseY)
+
   }
   const lamps: number[][] = []
   const street = streetModels(() => section)
+  const fittings = siteDetail()
   const kit = courtKit(() => section)
   const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots })
   const diningSign = paint(512, 128, (c) => {
@@ -977,6 +980,16 @@ export function campus(scene: T.Scene, editable = false) {
       atGrade(b.x, b.z, () => north.hall(b))
     else if (backHalls.includes(b) || onTerrace(b.x,b.z)) atGrade(b.x, b.z, () => hall(b.x, b.z, b.w, b.d, b.floors))
     else hall(b.x, b.z, b.w, b.d, b.floors)
+    if (!dining && b.x <= 130) {
+      const grade = yardGrade(b.x,b.z)
+      // End piers are clear of the passage and of the central door bays.
+      for (const side of [-1,1]) {
+        const x=b.x+side*(b.w/2+.065), z=b.z-b.d/2+Math.min(1.15,b.d*.14)
+        if (!nearOpening(x,z,1) && !buildings.some(q=>q!==b &&
+          Math.abs(x-q.x)<q.w/2+.05 && Math.abs(z-q.z)<q.d/2+.05))
+          fittings.addPipe(x,grade,z,hallHeight(b.floors)*.97,side*Math.PI/2)
+      }
+    }
   })
   // The east parcel is beyond the walking boundary. The curved glazed front and
   // cantilever are estimates from the design video and the satellite footprint.
@@ -3057,6 +3070,7 @@ export function campus(scene: T.Scene, editable = false) {
   for (const gate of gates) groups.get(editable ? gate.section : '校园')!.add(gate.foldingGate)
   kit.mount(scene, groups, editable)
   street.mount(scene,groups,editable)
+  fittings.mount(scene,editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
@@ -3099,6 +3113,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
     street.update(eye,detail.value)
+    fittings.update(eye,detail.value)
     pavement.waterClock.value = t
     breeze.value = t
     for (const row of flowerRows)

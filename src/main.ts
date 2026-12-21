@@ -58,6 +58,7 @@ const world = campus(scene),
   hero = student(scene),
   player = new Walker(world.blocks, world.seats)
 canvas.dataset.court = scene.userData.court ? 'blender' : 'procedural'
+if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.userData.siteDetail)
 const picture = film(renderer, scene, camera, world.pavement)
 backdrop(scene)
 const audio = new Footsteps()

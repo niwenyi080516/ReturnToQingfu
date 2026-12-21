@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.QINGFU_CHROME ? { executablePath: process.env.QINGFU_CHROME } : { channel: 'chrome' }),
   headless: true,
   args: ['--enable-unsafe-swiftshader'],
 })
@@ -26,6 +26,8 @@ async function launch(mobile) {
   // Compiling the first frame on software WebGL can exceed the interaction timeout.
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal(await page.locator('#game').getAttribute('data-court'), 'blender')
+  const detail = JSON.parse(await page.locator('#game').getAttribute('data-site-detail'))
+  assert.ok(detail.north > 100 && detail.south > 100 && detail.total === detail.north + detail.south)
   return page
 }
 try {
@@ -39,7 +41,7 @@ try {
     await page.screenshot({ path: '../cover.jpg', quality: 93 })
     await page.setViewportSize({ width: 880, height: 560 })
   }
-  assert.match(await page.locator('#home footer').innerText(), /V 0\.12\.0/)
+  assert.match(await page.locator('#home footer').innerText(), /V 0\.13\.0/)
   await click('光影漫游')
   await page.locator('#shotName').getByText('双区晨光').waitFor()
   await key('Space')
