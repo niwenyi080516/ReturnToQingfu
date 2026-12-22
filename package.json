@@ -1,6 +1,6 @@
 {
   "name": "return-to-qingfu",
-  "version": "1.17.1",
+  "version": "1.17.2",
   "description": "",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.mjs",
