@@ -37,6 +37,7 @@ import { student, wangZhinan } from './student.ts'
 import { wangDialogue, type WangTopic } from './wang-dialogue.ts'
 import { Companion, stops } from './companion.ts'
 import { Footsteps } from './audio.ts'
+import { footContact } from './footstep-model.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
 
 const canvas = el('game') as HTMLCanvasElement
@@ -1144,8 +1145,8 @@ function simulate(dt: number) {
     companion.takeNotice()
     toast('倪文一：我在原地等你，地图上找金点。')
   }
-  if (!player.fly && (player.landed || Math.floor(player.stride / Math.PI) !== step))
-    audio.play(surface(player.x, player.z, player.y), player.landed)
+  const contact=footContact(player,step)
+  if(contact)audio.play(surface(player.x,player.z,player.y),contact,{speed:player.speed,crouching:player.crouch,impact:player.landingForce})
   saveTimer += dt
   if (saveTimer >= 3) {
     saveTimer = 0

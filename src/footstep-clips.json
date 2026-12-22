@@ -1,0 +1,63 @@
+{
+  "sampleRate": 24000,
+  "groups": {
+    "hard": [
+      {
+        "offset": 0,
+        "length": 5472
+      },
+      {
+        "offset": 5472,
+        "length": 6024
+      },
+      {
+        "offset": 11496,
+        "length": 6360
+      },
+      {
+        "offset": 17856,
+        "length": 6240
+      },
+      {
+        "offset": 24096,
+        "length": 5136
+      },
+      {
+        "offset": 29232,
+        "length": 6120
+      }
+    ],
+    "grass": [
+      {
+        "offset": 35352,
+        "length": 9720
+      },
+      {
+        "offset": 45072,
+        "length": 9288
+      },
+      {
+        "offset": 54360,
+        "length": 8616
+      },
+      {
+        "offset": 62976,
+        "length": 8400
+      },
+      {
+        "offset": 71376,
+        "length": 9120
+      },
+      {
+        "offset": 80496,
+        "length": 8928
+      }
+    ],
+    "land": [
+      {
+        "offset": 89424,
+        "length": 7224
+      }
+    ]
+  }
+}
