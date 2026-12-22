@@ -1,4 +1,4 @@
-import { campusRoads, fields, groundLevel, gardens, sideGrade, yardGrade } from './layout.ts'
+import { campusRoads, fields, fieldRise, groundLevel, gardens, sideGrade, yardGrade } from './layout.ts'
 import { nearOpening } from './crossings.ts'
 
 export const detailParts = ['RoadDrain', 'CourtDrain', 'TrackDrain', 'GardenCoping', 'Downpipe'] as const
@@ -26,7 +26,7 @@ export function siteDetails(): DetailSite[] {
     const straight = (d-w)/2
     for (const side of [-1,1]) for(let i=-2;i<=2;i++){
       const px=x+side*(w/2-.08), pz=z+i*straight/3
-      sites.push({part:'TrackDrain',x:px,y:z<0?.151:.030,z:pz,angle:Math.PI/2})
+      sites.push({part:'TrackDrain',x:px,y:z<0?fieldRise+.001:.030,z:pz,angle:Math.PI/2})
     }
   }
   // Existing cast-stone garden edges and opposite end plazas.

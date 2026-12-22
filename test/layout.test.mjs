@@ -315,7 +315,9 @@ test('rubber surrounds the oval and covers the planted walkway, not the pitch', 
     assert.equal(sportDeckAt(x,z), true)
     assert.equal(surface(x,z), '跑道')
     assert.equal(surface(f.x,f.z), '草地')
-    assert.equal(sportDeckAt(f.x-f.w/2-2,f.z), false)
+    // South green apron now runs all the way to the west steps.
+    assert.equal(sportDeckAt(f.x-f.w/2-2,f.z), f.z>0)
+    assert.equal(sportDeckAt(f.x-f.w/2-4,f.z), false)
   }
   assert.equal(sportDeckAt(northTrackWalk.x,northTrackWalk.z),true)
   assert.equal(surface(northTrackWalk.x,northTrackWalk.z),'跑道')
@@ -330,7 +332,7 @@ test('rubber surrounds the oval and covers the planted walkway, not the pitch', 
 
 test('north basketball forecourt joins the green deck without changing the gym road', async () => {
   const { sportDeckAt, surface } = await import('../src/layout.ts')
-  for (const x of [-118.4,-113,-101,-92,-86,-80]) {
+  for (const x of [-118.4,-113,-101,-92,-86,-81.6]) {
     for (const z of [-158.1,-155,-151]) {
       assert.ok(sportDeckAt(x,z),`${x},${z}`)
       assert.equal(surface(x,z),'跑道')
@@ -338,4 +340,38 @@ test('north basketball forecourt joins the green deck without changing the gym r
     assert.equal(surface(x,-161.5),'柏油路')
   }
   assert.equal(surface(-155,-92),'草地')
+})
+
+test('the north field stays above both climbing streets, with planting between the stairs',async()=>{
+  const {groundLevel,surface,sportDeckAt,fieldRise,highRoad,eastEntries,southEntries}=await import('../src/layout.ts')
+  for(const east of [false,true]){
+    let last=-1
+    for(let i=0;i<=100;i++){
+      const x=east?-76:-78-i*1.135, z=east?-19.1-i*1.391:-16
+      const y=groundLevel(x,z)
+      assert.ok(y>last && y<fieldRise)
+      assert.equal(surface(x,z),'柏油路')
+      last=y
+    }
+    assert.equal(last,highRoad)
+  }
+  for(const z of eastEntries)assert.equal(surface(-80,z),'石板路')
+  for(const x of southEntries)assert.equal(surface(x,-22),'石板路')
+  for(const [x,z] of [[-80,-151],[-80,-72],[-110,-22],[-167,-21]]){
+    assert.equal(surface(x,z),'草地')
+    assert.ok(!sportDeckAt(x,z))
+  }
+  for(const x of [-180,-114,-101,-86])assert.equal(yardGrade(x,-75),fieldRise)
+})
+test('south west terraces join the upper walk and building courts',async()=>{
+  const {westRise}=await import('../src/layout.ts')
+  for(const z of [69,108,150,192,219]){
+    let last=0
+    for(let i=0;i<8;i++){
+      const top=yardGrade(-188.6-i*.85,z)
+      assert.ok(top>last && top-last<=.221)
+      last=top
+    }
+    for(const x of [-197,-204,-222])assert.equal(yardGrade(x,z),westRise)
+  }
 })

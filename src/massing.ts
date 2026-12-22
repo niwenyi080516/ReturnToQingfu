@@ -166,16 +166,7 @@ export function massing(part: Part, box: Box, roof: Roof) {
       }
       box(clay, x + s * 6.3, 6.72, front + 0.16, 1.87, 13.18, 1.34)
       box(cornice, x + s * 6.3, 13.29, front + 0.26, 2.38, 0.24, 1.75)
-      for (const face of [-1, 1])
-        beam(
-          [x + s * 5.28, 6.61, front + 0.66],
-          [x + s * (face === 1 ? 6.48 : 4.12), 4.07, front + 3.32],
-          0.096,
-          deep,
-        )
     }
-    box(deep, x, 3.93, front + 1.46, 15.32, 0.21, 4.1)
-    box(cornice, x, 4.09, front + 1.52, 15.6, 0.2, 4.13)
   }
   return { hall, seams, gym }
 }

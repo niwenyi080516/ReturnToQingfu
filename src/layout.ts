@@ -72,8 +72,11 @@ export const landmarks = [
   { name: '南区东通道', x: 33.25, z: 153, heading: 0 },
   { name: '北区西通道', x: -35, z: -112, heading: 0 },
 ]
+// Estimated from the risers and the two field-side views, in metres.
+export const westRise = 1.44
+export const westAisles = [69,108,150,192,219]
 export const bleachers = [
-  { name: '南区操场看台', x: -193.2, z: 150, w: 8.4, d: 64, tiers: 5 },
+  { name: '南区操场看台', x: -191.6, z: 144, w: 6.8, d: 162, tiers: 8 },
 ]
 export const fields = [
   { x: -155, z: -92, w: 73, d: 132, fw: 49, fd: 92, lanes: 6 },
@@ -85,21 +88,20 @@ export const northTrackWalk = {x: -114.1, z: fields[0].z, w: 8.85, d: 119}
 function inSportDeck(x: number, z: number, f: {x:number;z:number;w:number;d:number}, pad = 0) {
   return Math.abs(x - f.x) <= f.w / 2 + pad && Math.abs(z - f.z) <= f.d / 2 + pad
 }
-// Road-facing sports aprons: east of the north practice strip and west
-// of the south courts. Keep the road itself and landscaping past the ends.
+// Sports aprons stop at the planted verge and the west retaining wall.
 // North basketball forecourt, looking east from the green track deck:
 // the gym cross street (-158.2) is to the left and the north fence (-149)
 // to the right. Join, but never overlap, the two existing green strips.
 export const northBasketballApron = {x:-100,z:-153.6,w:37,d:9.2}
 export const trackRoadAprons = [
   northBasketballApron,
-  {x:-79.75,z:-101.6,w:3.5,d:113.2}, // training edge (-81.5) to spine road (-78)
   {x:-84.75,z:-38.75,w:13.5,d:12.5}, // short link south of the training pad
-  {x:-196.55,z:39.45,w:8.1,d:34.1}, // west road (-200.6) to court (-192.5)
-  {x:-193.05,z:59.75,w:15.1,d:6.5}, // court end to south track apron
+  {x:-193.75,z:39.45,w:2.5,d:34.1}, // retaining wall (-195) to court (-192.5)
+  {x:-190.25,z:59.75,w:9.5,d:6.5}, // court end to south track apron
+  {x:-186.85,z:144,w:2.7,d:162}, // west terrace foot
 ]
 export function sportDeckAt(x: number,z: number,pad=0) {
-  return [northTrackWalk,...trackRoadAprons,...fields].some(f=>inSportDeck(x,z,f,pad))
+  return onPitch(x,z) || [northTrackWalk,...trackRoadAprons,...fields].some(f=>inSportDeck(x,z,f,pad))
 }
 // The school's sports centre lists six basketball courts and one tennis court.
 // Their allocation between the two visible banks is an estimate.
@@ -165,14 +167,24 @@ export const southRoads = [
   { l: -74, r: 76, n: 154.2, s: 159.8 },
 ]
 export const campusRoads = [...northRoads, ...southRoads]
-export const fieldRise = 0.15
+export const fieldRise = .9
+export const highRoad = .72
+export const northDeck = {l:-191.5, r:-81.5, n:-158.2, s:-26}
+export const eastEntries = [-143, -118, -92, -62, -36]
+export const southEntries = [-179, -151, -122, -96]
+export const entryWidth = 3.2
+export function fieldVerge(x:number,z:number) {
+  const {l,r,n,s} = northDeck
+  if (x>r && x<-78 && z>=n && z<=s) return eastEntries.some(v=>Math.abs(z-v)<entryWidth/2) ? '石板路' : '草地'
+  if (x>=l && x<-78 && z>s && z<-19.1) return southEntries.some(v=>Math.abs(x-v)<entryWidth/2) ? '石板路' : '草地'
+}
 export const terrace = { l: -268.3, r: -218.8, n: -29.6, s: -17, height: 1.08 }
 export function onCampusRoad(x: number, z: number, margin = 0) {
   return campusRoads.some(b => x >= b.l - margin && x <= b.r + margin && z >= b.n - margin && z <= b.s + margin)
 }
 export function onPitch(x: number, z: number) {
-  const f = fields[0]
-  return Math.abs(x - f.x) <= f.w / 2 && Math.abs(z - f.z) <= f.d / 2
+  const {l,r,n,s} = northDeck
+  return x>=l && x<=r && z>=n && z<=s
 }
 export function onTerrace(x: number, z: number) {
   return x >= terrace.l && x <= terrace.r && z >= terrace.n && z <= terrace.s
@@ -197,7 +209,23 @@ function eased(t: number) {
   if (t > 1-a) return 1-(1-t)**2 / (2*a*(1-a))
   return (t-a/2) / (1-a)
 }
+// Break lines shared by the ground mesh and walkable road profile.
+export const gradeX = [-280,-269.8,-218,-209,-207.4,-200.6,-195,-194.65,-191.5,-81.5,-78,-74,-70]
+export const gradeZ = [-184,-169,-158.2,-26,-19.1,-13.3,-10.04,16.4,17,19.1,50,63,225,238.2]
+const ramp = (v:number, a:number, b:number) => Math.min(1,Math.max(0,(v-a)/(b-a)))
 export function groundLevel(x: number, z: number) {
+  if (z < -10.04 && z > -184 && x > -209 && x < -70) {
+    // The two streets climb away from the same southeast corner.
+    const rise = Math.max(ramp(-x,78,191.5),ramp(-z,19.1,158.2))
+    return highRoad * rise * ramp(x,-209,-200.6) * ramp(x,-70,-74)
+      * ramp(z,-184,-169) * ramp(z,-10.04,-13.3)
+  }
+  if (x < -194.65 && x > -280 && z>16.4 && z<238.2) {
+    // The west road climbs from the gate beside the raised building foundations.
+    const lane = ramp(z,19.1,50)
+    const base = lane + (ramp(z,16.4,17) - lane) * ramp(x,-207.4,-218)
+    return westRise * base * ramp(x,-280,-269.8) * ramp(x,-194.65,-195) * ramp(z,238.2,225)
+  }
   const { start, end, inner, east, west } = sideGrade
   const outer = x < 0 ? west : east
   if (z <= start || x >= east || x <= -rearBank.outer) return 0
@@ -211,6 +239,8 @@ export function groundLevel(x: number, z: number) {
 }
 export function yardGrade(x: number, z: number) {
   if (onPitch(x, z)) return fieldRise
+  const b = bleachers[0]
+  if (inSportDeck(x,z,b)) return westRise * Math.min(b.tiers,1+Math.floor((b.x+b.w/2-x)*b.tiers/b.w))/b.tiers
   if (onTerrace(x, z)) return terrace.height
   const ax = Math.abs(x)
   if (z <= southCourt.back && ax <= southCourt.half) return 0
@@ -506,6 +536,8 @@ export function surface(x: number, z: number, y = 0) {
   if (inTraining(x,z) || inSportDeck(x,z,northTrackWalk)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (onCampusRoad(x, z)) return '柏油路'
+  const verge = fieldVerge(x,z)
+  if (verge) return verge
   if (trackRoadAprons.some(p=>inSportDeck(x,z,p))) return '跑道'
   if (inWestGarden(x, z) || onTerrace(x, z)) return '石板路'
   if (clearApproach(x, z, 0)) return '石板路'
@@ -520,6 +552,7 @@ export function surface(x: number, z: number, y = 0) {
     if (inSportDeck(x,z,f)) return d >= r - f.lanes*1.12 - .32 ? '跑道' : '草地'
   }
   if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return '跑道'
+  if(onPitch(x,z)) return '跑道'
   const az = Math.abs(z)
   return az < 12 ||
     (Math.abs(x - heritageGate.x) < heritageGate.w / 2 &&

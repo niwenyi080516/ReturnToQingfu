@@ -1,7 +1,7 @@
 import type { Bounds } from './ground-edges.ts'
 import * as T from 'three'
 import type { lawnKit } from './lawn.ts'
-import { westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
+import { groundLevel, highRoad, westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
 import { boxwood, crabapple, instances, type TreeSite } from './orchard.ts'
 import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
@@ -69,13 +69,14 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
     if (!cross) g.rotateY(Math.PI / 2)
     for (let i = 0; i < count; i++) {
       const u = l + w * i + 0.004
-      part(g.clone(), i % 7 === 2 ? '#c9c6b8' : coping, cross ? z : u, 0, cross ? u : z)
+      part(g.clone(), i % 7 === 2 ? '#c9c6b8' : coping, cross ? z : u, cross?groundLevel(z,u+w/2):groundLevel(u+w/2,z), cross ? u : z)
     }
   }
   function grate(x: number, z: number) {
-    box('#272d2e', x, 0.019, z, 0.62, 0.008, 0.28)
-    for (const t of [-1, 1]) box(steel, x, 0.025, z + t * 0.13, 0.62, 0.008, 0.02)
-    for (let j = -7; j <= 7; j++) box(steel, x + j * 0.042, 0.024, z, 0.025, 0.009, 0.26)
+    const grade=groundLevel(x,z)
+    box('#272d2e', x, grade+0.019, z, 0.62, 0.008, 0.28)
+    for (const t of [-1, 1]) box(steel, x, grade+0.025, z + t * 0.13, 0.62, 0.008, 0.02)
+    for (let j = -7; j <= 7; j++) box(steel, x + j * 0.042, grade+0.024, z, 0.025, 0.009, 0.26)
   }
   const green: T.Matrix4[] = [], flowers: T.Matrix4[][] = [[], [], [], []]
   function plant(x: number, y: number, z: number, scale: number, stretch = 1) {
@@ -83,7 +84,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       .scale(new T.Vector3(scale, scale * stretch, scale)).setPosition(x, y, z)
   }
   function border(left: number, right: number, z: number, tall = false) {
-    const y = tall ? 0.625 : 0.108, w = right - left, d = tall ? 2.8 : 1.26
+    const y = tall ? 0.625 : highRoad+0.108, w = right - left, d = tall ? 2.8 : 1.26
     box(soil, (left + right) / 2, y / 2, z, w, y, d)
     for (const side of [-1, 1]) {
       const edge = z + side * d / 2
@@ -100,10 +101,10 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
         box(coping, end, 0.681, z, 0.225, 0.087, d - 0.26)
       } else {
         curb(left, right, edge, 0.115, 0.155)
-        box(coping, side === 1 ? right : left, 0.077, z, 0.11, 0.154, d - 0.12)
+        box(coping, side === 1 ? right : left, highRoad+0.077, z, 0.11, 0.154, d - 0.12)
       }
     }
-    block((left + right) / 2, z, w, d, tall ? 0.72 : 0.15)
+    block((left + right) / 2, z, w, d, tall ? 0.72 : highRoad+0.15)
     const spacing = tall ? 0.76 : 0.46
     for (let x = left + spacing * 0.65; x < right - spacing * 0.5; x += spacing) {
       const size = tall ? 0.85 + rand() * 0.47 : 0.45 + rand() * 0.25
@@ -140,17 +141,21 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
     for (const road of [front, east]) {
       const a = road.l, b = road.r, n = sign < 0 ? road.s : road.n
       const fence = sign * 10.04, depth = Math.abs(n - fence)
-      box('#53693d', (a + b) / 2, 0.014, (n + fence) / 2, b - a, 0.05, depth)
-      const lawn = new T.PlaneGeometry(b - a, depth).rotateX(-Math.PI / 2)
-      const uv = lawn.getAttribute('uv')
-      for (let i = 0; i < 4; i++) uv.setXY(i, (b - a) * uv.getX(i) / 5, depth * uv.getY(i) / 5)
-      part(lawn, groundCover, (a + b) / 2, 0.043, (n + fence) / 2)
-      coverLawn({l:a,r:b,n:Math.min(n,fence),s:Math.max(n,fence)},()=>.043)
+      const lawn = new T.PlaneGeometry(b-a,depth,Math.ceil((b-a)/1.6),1).rotateX(-Math.PI/2)
+      const pos=lawn.getAttribute('position'),uv=lawn.getAttribute('uv')
+      for(let i=0;i<pos.count;i++){
+        const x=(a+b)/2+pos.getX(i),z=(n+fence)/2+pos.getZ(i)
+        pos.setY(i,groundLevel(x,z))
+        uv.setXY(i,x/5,-z/5)
+      }
+      lawn.computeVertexNormals()
+      part(lawn,groundCover,(a+b)/2,.043,(n+fence)/2)
+      coverLawn({l:a,r:b,n:Math.min(n,fence),s:Math.max(n,fence)},(x,z)=>groundLevel(x,z)+.043)
       curb(a, b, n - sign * 0.105, 0.21, 0.156)
       for (let x = a + 6; x < b - 2; x += 18) grate(x, n + sign * 0.23)
       for (let x = a + 0.45; x < b - 0.45; x += 0.47) {
         if (Math.abs(x + 211) < 0.9 || Math.abs(x + 197) < 0.9) continue
-        green.push(plant(x, 0.035, n - sign * 0.49, 0.38 + rand() * 0.18, 0.66))
+        green.push(plant(x, groundLevel(x,n-sign*.49)+.035, n - sign * 0.49, 0.38 + rand() * 0.18, 0.66))
       }
     }
   }

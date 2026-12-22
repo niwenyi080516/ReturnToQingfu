@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
+  westAisles, fieldVerge, eastEntries, southEntries, clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
 } from './layout.ts'
 import { nearOpening } from './crossings.ts'
 
@@ -118,6 +118,7 @@ export function shrubLayout() {
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
+    if (x>-201 && x<-195 && westAisles.some(v=>Math.abs(v-z)<2+r))return
     if (x>82 && x<126 && [20,101,139,195,229].some(v=>Math.abs(Math.abs(z)-v)<1.5+r)) return
     if (onCampusRoad(x, z, r * 1.16) || nearOpening(x, z, r + 0.65) || inWestGarden(x, z, r) || onTerrace(x, z)) return
     if (clearApproach(x, z, r + 0.48)) return
@@ -173,8 +174,17 @@ export function shrubLayout() {
       row(-199, -32, 11, false, 0, 0.85, 0.83)
       row(-199, -141, 181, false, 0, 0.85, 0.83)
     } else row(-199, s * 129, 205, false, 0, 0.85, 0.83)
-    if (s < 0) row(-80, -120, 157, false, 0, 1.05, 1.1)
-    else row(-87, 66, 19, false, 0, 1.05, 1.1)
+    if (s>0) row(-87, 66, 19, false, 0, 1.05, 1.1)
+  }
+  // Layer clipped boxwood along the retaining edge. Leave each flight unobstructed.
+  for (const east of [true,false]) {
+    for(let t=east?-157:-191;t<(east?-26:-79);t+=.69) {
+      if((east?eastEntries:southEntries).some(v=>Math.abs(v-t)<2.2))continue
+      for(const offset of [.91,1.66]) {
+        const x=east?-81.5+offset:t,z=east?t:-26+offset
+        if(fieldVerge(x,z)==='草地')bush(x,z,.05,.54,.52+rand()*.13,rand()>.5?0:3)
+      }
+    }
   }
   for (const { x, z, d, w } of gardens) {
     row(

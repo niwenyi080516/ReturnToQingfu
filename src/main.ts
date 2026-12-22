@@ -4,7 +4,7 @@ import { shots, seconds, compose } from './tour.ts'
 import { crossings, axisAt, mouth, nearOpening, passageFloor } from './crossings.ts'
 import { film } from './film.ts'
 import {
-  bleachers,
+  bleachers, westAisles, eastEntries, southEntries, entryWidth,
   campusRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
   flagCourt,
   fieldLinks,
@@ -102,7 +102,7 @@ let saved = load('position-layout')
 if (saved && !player.restore(saved)) {
   if (nearOpening(saved.x, saved.z, 0.5) && saved.y === 0)
     saved = { ...saved, z: Math.sign(saved.z)*(mouth+2.4) }
-  if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z)) && saved.y === 0)
+  if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z) || yardGrade(saved.x,saved.z)>0) && (saved.y===0 || saved.y===.15))
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
   const npc = schoolmates.find(site => Math.hypot(saved.x-site.x, saved.z-site.z) < .8)
   if (npc) saved = { ...saved, z: npc.z + 2, y: 0 }
@@ -560,7 +560,15 @@ function map() {
   c.arc(statue.x, statue.z, statue.radius, 0, Math.PI * 2)
   c.fillStyle = '#834236'
   c.fill()
-  for (const bl of bleachers) rect(bl.x, bl.z, bl.w, bl.d, '#8e8476')
+  for(const bl of bleachers){
+    rect(bl.x,bl.z,bl.w,bl.d,'#428d6c')
+    for(const z of westAisles)rect(bl.x,z,bl.w,3.2,'#ba5243')
+  }
+  rect(-79.75,-92.1,3.5,132.2,'#719355')
+  rect(-134.75,-22.55,113.5,6.9,'#719355')
+  for(const z of eastEntries)rect(-79.75,z,3.5,entryWidth,'#e7ddc9')
+  for(const x of southEntries)rect(x,-22.55,entryWidth,6.9,'#e7ddc9')
+  rect(gym.x,-166.9,9.6,4.2,'#e7ddc9')
   rect(flagCourt.x, flagCourt.z, flagCourt.w, flagCourt.d, '#ab4436')
   for (const link of fieldLinks) {
     rect((fieldEdge - 78) / 2, link.z, -78 - fieldEdge, link.width, '#fff8e7')

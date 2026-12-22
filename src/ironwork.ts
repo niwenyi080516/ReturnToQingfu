@@ -4,8 +4,8 @@ import { groundLevel, sideGrade, rearBank } from './layout.ts'
 import type { Block } from './motion.ts'
 
 const V = T.Vector3
-const bay = 3.06
-const bars = 17
+const bay = 3.9
+const bars = 26
 const pitch = bay / (bars + 1)
 function tint(geometry: T.BufferGeometry, hex: string) {
   const count = geometry.getAttribute('position').count, rgb = new Float32Array(count * 3)
@@ -17,37 +17,22 @@ function tint(geometry: T.BufferGeometry, hex: string) {
 
 function ironBay() {
   const frame: T.BufferGeometry[] = [], trim: T.BufferGeometry[] = [], masonry: T.BufferGeometry[] = []
-  const iron = '#303b40', lip = '#495054', bronze = '#be9657'
-  const cube = (w: number, h: number, d: number, x: number, y: number) => new T.BoxGeometry(w, h, d).translate(x, y, 0)
-  const post = -bay / 2
-  masonry.push(tint(cube(bay, 0.34, 0.32, 0, 0.08), '#92897c'),
-    tint(cube(bay - 0.005, 0.066, 0.395, 0, 0.28), '#d2c9b7'))
-  frame.push(tint(cube(0.124, 1.99, 0.124, post, 1.29), iron))
-  for (const [h, w, depth, color] of [
-    [0.353, 0.228, 0.074, iron], [0.421, 0.177, 0.062, lip], [0.467, 0.161, 0.03, bronze],
-    [2.12, 0.16, 0.035, bronze], [2.17, 0.18, 0.056, lip], [2.22, 0.22, 0.048, iron],
-  ] as const) trim.push(tint(cube(w, depth, w, post, h), color))
-  trim.push(tint(new T.CylinderGeometry(0.045, 0.147, 0.095, 4).rotateY(Math.PI / 4).translate(post, 2.29, 0), lip),
-    tint(new T.SphereGeometry(0.069, 10, 8).translate(post, 2.39, 0), bronze))
-  for (const h of [0.478, 1.72, 1.95])
-    frame.push(tint(cube(bay - 0.09, h === 1.72 ? 0.039 : 0.061, 0.072, 0, h), iron))
-  for (let i = 1; i <= bars; i++) {
-    const x = post + i * pitch, top = 2.023 + 0.052 * Math.cos(x * 1.98)
-    frame.push(tint(cube(0.032, top - 0.391, 0.032, x, (top + 0.391) / 2), iron))
-    trim.push(tint(new T.OctahedronGeometry(1).scale(0.043, 0.119, 0.039).translate(x, top + 0.071, 0), lip),
-      tint(cube(0.056, 0.028, 0.056, x, top - 0.006), bronze))
-    if (i % 2) {
-      trim.push(tint(new T.TorusGeometry(0.089, 0.012, 5, 14).translate(x, 1.829, 0), lip),
-        tint(new T.SphereGeometry(0.025, 7, 5).translate(x, 1.829, 0), bronze))
-    }
-    if (i % 3 === 0)
-      for (const y of [0.63, 1.55]) {
-        trim.push(tint(cube(0.056, 0.07, 0.056, x, y), lip),
-          tint(cube(0.06, 0.015, 0.06, x, y), bronze))
-      }
-  }
-  // Octahedral tips come without an index, unlike the procedural cylinders.
-  return [masonry, frame, trim].map(group => mergeGeometries(group.map(g => g.index ? g.toNonIndexed() : g)))
+  const iron = '#192431', post = -bay/2
+  const cube = (w:number,h:number,d:number,x:number,y:number) => new T.BoxGeometry(w,h,d).translate(x,y,0)
+  masonry.push(
+    tint(cube(bay,.53,.38,0,.17),'#888986'),
+    tint(cube(bay,.07,.44,0,.47),'#bab6ae'),
+    tint(cube(.48,2.05,.49,post,1.48),'#a93620'),
+    tint(cube(.5,.09,.51,post,.51),'#722819'),
+    tint(cube(.54,.056,.55,post,2.5),'#555450'),
+    tint(cube(.61,.093,.62,post,2.57),'#a5a6a5'))
+  // Recessed-looking tile joints only need to resolve close to the wall.
+  for(let i=1;i<9;i++)
+    trim.push(tint(cube(.484,.008,.494,post,.55+i*.214),'#c76348'))
+  for(const dx of [-.12,0,.12])trim.push(tint(cube(.006,1.92,.494,post+dx,1.51),'#c05840'))
+  for(const y of [.62,2.03,2.24]) frame.push(tint(cube(bay-.47,.054,.072,0,y),iron))
+  for(let i=2;i<bars;i++)frame.push(tint(cube(.032,1.85,.037,post+i*pitch,1.47),iron))
+  return [masonry,frame,trim].map(group=>mergeGeometries(group))
 }
 
 // Indexed, two-sided sheets. Each petal rolls back near its rim, with a darker throat.
@@ -159,7 +144,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     name: '石材压顶', vertexColors: true, roughness: 0.8, bumpMap: grain, bumpScale: 0.007,
   })
   const iron = new T.MeshStandardMaterial({
-    name: '铸铁与铜饰', vertexColors: true, metalness: 0.53, roughness: 0.37, bumpMap: grain, bumpScale: 0.002,
+    name: '深色方钢', vertexColors: true, metalness: 0.53, roughness: 0.37, bumpMap: grain, bumpScale: 0.002,
   })
   const rose = new T.MeshStandardMaterial({
     name: '攀援红蔷薇', vertexColors: true, side: T.DoubleSide, roughness: 0.66,
@@ -186,8 +171,10 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     const lo = groundLevel(a.x, a.z), hi = groundLevel(b.x, b.z)
     blocks.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
       w: alongX ? to - from : 0.39, d: alongX ? 0.39 : to - from,
-      bottom: Math.min(lo, hi) - 0.1, top: Math.max(lo, hi) + 2.31 })
-    if (roadside) boundaries.push(tint(new T.BoxGeometry(0.152, 2.32, 0.152).translate(b.x, hi + 1.15, b.z), '#303b40'))
+      bottom: Math.min(lo, hi) - 0.1, top: Math.max(lo, hi) + 2.4 })
+    if (roadside) boundaries.push(
+      tint(new T.BoxGeometry(.5,2.52,.5).translate(b.x,hi+1.26,b.z),'#a93620'),
+      tint(new T.BoxGeometry(.62,.1,.62).translate(b.x,hi+2.57,b.z),'#a5a6a5'))
   }
   for (const s of [-1, 1]) {
     for (const [a, b] of [[-282, -211], [-197, -40], [40, 128]]) span(a, b, s * 9.7, true, true)
@@ -200,7 +187,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     span(breaks[i - 1], breaks[i], 248, true, false, i === 2 || i === 4)
   parent.add(new T.Mesh(mergeGeometries(boundaries), capStone))
 
-  // Retain actual open bars even in aerial views. Only the filigree and flowers
+  // Retain actual open bars even in aerial views. Only the tile joints and flowers
   // need distance culling. The editable GLB always receives the complete set.
   const update: ((eye: T.Vector3, level: number) => void)[] = []
   function instances(name: string, g: T.BufferGeometry, mat: T.Material, matrices: T.Matrix4[], range?: number[], inner = [0, 0, 0]) {
@@ -225,12 +212,12 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
       })
     }
   }
-  const [foot, frame, scroll] = ironBay()
+  const [foot, frame, joints] = ironBay()
   instances('围栏石基', foot, capStone, placements)
   const chunk = editable ? placements.length : 54
   for (let i = 0; i < placements.length; i += chunk)
     instances('铁栅立柱与横档', frame, iron, placements.slice(i, i + chunk))
-  instances('铸铁环饰与铜箍', scroll, iron, placements, [17, 33, 56])
+  instances('砖柱分缝', joints, capStone, placements, [17, 33, 56])
   const bed = mergeGeometries([-1, 1].flatMap(side => [
     tint(new T.BoxGeometry(1.48, 0.28, 0.32).translate(0, 0.065, side * 0.32), '#8c8276'),
     tint(new T.BoxGeometry(1.52, 0.041, 0.35).translate(0, 0.214, side * 0.32), '#c9beaa'),
