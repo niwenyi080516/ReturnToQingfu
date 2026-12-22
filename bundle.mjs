@@ -9,6 +9,9 @@ export const kitPlugin = {
       contents: await readFile(path),
       loader: 'dataurl',
     }))
+    build.onLoad({ filter: /\.wav$/ }, async ({ path }) => ({
+      contents: await readFile(path), loader: 'binary',
+    }))
     build.onLoad({ filter: /\.glb$/ }, async ({ path }) => ({
       contents: gzipSync(await readFile(path), { level: 9 }),
       loader: 'binary',
