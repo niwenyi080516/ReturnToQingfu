@@ -2,12 +2,19 @@ import clips from '../assets/locomotion.json' with {type:'json'}
 
 // 33 samples per clip: a duplicate endpoint for the two loops and a held
 // endpoint for the jump. Exported from the actual Blender pose curves.
-export const groundChannel={shoulder:0,elbow:1,twist:2,roll:3,pitch:4} as const
+export const groundChannel={shoulder:0,elbow:1,twist:2,roll:3,pitch:4,
+  abduction:5,pronation:6,headPitch:7,headYaw:8,headRoll:9} as const
 export const airChannel={hip:0,knee:2,shoulder:4,elbow:6,foot:8,pitch:10} as const
 export function clipAngle(clip:keyof typeof clips,phase:number,channel:number){
   const table=clips[clip], frame=Math.max(0,Math.min(1,phase))*(table.length-1)
   const row=Math.min(table.length-2,Math.floor(frame)), a=table[row][channel]
   return a+(table[row+1][channel]-a)*(frame-row)
+}
+export type Performance = 'Idle' | 'CrouchWalk' | 'Sit' | 'HighFive' | 'Talk' | 'Photo'
+export const performanceChannel={chestPitch:0,chestYaw:1,chestRoll:2,headPitch:3,headYaw:4,headRoll:5,
+  leftArm:6,leftSpread:7,leftElbow:8,leftTwist:9,rightArm:10,rightSpread:11,rightElbow:12,rightTwist:13,pelvisRoll:14} as const
+export function performanceAngle(clip:Performance,phase:number,channel:number){
+  return clipAngle(clip,phase,channel)
 }
 export function strideAngle(phase:number,channel:number,run:number){
   return mix(clipAngle('Walk',phase,channel),clipAngle('Run',phase,channel),run)
@@ -97,6 +104,39 @@ export function ankle(phase: number, pace: number, run: number, low: number) {
     reach: forward + pivot * (1 - cos) - 0.067 * sin,
     height: clearance + 0.016 + 0.067 * cos - pivot * sin,
     pitch,
+    anchor: forward,
+    contact: mix(Number(phase <= .515),Number(phase <= .226),run),
+    release: mix(ease((.515-phase)/.075),ease((.226-phase)/.045),run)
+  }
+}
+
+// Preserve a shoe's world-space ground anchor while the character accelerates
+// or changes direction. At heel strike capture the virtual floor pivot;
+// release it gradually before toe-off. Never impose root motion or collision.
+export class FootPlant {
+  private worldX=0
+  private worldZ=0
+  private holding=false
+  private blend=0
+  private forward=0
+  private lateral=0
+  reset(){this.holding=false;this.blend=0;this.forward=0;this.lateral=0}
+  sample(x:number,z:number,heading:number,side:number,anchor:number,contact:number,release:number,dt:number,enabled:boolean){
+    if(!enabled || dt<1e-6 || dt>.12){this.reset();return {forward:0,lateral:0}}
+    const sin=Math.sin(heading),cos=Math.cos(heading),support=contact>.52
+    const localX=.095*side
+    const vx=x+cos*localX+sin*anchor,vz=z+sin*localX-cos*anchor
+    if(support&&!this.holding){this.worldX=vx;this.worldZ=vz;this.holding=true}
+    if(!support)this.holding=false
+    if(support){
+      const dx=this.worldX-vx,dz=this.worldZ-vz
+      // A cap allows an extreme mouse rotation or a wall collision without
+      // crossing the feet or popping into knee hyperextension.
+      this.forward=Math.max(-.19,Math.min(.19,dx*sin-dz*cos))
+      this.lateral=Math.max(-.115,Math.min(.115,dx*cos+dz*sin))
+    }
+    this.blend+=( (support?release*contact:0)-this.blend )*(1-Math.exp(-36*dt))
+    return {forward:this.forward*this.blend,lateral:this.lateral*this.blend}
   }
 }
 

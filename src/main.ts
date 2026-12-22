@@ -1195,7 +1195,7 @@ function view(dt: number) {
   const wangTalking = talking && speaker === wang
   updateWang(p, reduced ? 0 : clock, wangTalking, wangTalking && pair)
   const look = talking || gesturing || (mate.speed<.15 && Math.hypot(p.x-mate.x,p.z-mate.z)<4) ? p : undefined
-  ni.pose(mate,reduced?0:clock,dt,matePoint.y,matePoint,mate.grounded?mate.y:mate.floor,look,gesture)
+  ni.pose(mate,reduced?0:clock,dt,matePoint.y,matePoint,mate.grounded?mate.y:mate.floor,look,gesture,talking&&!wangTalking,wangTalking&&pair)
   ni.root.visible = !wangTalking || pair
   if (!ni.root.visible) ni.shadow.visible = false
   if (wangTalking) {

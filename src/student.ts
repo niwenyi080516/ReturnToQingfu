@@ -1,8 +1,10 @@
-import { ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle } from './gait.ts'
+import { makeFootContact } from './foot-contact.ts'
+import { ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
 import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
 import { uniformFabric } from './uniform-fabric.ts'
+import { portraitFinish } from './portrait-finish.ts'
 
 const npcUniform = new WeakMap<T.MeshStandardMaterial, T.MeshStandardMaterial>()
 
@@ -19,24 +21,20 @@ function mountWang(portrait: T.Group) {
     for (const source of portrait.children) {
       if (!(source instanceof T.Mesh) || source.name.endsWith('Far') !== far) continue
       const part = source.clone()
+      if (/^Wang(Skin|Ear)/.test(source.name)) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'wang')
+      if (/^Wang(Hair|Locks)/.test(source.name)) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
       const mat = part.material as T.MeshStandardMaterial
       part.castShadow = part.receiveShadow = !mat.transparent
       if (source.name === 'WangLocks') {
         mat.transparent = true
-        mat.opacity = .62
+        mat.opacity = .68
       }
       if (mat.transparent) mat.depthWrite = false
-      if (/^Wang(Skin|Ear)/.test(source.name)) {
-        // Preserve the soft portrait lighting when under the fringe or in campus shade.
-        mat.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight = mix(diffuseColor.rgb * vec3(1.02, 0.96, 0.90), outgoingLight, 0.40);\n#include <opaque_fragment>')
-        }
-      }
       group.add(part)
     }
     detail.addLevel(group, far ? 5.8 : 0, .1)
   }
+  detail.levels[1].object.visible = false
   return detail
 }
 
@@ -65,60 +63,74 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   })
   if (models) {
     const uniform = models.getObjectByName('Uniform')
-    if (!(uniform instanceof T.SkinnedMesh)) throw Error('Missing student mesh')
-    let material = uniform.material
-    if (face !== 'PlayerHead' && material instanceof T.MeshStandardMaterial) {
-      let finish = npcUniform.get(material)
-      if (!finish) { finish = uniformFabric(material); npcUniform.set(material, finish) }
-      material = finish
-    }
-    const mesh = new T.SkinnedMesh(uniform.geometry, material)
+    const distant = models.getObjectByName('UniformFar')
+    if (!(uniform instanceof T.SkinnedMesh) || !(distant instanceof T.SkinnedMesh)) throw Error('Missing student mesh')
     const bones = uniform.skeleton.bones.map(({name}) => {
       const bone = root.getObjectByName(name)
       if (!(bone instanceof T.Bone)) throw Error('Missing joint '+name)
       return bone
     })
-    root.add(mesh)
-    root.updateMatrixWorld(true)
-    mesh.bind(new T.Skeleton(bones))
-    mesh.castShadow = mesh.receiveShadow = true
+    const body = new T.LOD()
+    body.name = 'WeightedUniformLOD'
+    for (const [source, distance] of [[uniform, 0], [distant, face === 'PlayerHead' ? 3.15 : 8.8]] as const) {
+      let material = source.material
+      if (material instanceof T.MeshStandardMaterial) {
+        let finish = npcUniform.get(material)
+        if (!finish) { finish = uniformFabric(material); npcUniform.set(material, finish) }
+        material = finish
+      }
+      const mesh = new T.SkinnedMesh(source.geometry, material)
+      // Both levels use identical bind coordinates and bones. Only the
+      // vertex count changes; contacts and stride are independent of LOD.
+      if (typeof face !== 'string') {
+        mesh.geometry = source.geometry.clone()
+        const position = mesh.geometry.getAttribute('position')
+        const color = mesh.geometry.getAttribute('color')
+        for (let i = 0; i < position.count; i++) {
+          if (position.getY(i) > 1.48 && color.getY(i) > .15 && Math.abs(position.getX(i)) < .065)
+            color.setXYZ(i, .46, .21, .16)
+        }
+      }
+      body.addLevel(mesh, distance, .12)
+      root.add(body)
+      root.updateMatrixWorld(true)
+      mesh.bind(new T.Skeleton(bones))
+      mesh.castShadow = face !== 'PlayerHead'
+      mesh.receiveShadow = true
+    }
+    body.levels[1].object.visible = false
     function mount(name: string) {
       const source = models!.getObjectByName(name)
       if (!(source instanceof T.Mesh)) throw Error('Missing portrait part '+name)
       const part = source.clone()
       part.castShadow = part.receiveShadow = true
-      if (name.startsWith('NiHead')) {
-        // Soften the shadow cast by the fringe during dialogue.
-        const material = source.material.clone() as T.MeshStandardMaterial
-        material.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight = mix(diffuseColor.rgb * 0.87, outgoingLight, 0.56);\n#include <opaque_fragment>')
-        }
-        part.material = material
-      }
+      if (name.startsWith('NiHead')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'skin')
+      if (name.startsWith('NiHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
+      if (name.startsWith('PlayerHead')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'skin')
+      if (name.startsWith('PlayerHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
       return part
     }
-    if (face === 'PlayerHead') mesh.castShadow = false
     const crest=mount('SchoolCrest')
     crest.position.y=-.92
     crest.castShadow=false
     chest.add(crest)
     if (typeof face !== 'string') {
-      // Fit this uniform locally, leaving the other students' rest meshes untouched.
-      mesh.geometry = uniform.geometry.clone()
-      const position = mesh.geometry.getAttribute('position')
-      const color = mesh.geometry.getAttribute('color')
-      for (let i = 0; i < position.count; i++) {
-        if (position.getY(i) > 1.48 && color.getY(i) > .15 && Math.abs(position.getX(i)) < .065)
-          color.setXYZ(i, .46, .21, .16)
-      }
       head.add(mountWang(face))
       root.scale.copy(wangBuild)
     } else if (face === 'PlayerHead') {
-      const playerHead = mount(face)
-      playerHead.castShadow = false
-      playerHead.position.y = -1.56
-      head.add(playerHead)
+      const detail = new T.LOD()
+      for (const [suffix, distance] of [['', 0], ['Far', 2.55]] as const) {
+        const group = new T.Group()
+        group.position.y = -1.56
+        for (const name of ['PlayerHead','PlayerHair']) {
+          const part = mount(name+suffix)
+          part.castShadow = false
+          group.add(part)
+        }
+        detail.addLevel(group, distance, .12)
+      }
+      detail.levels[1].object.visible = false
+      head.add(detail)
     } else {
       const detail = new T.LOD()
       for (const [suffix, distance] of [['', 0], ['Far', 5.8]] as const) {
@@ -127,27 +139,13 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
         for (const name of ['NiHead', 'NiHair', 'NiFrames']) group.add(mount(name+suffix))
         detail.addLevel(group, distance, .1)
       }
+      detail.levels[1].object.visible = false
       head.add(detail)
     }
   }
   limbs[0].shoe.name = 'leftAnkle'
   limbs[1].shoe.name = 'rightAnkle'
-  const alpha = new Uint8Array(32 * 32)
-  for (let i = 0; i < alpha.length; i++) {
-    const r = Math.hypot((i % 32 - 15.5) / 15.5, (Math.floor(i / 32) - 15.5) / 15.5)
-    alpha[i] = Math.round(255 * (1 - T.MathUtils.smoothstep(r, .12, .98)) ** 2)
-  }
-  const mask = new T.DataTexture(alpha, 32, 32, T.RedFormat)
-  mask.minFilter = mask.magFilter = T.LinearFilter
-  mask.needsUpdate = true
-  const material = new T.MeshBasicMaterial({ color: '#281e29', alphaMap: mask, transparent: true, opacity: .47, depthWrite: false })
-  // Three normally reads green in alphaMap; this single-channel mask is red.
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphamap_fragment>',
-      '#ifdef USE_ALPHAMAP\n diffuseColor.a *= texture2D(alphaMap, vAlphaMapUv).r;\n #endif')
-  }
-  const shadow = new T.Mesh(new T.PlaneGeometry(1.35, 1.06), material)
-  shadow.rotation.x = -Math.PI / 2
+  const shadow = makeFootContact(limbs[0].shoe, limbs[1].shoe)
   scene.add(shadow)
   return { root, hips, chest, head, limbs, shadow }
 }
@@ -167,19 +165,37 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
     forearm.rotation.x = .22 + s*.06
     shoe.rotation.y = -s*.105
   }
+  let talkingWeight=0, photoWeight=0, previousT=0
   return (p: Walker, t: number, talking: boolean, posing = false) => {
+    const raw=t
+    const dt=previousT>0?T.MathUtils.clamp(raw-previousT,0,.1):1/60
+    previousT=raw
     t += 1.73
     const dx = x-p.x, dz = p.z-z
     const near = Math.max(0,Math.min(1,(8-Math.hypot(dx,dz))/4))
     root.rotation.y = posing ? Math.PI + .12 : Math.PI - turn
+    // Photo framing needs the face on the first rendered frame, but the
+    // shoulders and hands still settle rather than snapping into a pose.
     const yaw = posing || talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.05,1.05)
+    talkingWeight=T.MathUtils.damp(talkingWeight,Number(talking&&!posing),8,dt)
+    photoWeight=T.MathUtils.damp(photoWeight,Number(posing),13,dt)
+    const idle=(t/3.8)%1,talk=(t/3.15)%1
+    const sample=(channel:number)=>T.MathUtils.lerp(T.MathUtils.lerp(perf('Idle',idle,channel),perf('Talk',talk,channel),talkingWeight),
+      perf('Photo',1,channel),photoWeight)
     chest.position.y = .04 + .003*Math.sin(t*2.7)
-    chest.rotation.y = posing ? -.035 : talking ? turn*.54 : -.29*yaw*near
-    head.rotation.y = posing ? -.085 : turn - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
-    limbs[0].forearm.rotation.x = talking && !posing ? .50 + .17*Math.sin(t*2.8) : .23
-    limbs[1].arm.rotation.z = .075 + .012*Math.sin(t*2.1)
-    head.rotation.x = -.018 + (talking ? .035 : .009)*Math.sin(t*3.7)
-    head.rotation.z = .023*Math.sin(t*1.3)
+    chest.rotation.x = sample(pc.chestPitch)*.64
+    chest.rotation.y = posing ? -.035 : talking ? turn*.54+sample(pc.chestYaw)*.36 : -.29*yaw*near+sample(pc.chestYaw)*.5
+    chest.rotation.z = sample(pc.chestRoll)
+    head.rotation.y = posing ? -.085 : turn - chest.rotation.y - near*yaw + sample(pc.headYaw)*.5
+    head.rotation.x = sample(pc.headPitch)-.018
+    head.rotation.z = sample(pc.headRoll)
+    for(const {s,arm,forearm} of limbs){
+      const i=s<0?pc.leftArm:pc.rightArm
+      arm.rotation.x=sample(i)*.8
+      arm.rotation.z=sample(i+1)
+      forearm.rotation.x=sample(i+2)*.8
+      forearm.rotation.y=sample(i+3)
+    }
   }
 }
 
@@ -196,8 +212,11 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     takeoffLead = 1,
     poseY = 0,
     jumpPhase = 0,
-    travel = 0
-  function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y, lookAt?: Point, gesture = 0) {
+    travel = 0, seated = 0, talkBlend = 0, photoBlend=0, turnStep=0, turnCarry=0, facingReady=false
+  const plants=limbs.map(()=>new FootPlant())
+  const twistOrientation=new T.Quaternion(), calfOrientation=new T.Quaternion(), soleOrientation=new T.Quaternion()
+  const axisX=new T.Vector3(1,0,0),axisY=new T.Vector3(0,1,0)
+  function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y, lookAt?: Point, gesture = 0, talking=false, photo=false) {
     const sit = !!p.seat,
       air = !p.grounded && !p.fly && !sit
     const targetAngle = lookAt && Math.hypot(lookAt.x-p.x,lookAt.z-p.z) > .1
@@ -209,11 +228,27 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     const moving = !sit && !p.fly && p.speed > 0.08
     const run = p.crouch ? 0 : runWeight(p.speed)
     const amount = moving ? stepScale(p.speed) * Math.min(1, p.speed / 0.7) : 0
-    const delta = angle - previousAngle
+    const delta = facingReady ? angle - previousAngle : 0
+    facingReady=true
     previousAngle = angle
     const yawRate = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
-    if (sit || p.fly || (p.stride === 0 && !moving)) pace = jog = turn = 0
-    pace = T.MathUtils.damp(pace, amount, moving ? 19 : 16, dt)
+    if (sit || p.fly || (p.stride === 0 && !moving)) {
+      pace = jog = turn = 0
+      plants.forEach(plant=>plant.reset())
+    }
+    const activeMotion = !sit && !p.fly
+    // Stop and directional pivot animations are visual-only. They never
+    // introduce additional root displacement or affect Walker's collision.
+    const idleTurn=activeMotion&&!moving&&!air ? Math.min(1,Math.abs(yawRate)/3) : 0
+    turnCarry=T.MathUtils.damp(turnCarry,idleTurn,14,dt)
+    if(turnCarry>.005)turnStep=(turnStep+dt*3.6*(.30+.7*turnCarry))%1
+    else turnStep=0
+    seated=T.MathUtils.clamp(seated+dt*(sit?2.6:-3.3),0,1)
+    if(p.fly)seated=0
+    const seatWeight=T.MathUtils.smoothstep(seated,0,1)
+    talkBlend=T.MathUtils.damp(talkBlend,Number(talking&&!moving&&!air&&!sit&&!photo),9,dt)
+    photoBlend=T.MathUtils.damp(photoBlend,Number(photo),14,dt)
+    pace = T.MathUtils.damp(pace, amount, moving ? 24 : 18, dt)
     jog = T.MathUtils.damp(jog, run, 15, dt)
     low = T.MathUtils.damp(low, p.crouch ? 1 : 0, 16, dt)
     turn = T.MathUtils.damp(turn, moving ? T.MathUtils.clamp(yawRate * 0.045, -0.18, 0.18) : 0, 12, dt)
@@ -231,13 +266,14 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       jumpPhase=airPhase(p.airTime,p.vy)
       travel=jump.travel
     }
+    const legAir = air ? inAir : inAir*Math.exp(-p.landingTime*16)
     const tuck = poseY * inAir
     const impact = sit || p.fly ? 0 : jump.impact
     root.rotation.y = -angle
     root.position.set(p.seat?.x ?? point.x, p.seat ? yardGrade(p.seat.x, p.seat.z) : footY, p.seat?.z ?? point.z)
     const height = Math.max(0, footY - floor)
-    shadow.visible = !sit && !p.fly && height < 2
-    shadow.position.set(point.x, floor + .026, point.z)
+    shadow.visible = !p.fly && (sit || height < 2)
+    shadow.position.set(p.seat?.x ?? point.x,(p.seat ? yardGrade(p.seat.x,p.seat.z) : floor)+.026,p.seat?.z ?? point.z)
     shadow.scale.setScalar(1 + height * .5)
     shadow.material.opacity = .48 / (1 + 2 * height)
 
@@ -251,34 +287,66 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       jog,
     )
     const pelvis = T.MathUtils.lerp(0.88, strideHeight, weight)
-    hips.position.y = sit
-      ? 0.51
-      : T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low) - .105 * impact - .029 * tuck
-    hips.position.z = low * 0.13
+    const seatHeight=.49
+    hips.position.y = T.MathUtils.lerp(
+      T.MathUtils.lerp(pelvis, 0.505 + 0.023 * weight * Math.sin(2 * p.stride), low) - .105 * impact - .029 * tuck,
+      seatHeight,seatWeight)
+    hips.position.z = low * 0.13*(1-seatWeight)
     const left = ankle(cycle, weight, jog, low)
     const right = ankle((cycle + 0.5) % 1, weight, jog, low)
+    const idle=(t/3.8+(face==='NiHead'?.37:0))%1,talk=(t/3.15+.25)%1
+    const high=T.MathUtils.clamp(1-gesture/1.35,0,1)
+    const handBlend=activeMotion&&!air&&gesture>.001?
+      T.MathUtils.smoothstep(high,0,.13)*(1-T.MathUtils.smoothstep(high,.84,1)):0
+    const posture=(channel:number,groundValue:number,lowValue:number=perf('CrouchWalk',cycle,channel))=>{
+      let v=T.MathUtils.lerp(perf('Idle',idle,channel),groundValue,pace*(1-seatWeight))
+      v=T.MathUtils.lerp(v,lowValue,low*(1-seatWeight))
+      v=T.MathUtils.lerp(v,perf('Talk',talk,channel),talkBlend*(1-low))
+      v=T.MathUtils.lerp(v,perf('Photo',1,channel),photoBlend)
+      v=T.MathUtils.lerp(v,perf('HighFive',high,channel),handBlend)
+      // The Blender profile includes the forward torso dip during sit-down
+      // and a restrained asymmetric seated pose, sampled as stand-up in reverse.
+      return T.MathUtils.lerp(v,perf('Sit',seated,channel),Math.min(1,seated*4))
+    }
+    hips.position.x=posture(pc.pelvisRoll,0)*.09*(1-inAir)
     const sway = transfer * (0.023 - 0.012 * jog)
     chest.position.x = sway
     chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
-    chest.rotation.x = sit ? -.06 : -.48*low + strideAngle(cycle,groundChannel.pitch,jog)*carry
-      + clipAngle('Jump',jumpPhase,airChannel.pitch)*inAir*(.63+.37*travel) - .17*impact
-    chest.rotation.y = strideAngle(cycle,groundChannel.twist,jog)*carry
-    chest.rotation.z = -turn*carry + strideAngle(cycle,groundChannel.roll,jog)*carry
-    head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
-    head.rotation.y = -chest.rotation.y * 0.8
-    head.rotation.z = -chest.rotation.z * 0.65
-    const raised = Math.sin(Math.PI * T.MathUtils.clamp(gesture/1.35,0,1)) ** .85
-    for (const { s, thigh, calf, shoe, arm, forearm } of limbs) {
+    chest.rotation.x = T.MathUtils.lerp(posture(pc.chestPitch,strideAngle(cycle,groundChannel.pitch,jog)),
+        clipAngle('Jump',jumpPhase,airChannel.pitch)*(.63+.37*travel),inAir) - .17*impact
+    chest.rotation.y = posture(pc.chestYaw,strideAngle(cycle,groundChannel.twist,jog))*(1-inAir)
+    chest.rotation.z = posture(pc.chestRoll,strideAngle(cycle,groundChannel.roll,jog))*(1-inAir) - turn*carry
+    head.rotation.x = T.MathUtils.lerp(posture(pc.headPitch,strideAngle(cycle,groundChannel.headPitch,jog)),
+      -chest.rotation.x*.63,inAir) - p.pitch*.34
+    head.rotation.y = posture(pc.headYaw,strideAngle(cycle,groundChannel.headYaw,jog))
+    head.rotation.z = posture(pc.headRoll,strideAngle(cycle,groundChannel.headRoll,jog)) + turn*carry*.65
+    for (let index=0;index<limbs.length;index++) {
+      const { s, thigh, calf, shoe, arm, forearm }=limbs[index]
       const target = s < 0 ? left : right
-      const reach = target.reach + hips.position.z
+      const lock=plants[index].sample(root.position.x,root.position.z,angle,s,target.anchor,target.contact,target.release,dt,
+        activeMotion&&!air&&p.grounded&&moving&&pace>.22&&inAir<.18&&seatWeight<.01)
+      // Pivoting in place shifts only the free shoe. A crouch or seating
+      // transition remains constrained by the same anatomical leg lengths.
+      const pivotPhase=(turnStep+(index===1?.5:0))%1
+      const pivotLift=Math.sin(Math.PI*T.MathUtils.clamp((pivotPhase-.52)/.48,0,1))*turnCarry*.045
+      const pivotReach=Math.sin(Math.PI*2*pivotPhase)*turnCarry*.055
+      const baseReach = T.MathUtils.lerp(target.reach,.405,seatWeight) + hips.position.z + pivotReach
+      const desired = Math.max(.03,hips.position.y - T.MathUtils.lerp(target.height,.083,seatWeight) - pivotLift)
+      const lateral = lock.lateral - hips.position.x
       // Keep the knee flexed as the swing foot passes under the body.
       const maxLength = 0.798 - weight * (0.003 + 0.012 * jog)
+      // Do not stretch the leg to chase an unreachable world anchor. Keep
+      // at least the authored sagittal range, then allow only feasible pin correction.
+      const feasible=Math.sqrt(Math.max(0,maxLength**2-desired**2-lateral**2))
+      const limit=Math.max(Math.abs(baseReach),feasible)
+      const reach=T.MathUtils.clamp(baseReach + lock.forward,-limit,limit)
       const maxDrop = Math.sqrt(Math.max(0, maxLength ** 2 - reach ** 2))
-      const desired = hips.position.y - target.height
+      const roll = Math.atan2(lateral,desired)*(1-legAir)
+      const projectedDrop = Math.hypot(desired,lateral)
       // Round the extension limit to avoid snapping the knee to full lock.
       const margin = 0.015 + 0.016 * jog
-      const softness = Math.max(0, margin - Math.abs(desired - maxDrop))
-      const drop = Math.min(desired, maxDrop) - softness ** 2 / (4 * margin)
+      const softness = Math.max(0, margin - Math.abs(projectedDrop - maxDrop))
+      const drop = Math.min(projectedDrop, maxDrop) - softness ** 2 / (4 * margin)
       const length = Math.hypot(reach, drop)
       const knee = Math.acos(
         T.MathUtils.clamp((length ** 2 - 0.406 ** 2 - 0.394 ** 2) / (2 * 0.406 * 0.394), -1, 1),
@@ -290,21 +358,26 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       const bias=(lead-.5)*(.18+.82*travel)+.5
       const airborneHip=inAir>.0001 ? jumpAngle(jumpPhase,airChannel.hip,bias) : 0
       const airborneKnee=inAir>.0001 ? jumpAngle(jumpPhase,airChannel.knee,bias) : 0
-      thigh.rotation.x = sit ? 1.57 : T.MathUtils.lerp(hip, airborneHip, inAir)
-      calf.rotation.x = sit ? -1.57 : T.MathUtils.lerp(-knee, airborneKnee, inAir)
-      shoe.rotation.x = T.MathUtils.lerp(target.pitch, (inAir>.0001 ? jumpAngle(jumpPhase,airChannel.foot,bias):0)+airborneHip+airborneKnee, inAir)
-        - thigh.rotation.x - calf.rotation.x
+      thigh.rotation.order='ZXY'
+      thigh.rotation.set(T.MathUtils.lerp(hip, airborneHip, legAir),0,roll,'ZXY')
+      calf.rotation.x = T.MathUtils.lerp(-knee, airborneKnee, legAir)
+      // Cancel the femur/calf swing and side roll at the ankle. Shoe pitch
+      // comes from its rolling sole geometry, not the orientation of the thigh.
+      const footPitch=T.MathUtils.lerp(T.MathUtils.lerp(target.pitch,0,seatWeight),
+        (inAir>.0001 ? jumpAngle(jumpPhase,airChannel.foot,bias):0)+airborneHip+airborneKnee, legAir)
+      calfOrientation.copy(calf.quaternion)
+      soleOrientation.setFromAxisAngle(axisX,footPitch)
+      // Slight toe-out in standing poses gives a more natural base.
+      if(weight<.1&&seatWeight<.2)soleOrientation.premultiply(twistOrientation.setFromAxisAngle(axisY,-s*.075*(1-weight/.1)*(1-seatWeight)*(1-inAir)))
+      shoe.quaternion.copy(thigh.quaternion).multiply(calfOrientation).invert().multiply(soleOrientation)
       const armPhase=s<0 ? cycle : (cycle+.5)%1
-      arm.rotation.z = s * (.078 + .036 * pace + .14 * tuck + .086 * impact)
-      const armSwing=T.MathUtils.lerp(-.10,strideAngle(armPhase,groundChannel.shoulder,jog),pace)
-      const elbow=T.MathUtils.lerp(.23,strideAngle(armPhase,groundChannel.elbow,jog),pace)+low*.55
-      arm.rotation.x=sit ? .29 : (inAir>.0001 ? T.MathUtils.lerp(armSwing,jumpAngle(jumpPhase,airChannel.shoulder,bias),inAir) : armSwing)-.21*impact
-      forearm.rotation.x=sit ? 1.21 : (inAir>.0001 ? T.MathUtils.lerp(elbow,jumpAngle(jumpPhase,airChannel.elbow,bias),inAir) : elbow)+.21*impact
-      if (s === 1 && raised > 0.001 && !air && !sit) {
-        arm.rotation.x = T.MathUtils.lerp(arm.rotation.x, -1.79, raised)
-        arm.rotation.z = T.MathUtils.lerp(arm.rotation.z, -.17, raised)
-        forearm.rotation.x = T.MathUtils.lerp(forearm.rotation.x, .78, raised)
-      }
+      const channel=s<0 ? pc.leftArm : pc.rightArm
+      const shoulder=posture(channel,strideAngle(armPhase,groundChannel.shoulder,jog))
+      const elbow=posture(channel+2,strideAngle(armPhase,groundChannel.elbow,jog))
+      arm.rotation.z = posture(channel+1,-s*strideAngle(armPhase,groundChannel.abduction,jog)) + s*(.14*tuck+.086*impact)
+      arm.rotation.x=(inAir>.0001 ? T.MathUtils.lerp(shoulder,jumpAngle(jumpPhase,airChannel.shoulder,bias),inAir) : shoulder)-.21*impact
+      forearm.rotation.x=(inAir>.0001 ? T.MathUtils.lerp(elbow,jumpAngle(jumpPhase,airChannel.elbow,bias),inAir) : elbow)+.21*impact
+      forearm.rotation.y=posture(channel+3,-s*strideAngle(armPhase,groundChannel.pronation,jog))*(1-inAir)
     }
   }
   return { root, pose, shadow }
