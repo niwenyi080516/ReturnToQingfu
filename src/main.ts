@@ -26,13 +26,14 @@ import {
   southTrees,
   passages,
   yardGrade,
-  statue, venus, training, classmate, wang, schoolmates,
+  statue, venus, training, classmate, wang, schoolmates, schoolmatePhoto,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
 import { models, wangPortrait } from './court-kit.ts'
 import { student, wangZhinan } from './student.ts'
+import { wangDialogue, type WangTopic } from './wang-dialogue.ts'
 import { Companion, stops } from './companion.ts'
 import { Footsteps } from './audio.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
@@ -796,9 +797,10 @@ function claimTogether() {
 let met = false, metWang = false, pair = false
 let speaker = classmate
 type Reply = (label: string, next: () => void) => void
-type WangTopic = 'wang' | 'last' | 'wait' | 'pair'
+type NiTopic = 'hello' | 'photo' | 'court' | 'memory'
+const niTopics: ReadonlySet<string> = new Set<NiTopic>(['hello', 'photo', 'court', 'memory'])
 
-function niChat(topic: 'hello' | 'photo' | 'court' | 'memory', reply: Reply) {
+function niChat(topic: NiTopic, reply: Reply) {
   const lines = {
     hello: met ? '又碰到了！今天是去打球，还是来这儿拍照？' : '嘿，我是倪文一！刚才远远看你往这边走，我还以为是来找我打球的。',
     court: '走啊！背对校门往左看，跑道旁边就是篮球场。咱俩先说好，最后一球，谁投丢了谁去捡。',
@@ -828,26 +830,17 @@ function wangChat(topic: WangTopic, reply: Reply) {
   const mate = companion.walker
   // Only offer the shared shot when Ni is actually standing next to Wang.
   const together = Math.hypot(mate.x-classmate.x, mate.z-classmate.z) < .12 && mate.grounded && !mate.crouch
-  const lines = {
-    wang: metWang ? '回来了？刚才聊到哪儿了？对了，倪文一那句「再投最后一个」。'
-      : '嗨，我是王志楠。倪文一跟你说过「再投最后一个」吗？上回他说完，我就去操场跑了一圈。你猜怎么着？',
-    last: '我跑回来，球正好滚到我脚边。他就喊了一声「传一下」……结果我俩打到路灯都亮了。',
-    wait: '其实我也没想走。以前放学总在这块石头旁边等人，谁先到，谁就替大伙儿看着书包。',
-    pair: '倪文一，看镜头！',
-  }
-  el('line').textContent = lines[topic]
+  const { line, options } = wangDialogue(topic, metWang, together)
+  el('line').textContent = line
   if (topic === 'pair') {
     reply('保存合影', () => { view(0); shot() })
     reply('继续聊天', () => chat('wang'))
   } else {
-    if (topic === 'wang') reply('他还在投？', () => chat('last'))
-    if (topic === 'last') reply('你不是要回去吗？', () => chat('wait'))
-    if (together) reply('给你俩拍张合影吧。', () => chat('pair'))
-    if (topic === 'wait') reply('再聊聊。', () => chat('wang'))
+    for (const option of options) reply(option.label, () => chat(option.to))
   }
 }
 
-function chat(topic: WangTopic | 'hello' | 'photo' | 'court' | 'memory') {
+function chat(topic: WangTopic | NiTopic) {
   pair = topic === 'pair'
   el('talk').classList.toggle('pair', pair)
   const replies = el('replies')
@@ -860,11 +853,8 @@ function chat(topic: WangTopic | 'hello' | 'photo' | 'court' | 'memory') {
     btn.onclick = next
     replies.append(btn)
   }
-  if (topic === 'wang' || topic === 'last' || topic === 'wait' || topic === 'pair') {
-    wangChat(topic, reply)
-  } else {
-    niChat(topic, reply)
-  }
+  if (niTopics.has(topic)) niChat(topic as NiTopic, reply)
+  else wangChat(topic as WangTopic, reply)
   reply('回头见！', resume)
   replies.querySelector('button')!.focus({preventScroll: true})
 }
@@ -1118,11 +1108,11 @@ function view(dt: number) {
     hero.root.visible = hero.shadow.visible = false
     if (pair) {
       // Face the lens immediately, even when saving on the first frame.
-      ni.root.rotation.y = Math.PI + .16
-      const x = (mate.x + wang.x)/2
-      camera.fov = 34
-      camera.position.set(x, 1.60, wang.z + Math.max(2.04, 2.65/camera.aspect))
-      camera.lookAt(x, 1.31, wang.z)
+      ni.root.rotation.y = Math.PI - .12
+      const frame = schoolmatePhoto(camera.aspect)
+      camera.fov = frame.fov
+      camera.position.set(frame.x, frame.cameraY, frame.z + frame.distance)
+      camera.lookAt(frame.x, frame.aimY, frame.z)
     } else {
       camera.fov = portrait ? 48 : 27
       camera.position.set(wang.x, 1.68, wang.z+1.32)
