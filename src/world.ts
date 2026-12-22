@@ -1650,8 +1650,10 @@ export function campus(scene: T.Scene, editable = false) {
       part(weave(1.4, 2.28).rotateY(Math.PI / 2), cord, x + dx, 1.22, z + side * 0.7)
   }
   section = '运动场塑胶边带'
-  const roadsideRubber=mat('#398780',null,{name:'Green sport apron',bumpMap:grainBump,bumpScale:.007})
-  for(const p of trackRoadAprons)sitePlane(roadsideRubber,p.x,p.z,p.w,p.d,.003,2.17)
+  // The pull-up equipment floor is the color reference for all green EPDM.
+  const greenRubber = '#27935e'
+  const rubber = mat(greenRubber,null,{name:'Green sports rubber',bumpMap:grainBump,bumpScale:.009})
+  for(const p of trackRoadAprons)sitePlane(rubber,p.x,p.z,p.w,p.d,.003,2.17)
   // Two unequal oval tracks, with regulation-style pitch markings sized to each field.
   for (const f of fields) {
     const { x, z, w, d, fw, fd, lanes } = f
@@ -1659,7 +1661,7 @@ export function campus(scene: T.Scene, editable = false) {
     const tex = paint(1024, 2048, (c) => {
       c.scale(1024 / w, 2048 / d)
       c.translate(w / 2, d / 2)
-      c.fillStyle = '#398780'
+      c.fillStyle = greenRubber
       c.fillRect(-w / 2, -d / 2, w, d)
       const r = w / 2,
         a = (d - w) / 2
@@ -1703,16 +1705,14 @@ export function campus(scene: T.Scene, editable = false) {
       tex.repeat.set(width*.46,depth*.46)
       return tex
     }
-    const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron', bumpMap: rubberGrain(w,d), bumpScale: .007 })
+    const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron', bumpMap: rubberGrain(w,d), bumpScale: .009 })
     tracks.set(pitch, f)
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, z < 0 ? fieldRise : 0.029, z)
     if (z < 0) {
       const walk = northTrackWalk
       // Paint the walkway instead of sampling meadow underneath it. Preserve
       // every tree ring, kerb, access gap and the original ground elevation.
-      part(new T.PlaneGeometry(walk.w,walk.d).rotateX(-Math.PI/2),
-        mat('#398780',null,{name:'Green rubber walkway',bumpMap:rubberGrain(walk.w,walk.d),bumpScale:.007}),
-        walk.x,.022,walk.z)
+      patch(rubber,rectAt(walk.x,walk.z,walk.w,walk.d),.022,2.17)
       // The textured track is the only top face, even from a high aerial camera.
       const height = fieldRise + 0.04
       for (const side of [-1, 1]) {
@@ -1887,7 +1887,7 @@ export function campus(scene: T.Scene, editable = false) {
     paint(400, 800, (c) => {
       c.fillStyle = '#c55253'
       c.fillRect(0, 0, 400, 800)
-      c.fillStyle = '#309579'
+      c.fillStyle = greenRubber
       c.fillRect(19, 42, 362, 716)
       c.strokeStyle = '#fff2d6'
       c.lineWidth = 4
@@ -2000,7 +2000,6 @@ export function campus(scene: T.Scene, editable = false) {
   }
   section = training.name
   const tx = training.x
-  const rubber = mat('#27935e',null,{bumpMap:grainBump,bumpScale:.009})
   box(rubber,tx,.02,training.z,training.w,.038,training.d)
   // Shared approach between the two sand beds, with inset take-off boards.
   box('#c54b3f',tx,.045,-85,1.48,.012,48)

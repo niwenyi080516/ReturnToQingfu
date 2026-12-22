@@ -462,7 +462,19 @@ export function stoneFinish(
       #if SURFACE == 2 || SURFACE == 4
         variation=.63+.69*grain+speckle*.63+.26*cluster;
         reliefDepth=.38;
-        diffuseColor.rgb*=mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain);
+        #if SURFACE == 4
+          // Outer green rubber shares the training area's base paint. Only
+          // the oval running lanes and pitch get the turf/track grading.
+          vec2 apronLocal=abs(vSite.xz-pitchBounds.xy);
+          vec2 apronSize=pitchBounds.zw;
+          float apronRadius=length(vec2(apronLocal.x,max(0.,apronLocal.y-apronSize.y+apronSize.x)));
+          float grassGrade=1.-smoothstep(apronSize.x-.095,apronSize.x+.095,apronRadius);
+          variation=mix(1.,variation,grassGrade);
+          reliefDepth*=grassGrade;
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain),grassGrade);
+        #else
+          diffuseColor.rgb*=mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain);
+        #endif
       #elif SURFACE == 1 || SURFACE == 0 || SURFACE == 11
         variation=.79+.37*grain+.14*speckle;
         reliefDepth=.10;
