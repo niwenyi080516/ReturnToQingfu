@@ -124,6 +124,7 @@ export function crownCells(source:T.InstancedMesh, far:T.BufferGeometry, scene:T
     scene.add(mesh)
     return {mesh,x:(gx+.5)*span,z:(gz+.5)*span,near:true}
   })
+  scene.userData.crownCells=(scene.userData.crownCells??0)+cells.length
   const nearGeometry=source.geometry
   source.removeFromParent()
   source.dispose()

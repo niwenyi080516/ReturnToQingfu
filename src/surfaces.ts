@@ -96,7 +96,12 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
       vec2 local=(paneUV-.5)*room.xy;
       float ceiling=clamp((room.y*.5+.35-local.y)/max(.001,-parallax.y),0.,8.);
       float across=local.x-ceiling*parallax.x;
-      float shade=.38+.28*id+.21*paneUV.y;
+      float shade=.48+.22*id+.18*paneUV.y;
+      float fresnel=pow(1.-facing,3.);
+      float reflectedSky=smoothstep(.17,.9,paneUV.y+.22*parallax.y);
+      // Pane tint, interior and reflected sky are different components. At
+      // grazing angles the reflection wins instead of opaque blue plastic.
+      vec3 reflected=mix(vec3(.096,.132,.144),vec3(.32,.43,.53),reflectedSky);
       float spill=0.;
       if(detail>.5){
         float tube=1.-smoothstep(.032,.089,abs(fract(across*.48)-.5));
@@ -115,11 +120,13 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
       if(room.y>2.5) activeRoom=1.;
       totalEmissiveRadiance*=activeRoom*vec3(1.,.76+.23*id,.52+.4*id)*
         (shade+spill*3.7)*(.51+.49*inset)*(.45+.55*facing);
-      diffuseColor.rgb*=shade*(.52+.48*inset);
+      diffuseColor.rgb*=shade*(.5+.5*inset);
+      diffuseColor.rgb=mix(diffuseColor.rgb,reflected,(.12+.36*fresnel)*inset);
+      totalEmissiveRadiance+=reflected*(.035+.12*fresnel)*inset;
       totalEmissiveRadiance+=vec3(.023,.036,.053)*(.33+paneUV.y)*inset+
         vec3(.17,.165,.15)*spill*activeRoom;
-      roughnessFactor=.088+.07*id;
-      metalnessFactor=.31+.13*id;`,
+      roughnessFactor=.12+.1*id;
+      metalnessFactor=.19+.1*id;`,
       )
   }
 }
@@ -466,14 +473,10 @@ export function stoneFinish(
         #if SURFACE == 1
           vec2 grid=vec2(p.x+mod(floor(p.y*1.5),2.)*.5,p.y*1.5);
           float slab=seedValue(floor(grid))-.5;
-          variation+=.145*slab;
+          variation+=.16*slab+.04*field(p*3.5);
           diffuseColor.rgb*=vec3(1.+slab*.05,1.,1.-slab*.105);
-          vec2 dist=abs(fract(grid)-.5);
-          vec2 aa=clamp(fwidth(p)*vec2(.55,.82),vec2(.001),vec2(.24));
-          vec2 seam=smoothstep(.483-aa,.497+aa,dist);
-          float visible=1.-smoothstep(.04,.18,max(aa.x,aa.y));
-          variation*=1.-.26*max(seam.x,seam.y)*visible;
-          coating.xy+=sign(fract(grid)-.5)*seam*(1.-seam)*visible*.65;
+          // The actual atlas has matched grout colour, height and roughness.
+          // A duplicate procedural seam would moire against its mip levels.
         #elif SURFACE == 0
           // Dark binder with mineral flecks and broader patches of worn tar.
           vec4 chips=vec4(0.), stones=vec4(0.);
@@ -499,7 +502,8 @@ export function stoneFinish(
           variation-=.115*(1.-smoothstep(.003,.029,vein));
         #endif
       #elif SURFACE == 6
-        variation=.58+grain*.61+.2*field(p*vec2(4.,.1))+.22*speckle;
+        variation=.91+.17*grain+.08*field(p*vec2(4.,.1))+.09*speckle;
+        reliefDepth=.045;
       #elif SURFACE == 7
         // Axial fissures, sampled in world metres; lack of UV seams matters on
         // the oblique branch sections just as much as on the main bole.

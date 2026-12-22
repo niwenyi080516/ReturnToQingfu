@@ -54,32 +54,49 @@ export function film(
       lens: { value: 0 },
       pixel: { value: new T.Vector2() },
       focus: { value: 1 },
+      aperture: { value: 3.2 },
+      sensor: { value: .024 },
+      cameraWorld: { value: camera.matrixWorld },
+      sunDir: { value: new T.Vector3(1,.5,.6).normalize() },
+      sunTint: { value: new T.Color('#fff1d4') },
+      fogTint: { value: new T.Color('#d1dfed') },
     },
     fragmentShader: `varying vec2 vUv;
       uniform sampler2D frame,glow,zMap;
-      uniform mat4 inverseProjection;
+      uniform mat4 inverseProjection,cameraWorld;
       uniform vec2 pixel;
-      uniform float focus,lens;
+      uniform float focus,lens,aperture,sensor;
+      uniform vec3 sunDir,sunTint,fogTint;
       vec3 unproject(vec2 uv) {
         vec4 v=inverseProjection*vec4(uv*2.-1.,texture2D(zMap,uv).x*2.-1.,1.);
         return v.xyz/v.w;
       }
-      // Use a view-space radius so contact shading stays local in close-ups.
+      // View-space ambient occlusion. Multi-radius angular sampling gives
+      // contact depth to window recesses, mouldings, leaves and stone edges.
       float contact(vec3 p) {
         vec3 n=cross(dFdx(p),dFdy(p));
         n/=max(length(n),1.e-8);
-        if(p.z < -230.) return 1.;
-        float radius=clamp(-p.z*.04,.36,4.);
-        float span=clamp(radius*focus/max(.2,-p.z),2.,42.);
+        if(p.z < -140. || p.z > -.07) return 1.;
+        float radius=clamp(-p.z*.038,.17,2.6);
+        float span=clamp(radius*focus/max(.2,-p.z),2.,37.);
         vec2 dir=vec2(.92388,.38268);
         float sum=0.;
-        for(int j=0;j<10;j++){
-          vec3 q=unproject(vUv+pixel*dir*(1.+span*(float(j)+.4)*.096))-p;
+        for(int j=0;j<14;j++){
+          vec2 uv=clamp(vUv+pixel*dir*(1.+span*sqrt((float(j)+.55)/14.)),pixel,1.-pixel);
+          vec3 q=unproject(uv)-p;
           float r=length(q);
-          sum+=max(dot(n,q)/max(r,.001)-.098,0.)*(1.-smoothstep(.05*radius,radius,r));
+          float horizon=max(dot(n,q)/max(r,.001)-.11,0.);
+          sum+=horizon*(1.-smoothstep(.03*radius,radius,r));
           dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
         }
-        return 1.-min(.41,sum*.16)*(1.-smoothstep(55.,230.,-p.z));
+        return 1.-min(.43,sum*.14)*(1.-smoothstep(43.,140.,-p.z));
+      }
+      // Lens-calibrated depth of field: focal length from a 24mm-high film
+      // sensor, actual subject distance in metres, and an authored aperture.
+      float cocPixels(float distance){
+        float focal=focus*pixel.y*sensor;
+        float diameter=focal*focal/max(.001,aperture*(lens-focal))*abs(1.-lens/max(distance,.06));
+        return min(9.,diameter/(sensor*pixel.y));
       }
       void main(){
         vec3 p=unproject(vUv);
@@ -90,14 +107,18 @@ export function film(
                        texture2D(frame,vUv+dy).rgb+texture2D(frame,vUv-dy).rgb);
         vec3 limit=.068*c+.001;
         c+=clamp((c-mean)*.265,-limit,limit);
-        if(lens>0. && lens<100.) {
-          float coc=clamp(abs(1.+lens/p.z)*1.05,0.,1.65)*focus/970.;
-          if(coc>.65){
+        if(lens>.25 && lens<140.) {
+          float coc=cocPixels(-p.z);
+          if(coc>.55){
             vec2 dir=vec2(1.,0.);
             float weight=1.;
             for(int i=0;i<12;i++){
-              vec2 uv=vUv+pixel*dir*coc*sqrt((float(i)+.5)/12.);
-              float w=smoothstep(.72,1.,unproject(uv).z/p.z);
+              vec2 uv=clamp(vUv+pixel*dir*coc*sqrt((float(i)+.5)/12.),pixel,1.-pixel);
+              float sampleDepth=-unproject(uv).z;
+              // Do not borrow bright background pixels across a sharply
+              // focused character silhouette; bokeh follows the far surface.
+              float w=smoothstep(.86,1.,sampleDepth/max(.1,-p.z));
+              w*=smoothstep(.18,.85,cocPixels(sampleDepth));
               c+=texture2D(frame,uv).rgb*w;
               weight+=w;
               dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
@@ -106,15 +127,29 @@ export function film(
           }
         }
         c*=contact(p);
-        c+=.092*texture2D(glow,vUv).rgb;
-        vec2 q=vUv-.5;
-        c*=1.-.62*dot(q,q);
+        c+=.062*texture2D(glow,vUv).rgb;
+        // Subtle directional aerial perspective in the linear HDR buffer.
+        // Existing world fog is still in charge of visibility; this pass only
+        // adds the weak forward-scattered light of the surrounding atmosphere.
+        vec3 ray=normalize(mat3(cameraWorld)*p);
+        float forward=pow(max(0.,dot(ray,sunDir)),13.);
+        float aerial=1.-exp(-min(-p.z,700.)*.0015);
+        float distance=min(-p.z,180.);
+        float eyeHeight=max(cameraWorld[3].y,0.);
+        float positionHeight=max(eyeHeight+ray.y*distance,0.);
+        float heightDensity=exp(-.12*(eyeHeight+positionHeight)*.5);
+        float groundHaze=(1.-exp(-distance*.0012))*heightDensity;
+        c+=aerial*(fogTint*.024+sunTint*forward*.072);
+        c=mix(c,fogTint*.48+sunTint*forward*.13,groundHaze*.34);
+        vec2 q=(vUv-.5)*vec2(1.08,1.);
+        c*=1.-.31*dot(q,q);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         float l=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-        gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.018);
-        gl_FragColor.rgb+=vec3(-.012,.004,.022)*(1.-smoothstep(.06,.52,l));
+        gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.075);
+        gl_FragColor.rgb=clamp((gl_FragColor.rgb-.5)*1.045+.5,0.,1.);
+        gl_FragColor.rgb+=vec3(-.004,.002,.006)*(1.-smoothstep(.06,.52,l));
         gl_FragColor.rgb+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/255.;
       }`,
   })
@@ -149,8 +184,14 @@ export function film(
     renderer.setRenderTarget(null)
     renderer.render(quad, screen)
   }
-  function focus(distance: number) {
-    composite.uniforms.lens.value = distance
+  function focus(distance: number,aperture=3.2) {
+    composite.uniforms.lens.value=distance
+    composite.uniforms.aperture.value=aperture
   }
-  return { render, resize, focus }
+  function atmosphere(direction:T.Vector3,color:T.Color,haze:T.Color){
+    composite.uniforms.sunDir.value.copy(direction)
+    composite.uniforms.sunTint.value.copy(color)
+    composite.uniforms.fogTint.value.copy(haze)
+  }
+  return { render, resize, focus, atmosphere, supported }
 }

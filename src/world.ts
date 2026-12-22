@@ -53,6 +53,12 @@ import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
+import { hippedTiles } from './roofing.ts'
+import { cinematicPines, mottoGeometry, stoneTextures } from './cinematic-models.ts'
+import { paverMaterial } from './paver-material.ts'
+import { taperedBough, broadleafSpray, broadleafTrunk } from './tree-detail.ts'
+import { season } from './season.ts'
+import { spatialInstances } from './scene-batches.ts'
 import { classrooms, glazing, siteLight, stoneFinish } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
@@ -198,72 +204,9 @@ export function campus(scene: T.Scene, editable = false) {
     return mesh
   }
   function tiles() {
-    const rows = 6,
-      cols = 4
-    const tileTones: number[] = []
-    for (let k = 0; k < rows * (cols + 1); k++) tileTones.push(rand())
-    const t = paint(512, 512, (c) => {
-      c.fillStyle = '#8b806e'
-      c.fillRect(0, 0, 512, 512)
-      let idx = 0
-      for (let j = 0; j < rows; j++)
-        for (let i = -1; i < cols; i++) {
-          const r = tileTones[idx++] * 18
-          const x0 = ((i + (j % 2) / 2) * 512) / cols,
-            y0 = (j * 512) / rows,
-            tw = 512 / cols - 2.2,
-            th = 512 / rows - 2.2
-          c.fillStyle = 'rgb(' + (194 + r) + ',' + (182 + r) + ',' + (160 + r) + ')'
-          c.fillRect(x0, y0, tw, th)
-          c.fillStyle = '#ffffff16'
-          c.fillRect(x0, y0, tw, 2.5)
-          c.fillStyle = '#3a2d1b16'
-          c.fillRect(x0, y0 + th - 2.5, tw, 2.5)
-        }
-      for (let i = 0; i < 32000; i++) {
-        c.fillStyle = rand() < 0.5 ? '#ffffff13' : '#35231214'
-        c.fillRect(rand() * 512, rand() * 512, rand() * 3, rand() * 3)
-      }
-    })
-    const bump = paint(
-      512,
-      512,
-      (c) => {
-        c.fillStyle = '#262626'
-        c.fillRect(0, 0, 512, 512)
-        for (let j = 0; j < rows; j++)
-          for (let i = -1; i < cols; i++) {
-            const x0 = ((i + (j % 2) / 2) * 512) / cols,
-              y0 = (j * 512) / rows
-            c.fillStyle = '#d4d4d4'
-            c.fillRect(x0 + 1, y0 + 1, 512 / cols - 3.2, 512 / rows - 3.2)
-          }
-        for (let i = 0; i < 14000; i++) {
-          const v = 175 + Math.floor(rand() * 50)
-          c.fillStyle = `rgb(${v},${v},${v})`
-          c.fillRect(rand() * 512, rand() * 512, 2, 2)
-        }
-      },
-      true,
-    )
-    const rough = paint(
-      512,
-      512,
-      (c) => {
-        c.fillStyle = '#f2f2f2'
-        c.fillRect(0, 0, 512, 512)
-        let idx = 0
-        for (let j = 0; j < rows; j++)
-          for (let i = -1; i < cols; i++) {
-            const v = 165 + Math.floor(tileTones[idx++] * 45)
-            c.fillStyle = `rgb(${v},${v},${v})`
-            c.fillRect(((i + (j % 2) / 2) * 512) / cols, (j * 512) / rows, 512 / cols - 2.2, 512 / rows - 2.2)
-          }
-      },
-      true,
-    )
-    for (const tex of [t, bump, rough]) tex.wrapS = tex.wrapT = T.RepeatWrapping
-    return mat('#ffffff', t, { bumpMap: bump, bumpScale: 0.024, roughnessMap: rough, roughness: 0.95 })
+    const channels=paverMaterial({base:'#b9b2a3',joint:'#8b8579',cols:4,rows:6,seed:9572})
+    return mat('#ffffff',channels.map,{bumpMap:channels.bumpMap,bumpScale:.019,
+      roughnessMap:channels.roughnessMap,roughness:.92})
   }
   const asphaltMap = paint(256, 256, (c) => {
     c.fillStyle = '#5d6063'
@@ -307,44 +250,30 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillRect(0,0,256,256)
   })
   const internalRoad = mat('#ffffff', wear, { roughness: 0.9 })
-  const roofMap = paint(256, 256, (c) => {
-    c.fillStyle = '#254a70'
-    c.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 16; i++) {
-      c.fillStyle = i % 2 ? '#42688c' : '#38597b'
-      c.fillRect(i * 16, 0, 14, 256)
-      c.fillStyle = '#204a6f'
-      c.fillRect(i * 16 + 14, 0, 2, 256)
-    }
-    for (let j = 0; j < 8; j++) {
-      c.fillStyle = '#16314a60'
-      c.fillRect(0, j * 32, 256, 2)
+  // Eight tiles per 3.2m texture. The profile is now modeled; the texture
+  // adds individual course edges, the ceramic glaze and small kiln variations.
+  const roofMap = paint(512, 512, (c) => {
+    c.fillStyle = '#294960'
+    c.fillRect(0,0,512,512)
+    for(let row=0;row<9;row++)for(let col=0;col<8;col++){
+      const x=col*64,y=row*512/9,shade=.5+.5*Math.sin((row*17+col*37)*2.39996)
+      const gr=c.createLinearGradient(x,0,x+64,0)
+      gr.addColorStop(0,'#263e54')
+      gr.addColorStop(.22,'#526f91')
+      gr.addColorStop(.52,`rgb(${48+shade*12},${76+shade*13},${106+shade*16})`)
+      gr.addColorStop(.82,'#3b5e82')
+      gr.addColorStop(1,'#304960')
+      c.fillStyle=gr;c.fillRect(x,y,64,512/9-1.4)
+      c.fillStyle='#a0b6c125';c.fillRect(x+1,y+1,61,1.5)
+      c.fillStyle='#172a3960';c.fillRect(x,y+512/9-2.4,64,2.4)
     }
   })
-  const roofBump = paint(
-    256,
-    256,
-    (c) => {
-      c.fillStyle = '#b0b0b0'
-      c.fillRect(0, 0, 256, 256)
-      for (let i = 0; i < 16; i++) {
-        c.fillStyle = '#f0f0f0'
-        c.fillRect(i * 16 + 13, 0, 3, 256)
-      }
-      for (let j = 0; j < 8; j++) {
-        c.fillStyle = '#484848'
-        c.fillRect(0, j * 32, 256, 2)
-      }
-    },
-    true,
-  )
-  roofMap.wrapS = roofMap.wrapT = roofBump.wrapS = roofBump.wrapT = T.RepeatWrapping
-  const roofMat = mat('#ffffff', roofMap, {
-    bumpMap: roofBump,
-    bumpScale: 0.032,
-    roughness: 0.54,
-    metalness: 0.16,
-  })
+  const roofBump=paint(256,256,c=>{
+    c.fillStyle='#b0b0b0';c.fillRect(0,0,256,256)
+    for(let j=0;j<9;j++){c.fillStyle='#686868';c.fillRect(0,j*256/9,256,1.2)}
+  },true)
+  roofMap.wrapS=roofMap.wrapT=roofBump.wrapS=roofBump.wrapT=T.RepeatWrapping
+  const roofMat=mat('#ffffff',roofMap,{bumpMap:roofBump,bumpScale:.019,roughness:.41,metalness:.08})
   const cream = '#f5ebd2',
     iron = '#354455',
     wood = '#93502e',
@@ -588,9 +517,9 @@ export function campus(scene: T.Scene, editable = false) {
   }
   // High-detail PBR masonry bay: ceramic wall tiles, recessed shadow box, reflective glass panes, mullions, and stone sill.
   const facadeMap = paint(512, 512, (c) => {
-    c.fillStyle = '#cda16c'
+    c.fillStyle = '#c99f79'
     c.fillRect(0, 0, 512, 512)
-    c.fillStyle = '#a8a39b'
+    c.fillStyle = '#b5b0a7'
     c.fillRect(46, 0, 420, 512)
     // Subtle tile variation and recessed mortar lines.
     for (let row = 0; row < 12; row++)
@@ -727,7 +656,7 @@ export function campus(scene: T.Scene, editable = false) {
   const windowGlow = { value: 0 }
   classrooms(facade, windowGlow, detail)
   const cladding = paint(256, 256, (c) => {
-    c.fillStyle = '#dbb185'
+    c.fillStyle = '#cfad8b'
     c.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 4; i++) {
       c.fillStyle = '#63442166'
@@ -752,38 +681,22 @@ export function campus(scene: T.Scene, editable = false) {
       b = d / 2,
       rx = Math.max(0.015, a - b),
       rz = Math.max(0.015, b - a)
-    const p = [
-      [-a, 0, -b],
-      [a, 0, -b],
-      [a, 0, b],
-      [-a, 0, b],
-      [-rx, h, -rz],
-      [rx, h, -rz],
-      [rx, h, rz],
-      [-rx, h, rz],
-    ]
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(p.flat(), 3))
-    g.setAttribute(
-      'uv',
-      new T.Float32BufferAttribute(
-        p.flatMap(([u, , v]) => [u, v]),
-        2,
-      ),
-    )
-    g.setIndex([4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0])
-    const flat = g.toNonIndexed()
-    flat.computeVertexNormals()
-    const uv = flat.getAttribute('uv')
-    for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) / 3.2, uv.getY(j) / 3.2)
-    part(flat, roofMat, x, y, z)
+    part(hippedTiles(w,d,h),roofMat,x,y,z)
+    // Fascia and the shadowed eave return add a visible roof thickness rather
+    // than leaving a paper-thin edge on the tiled surface.
+    for(const face of [-1,1]){
+      box('#395364',x,y-.16,z+face*(b-.065),w,.17,.13)
+      box('#395364',x+face*(a-.065),y-.16,z,.13,.17,d)
+      box('#6f8794',x,y-.236,z+face*(b-.08),w,.038,.15)
+      box('#6f8794',x+face*(a-.08),y-.236,z,.15,.038,d)
+    }
     box('#49729a', x, y + h, z, rx * 2 + 0.16, 0.14, rz * 2 + 0.16)
     box('#244658', x, y - 0.12, z, w, 0.27, d)
     box(cream, x, y - 0.49, z, w - 0.48, 0.52, d - 0.48)
   }
   // The six western courts have far more solid wall than the teaching blocks.
   const residenceWall = paint(512, 512, (c) => {
-    c.fillStyle = '#e2bc80'
+    c.fillStyle = '#d8ba91'
     c.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 12; i++) {
       c.fillStyle = '#7d47252b'
@@ -879,7 +792,8 @@ export function campus(scene: T.Scene, editable = false) {
   const street = streetModels(() => section)
   const fittings = siteDetail()
   const kit = courtKit(() => section)
-  const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots })
+  const pines=cinematicPines(scene,editable)
+  const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots, placePine:(x,y,z,h)=>pines.place(x,y+baseY,z,h) })
   const diningSign = paint(512, 128, (c) => {
     c.fillStyle = '#723128'
     c.fillRect(0, 0, 512, 128)
@@ -1599,74 +1513,27 @@ export function campus(scene: T.Scene, editable = false) {
     graniteDark = '#7d766b',
     graniteCap = '#e2d8c3'
   // Flush ceremonial granite border framing the motto stone and bell axis.
-  box(graniteMid, 0, 0.006, -54.75, 12.2, 0.014, 18.5)
-  box('#ded3bd', 0, 0.009, -54.75, 11.4, 0.014, 17.7)
+  box(graniteMid, 0, 0.025, -54.75, 12.2, 0.04, 18.5)
+  box('#ded3bd', 0, 0.047, -54.75, 11.4, 0.014, 17.7)
   // Two-step granite pedestal under the motto stone (both steps <= 0.221m so players can step onto the apron).
   box(graniteLight, 0, 0.08, -53.85, 12.16, 0.16, 3.24, true)
   box(graniteDark, 0, 0.165, -52.27, 12.16, 0.02, 0.08)
   box(graniteDark, 0, 0.165, -55.43, 12.16, 0.02, 0.08)
   box(graniteMid, 0, 0.25, -53.85, 11.68, 0.18, 2.48, true)
   box(graniteDark, 0, 0.355, -53.85, 11.42, 0.04, 2.2)
-  function grainAlbedo() {
-    const t = paint(512, 512, (c) => {
-      c.fillStyle = '#e9e6e4'
-      c.fillRect(0, 0, 512, 512)
-      for (let i = 0; i < 16000; i++) {
-        c.fillStyle = i % 3 ? '#7c65571a' : '#ffffff80'
-        c.fillRect(rand() * 512, rand() * 512, rand() * 3, rand() * 2)
-      }
-      for (let i = 0; i < 46; i++) {
-        const y = rand() * 512
-        c.beginPath()
-        c.moveTo(0, y)
-        c.bezierCurveTo(122, y + 45, 345, y - 76, 512, y)
-        c.strokeStyle = '#7e67550d'
-        c.lineWidth = rand() * 4
-        c.stroke()
-      }
-    })
-    t.wrapS = t.wrapT = T.RepeatWrapping
-    t.repeat.set(0.25, 0.25)
-    return t
-  }
-  const limestone = mat('#eee0d3', grainAlbedo(), { bumpMap: grainBump, bumpScale: 0.021, roughness: 0.81 })
-  stones.add(limestone)
-  const stone = new T.Shape()
-  stone.moveTo(-5.7, 0)
-  stone.lineTo(-5.2, 1.21)
-  stone.lineTo(-4.73, 1.82)
-  stone.lineTo(-0.62, 2.52)
-  stone.lineTo(3.42, 2.27)
-  stone.lineTo(5.01, 1.82)
-  stone.lineTo(5.65, 0.18)
-  stone.lineTo(5.2, 0)
-  stone.closePath()
-  part(
-    new T.ExtrudeGeometry(stone, { depth: 1.6, bevelThickness: 0.21, bevelSize: 0.18, bevelSegments: 3 }),
-    limestone,
-    0,
-    0.5,
-    -54.6,
-  )
-  // Sculpted stone backing shoulder so the rear face has natural depth when viewed from the bell side.
-  const stoneBack = new T.Shape()
-  stoneBack.moveTo(-4.2, 0)
-  stoneBack.lineTo(-3.6, 1.05)
-  stoneBack.lineTo(-0.7, 1.82)
-  stoneBack.lineTo(2.8, 1.62)
-  stoneBack.lineTo(4.0, 0.92)
-  stoneBack.lineTo(4.3, 0)
-  stoneBack.closePath()
-  part(
-    new T.ExtrudeGeometry(stoneBack, { depth: 0.26, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 2 }),
-    '#dcc7a4',
-    0,
-    0.46,
-    -54.82,
-  )
-  block(0, -53.8, 11.4, 2.1, 3.22, 0.34)
-  // 守正出新  止于至善
-  label(0, 1.64, -52.77, 10.15, 1.76, motto.texture)
+  // A sculpted, engraved stone instead of the flat extruded sign and hovering
+  // decal. The original brush artwork is baked into the mineral PBR albedo.
+  const mineral=stoneTextures(motto.texture.image)
+  const stone=mottoGeometry()
+  const frontMaterial=mat('#ffffff',mineral.color,{name:'Engraved limestone',roughness:.86,roughnessMap:mineral.rough,bumpMap:mineral.bump,bumpScale:.017,side:T.DoubleSide})
+  const edgeMaterial=mat('#ffffff',mineral.edge,{name:'Weathered limestone',roughness:.94,roughnessMap:mineral.rough,bumpMap:grainBump,bumpScale:.018,side:T.DoubleSide})
+  part(stone.face,frontMaterial,0,.5,-54.6)
+  part(stone.edge,edgeMaterial,0,.5,-54.6)
+  block(0,-53.8,11.4,2.1,3.22,.34)
+  // The flush-stone apron previously intersected adjacent paving. Keep the
+  // plinth unchanged but eliminate z-fighting between thin overlapping faces.
+  // Render only the visible grain following the modeled surface.
+  stones.add(edgeMaterial)
 
   section = '北区铜钟'
   // In the school's front view the dark monument is an open, tapered
@@ -1802,13 +1669,13 @@ export function campus(scene: T.Scene, editable = false) {
           c.fill()
         } else c.stroke()
       }
-      oval(r, '#a54b46')
+      oval(r, '#a65951')
       c.lineWidth = 0.095
       c.strokeStyle = '#ffded0'
       for (let i = 0; i <= lanes; i++) oval(r - 0.2 - i * 1.12, '')
-      oval(r - lanes * 1.12 - 0.32, z < 0 ? '#528758' : '#b63238')
+      oval(r - lanes * 1.12 - 0.32, z < 0 ? '#698c5b' : '#a74e47')
       for (let i = 0; i < 16; i++) {
-        c.fillStyle = i % 2 ? '#67934e' : '#427c47'
+        c.fillStyle = i % 2 ? '#6d8d55' : '#557c4c'
         c.fillRect(-fw / 2, -fd / 2 + (i * fd) / 16, fw, fd / 16 + 0.02)
       }
       c.strokeStyle = '#fbffdf'
@@ -2716,14 +2583,13 @@ export function campus(scene: T.Scene, editable = false) {
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns]) {
     mesh.count = 0
     mesh.receiveShadow = mesh.castShadow = true
-    if (!editable) scene.add(mesh)
   }
   const sprays = new Map<string, number[]>()
-  const leafCells: T.InstancedMesh[] = []
+  const leafCells: {card:T.InstancedMesh,detail?:T.InstancedMesh}[] = []
   const o = new T.Object3D(),
     color = new T.Color()
   function tuft(x: number, y: number, z: number, r: number, shade: string) {
-    const key = Math.floor(x / 52) + '/' + Math.floor(z / 52)
+    const key = Math.floor(x / 24) + '/' + Math.floor(z / 24)
     if (!sprays.has(key)) sprays.set(key, [])
     o.position.set(x, y + baseY, z)
     o.rotation.set(rand() * 3, rand() * 6, rand() * 6)
@@ -2764,7 +2630,7 @@ export function campus(scene: T.Scene, editable = false) {
     roots.push({x,z,y:baseY})
     const bole=plantGeometry('Trunk')
     if(bole) part(bole.clone().rotateY(x*.22+z*.19).scale(h*.032,h*.78,h*.032),bark,x,0,z)
-    else pole(bark, x, 0, z, h * 0.032, h * 0.78, h * 0.013)
+    else part(broadleafTrunk(h),bark,x,0,z)
     pole('#dfdcd1', x, 0, z, h * 0.033, 1.04, h * 0.029)
     if (z < 0 && z > -124 && Math.abs(x) < 69) pole('#8e2320', x, 1.038, z, h * 0.0293, 0.13, h * 0.029)
     block(x, z, h * 0.073, h * 0.073, h * 0.77)
@@ -2798,10 +2664,10 @@ export function campus(scene: T.Scene, editable = false) {
             autumn
               ? z < 0 && Math.abs(x) < 66 && z > -124
                 ? z === -46 || z === -95
-                  ? '#a84c28'
-                  : '#ae753b'
-                : '#d7a939'
-              : ['#709136', '#5c7838', '#557236', '#829747'][j],
+                  ? '#ae6e3d'
+                  : '#b69352'
+                : '#c3a55d'
+              : ['#718951', '#647c44', '#526c42', '#8b9b56'][j],
           )
           .multiplyScalar(0.82 + rand() * 0.54),
       )
@@ -2814,14 +2680,16 @@ export function campus(scene: T.Scene, editable = false) {
         dy = h * (0.22 + rand() * 0.19)
       const len = Math.hypot(dx, dy, dz),
         base = h * (0.38 + j * 0.025)
-      const g = new T.CylinderGeometry(0.049, h * 0.018, len, 7)
-      g.applyQuaternion(
-        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx, dy, dz).normalize()),
-      )
-      part(g, bark, x + dx / 2, base + dy / 2, z + dz / 2)
+      // Curved, tapering branches visibly connect the leaf clusters. The
+      // foliage end point and collision layout remain the original ones.
+      const g=taperedBough([
+        new T.Vector3(0,base,0),new T.Vector3(dx*.31,base+dy*.46,dz*.31),
+        new T.Vector3(dx*.70,base+dy*.75,dz*.70),new T.Vector3(dx,base+dy,dz)
+      ],[h*.019,h*.014,h*.0085,.028],8)
+      part(g,bark,x,0,z)
       const shade = autumn
-        ? ['#d88824', '#edae26', '#f4c43a', '#ffda46']
-        : ['#35502a', '#56792e', '#749139', '#a6b456']
+        ? ['#b77b3d', '#c9a056', '#ddaf5e', '#e0bb6e']
+        : ['#486139', '#68864c', '#80964d', '#a5ad6b']
       for (let k = 0; k < (Math.abs(x) < 67 && Math.abs(z) < 70 ? 26 : 12); k++) {
         const p = rand() * 6.28,
           r = Math.sqrt(rand()) * h * 0.195,
@@ -3059,15 +2927,24 @@ export function campus(scene: T.Scene, editable = false) {
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
   const groves:Array<(eye:T.Vector3,quality:number)=>void>=[]
-  if(!editable) for(const [i,source] of [crowns,variedCrowns].entries()){
+  if(!editable)for(const [i,source]of [crowns,variedCrowns].entries()){
+    if(!source||!source.count)continue
     const distant=plantGeometry('CrownFar'+i)
-    if(source && distant && source.count) groves.push(crownCells(source,distant,scene))
+    if(distant)groves.push(crownCells(source,distant,scene))
+    else{
+      const cells=spatialInstances(source)
+      for(const grove of cells)scene.add(grove)
+      scene.userData.crownCells=(scene.userData.crownCells??0)+cells.length
+      source.dispose()
+    }
   }
   scene.userData.blenderPlanting = greenery
   treeWells(scene, roots)
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
-    for (const data of sprays.values()) {
+    const detailed=broadleafSpray()
+    const foliageMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,metalness:0})
+    for (const [key,data] of sprays.entries()) {
       const leaf = new T.InstancedMesh(card, leafMat, data.length / 19)
       for (let j = 0; j < leaf.count; j++) {
         leaf.setMatrixAt(j, o.matrix.fromArray(data, j * 19))
@@ -3076,25 +2953,21 @@ export function campus(scene: T.Scene, editable = false) {
       leaf.receiveShadow = true
       leaf.computeBoundingSphere()
       scene.add(leaf)
-      leafCells.push(leaf)
+      const center=leaf.boundingSphere!.center
+      let detailMesh:T.InstancedMesh|undefined
+      // The prominent central plaza avenues merit a fully geometric close
+      // layer; peripheral trees retain the existing inexpensive cards.
+      if(Math.abs(center.x)<70&&Math.abs(center.z)<140){
+        detailMesh=new T.InstancedMesh(detailed,foliageMaterial,leaf.count)
+        for(let j=0;j<leaf.count;j++){leaf.getMatrixAt(j,o.matrix);detailMesh.setMatrixAt(j,o.matrix);leaf.getColorAt(j,color);detailMesh.setColorAt(j,color)}
+        detailMesh.computeBoundingSphere();detailMesh.receiveShadow=true;detailMesh.visible=false
+        scene.add(detailMesh)
+      }
+      leafCells.push({card:leaf,detail:detailMesh})
     }
     sprays.clear()
   }
-  for (let i = 0; i < (editable ? 0 : 720); i++) {
-    const x = (rand() - 0.5) * 22,
-      z = rand() * 38 - 71
-    part(
-      new T.CircleGeometry(0.03 + rand() * 0.065, 5)
-        .scale(1, 0.53, 1)
-        .rotateX(-1.54)
-        .rotateY(rand() * 6)
-        .toNonIndexed(),
-      ['#d08024', '#deac34', '#b28728', '#d8ac41'][i % 4],
-      x,
-      0.017,
-      z,
-    )
-  }
+  const updateSeason=editable?undefined:season(scene)
   if (!editable) {
     const finishes = { atlas: siteLight(blocks, lamps), glow: windowGlow, detail }
     for (const m of lawn) stoneFinish(m, finishes, 'grass')
@@ -3130,7 +3003,7 @@ export function campus(scene: T.Scene, editable = false) {
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
     const parts = new Map<string, T.BufferGeometry[]>()
-    const split = !editable && (geos.length > 950 || m === petals || m === grassMaterial)
+    const split = !editable && (geos.length > 950 || m === roofMat || m === petals || m === grassMaterial)
     for (const g of geos) {
       // Cull dense batches by quadrant while retaining building parents in GLB.
       let name = editable ? g.name : '校园'
@@ -3228,6 +3101,9 @@ export function campus(scene: T.Scene, editable = false) {
 
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
+    updateSeason?.(eye,detail.value)
+    pines.update(eye,detail.value)
+    shrubs?.(detail.value,eye)
     if (!editable) lawnMesh.animate(t, eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
@@ -3238,8 +3114,12 @@ export function campus(scene: T.Scene, editable = false) {
     for (const row of flowerRows)
       row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)
     const range = [0, 30, 70][detail.value]
-    for (const cell of leafCells)
-      cell.visible = range > 0 && cell.boundingSphere!.distanceToPoint(eye) < range
+    for(const {card,detail:detailMesh} of leafCells){
+      const distance=card.boundingSphere!.distanceToPoint(eye)
+      const near=detailMesh && detail.value===2 && distance<10 && eye.y<13
+      if(detailMesh)detailMesh.visible=!!near
+      card.visible=range>0 && distance<range
+    }
     fall.visible = altitude < 20
     if (!fall.visible) return shadowChanged
     for (let i = 0; i < 50; i++) {
@@ -3258,7 +3138,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function quality(level: number) {
     detail.value = level
-    shrubs?.(level)
+    // Grove LOD follows the camera in animate().
   }
   return { blocks, seats, animate, illuminate, quality, pavement }
 }

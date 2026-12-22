@@ -2,6 +2,9 @@ import { ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strid
 import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
+import { uniformFabric } from './uniform-fabric.ts'
+
+const npcUniform = new WeakMap<T.MeshStandardMaterial, T.MeshStandardMaterial>()
 
 const wangBuild = new T.Vector3(.94, 1.03, .95)
 
@@ -63,7 +66,13 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   if (models) {
     const uniform = models.getObjectByName('Uniform')
     if (!(uniform instanceof T.SkinnedMesh)) throw Error('Missing student mesh')
-    const mesh = new T.SkinnedMesh(uniform.geometry, uniform.material)
+    let material = uniform.material
+    if (face !== 'PlayerHead' && material instanceof T.MeshStandardMaterial) {
+      let finish = npcUniform.get(material)
+      if (!finish) { finish = uniformFabric(material); npcUniform.set(material, finish) }
+      material = finish
+    }
+    const mesh = new T.SkinnedMesh(uniform.geometry, material)
     const bones = uniform.skeleton.bones.map(({name}) => {
       const bone = root.getObjectByName(name)
       if (!(bone instanceof T.Bone)) throw Error('Missing joint '+name)
@@ -162,11 +171,12 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
     t += 1.73
     const dx = x-p.x, dz = p.z-z
     const near = Math.max(0,Math.min(1,(8-Math.hypot(dx,dz))/4))
-    const yaw = posing ? .16 : talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.05,1.05)
+    root.rotation.y = posing ? Math.PI + .12 : Math.PI - turn
+    const yaw = posing || talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.05,1.05)
     chest.position.y = .04 + .003*Math.sin(t*2.7)
-    chest.rotation.y = talking ? turn*.54 : -.29*yaw*near
-    head.rotation.y = turn - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
-    limbs[0].forearm.rotation.x = talking ? .50 + .17*Math.sin(t*2.8) : .23
+    chest.rotation.y = posing ? -.035 : talking ? turn*.54 : -.29*yaw*near
+    head.rotation.y = posing ? -.085 : turn - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
+    limbs[0].forearm.rotation.x = talking && !posing ? .50 + .17*Math.sin(t*2.8) : .23
     limbs[1].arm.rotation.z = .075 + .012*Math.sin(t*2.1)
     head.rotation.x = -.018 + (talking ? .035 : .009)*Math.sin(t*3.7)
     head.rotation.z = .023*Math.sin(t*1.3)

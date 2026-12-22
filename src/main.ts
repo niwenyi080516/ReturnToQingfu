@@ -26,13 +26,14 @@ import {
   southTrees,
   passages,
   yardGrade,
-  statue, venus, training, classmate, wang, schoolmates,
+  statue, venus, training, classmate, wang, schoolmates, schoolmatePhoto,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
 import { models, wangPortrait } from './court-kit.ts'
 import { student, wangZhinan } from './student.ts'
+import { wangDialogue, type WangTopic } from './wang-dialogue.ts'
 import { Companion, stops } from './companion.ts'
 import { Footsteps } from './audio.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
@@ -50,7 +51,7 @@ function init() {
 }
 const renderer = init()
 renderer.outputColorSpace = T.SRGBColorSpace
-renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMapping = T.AgXToneMapping
 renderer.toneMappingExposure = 1.04
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -68,7 +69,9 @@ if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
 canvas.dataset.lawnGeometry = JSON.stringify(scene.userData.lawnGeometry)
 canvas.dataset.groundEdges=JSON.stringify(scene.userData.groundEdges)
+canvas.dataset.campusPolish=JSON.stringify({crownCells:scene.userData.crownCells,shrubCells:scene.userData.shrubCells,seasonLeaves:scene.userData.seasonLeaves,cinematicPines:scene.userData.cinematicPines})
 const picture = film(renderer, scene, camera, world.pavement)
+canvas.dataset.filmHDR=String(picture.supported)
 backdrop(scene)
 const audio = new Footsteps()
 const mobile = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1050)
@@ -80,12 +83,13 @@ const prefs = {
   fov: 62,
   bob: !reduced,
   light: 1,
-  quality: 1,
+  quality: mobile ? 1 : 2,
   third: true,
   ...load('settings'),
 }
 function relight() {
   world.illuminate(lighting.select(renderer, prefs.light), prefs.light === 3)
+  picture.atmosphere(lighting.sunDir,lighting.sunTint,lighting.fogTint)
 }
 relight()
 const validCode = /^(Key[A-Z]|Digit\d|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left))$/
@@ -328,9 +332,13 @@ function setShot(i: number) {
   if (shot.light !== tourLight) {
     tourLight = shot.light
     world.illuminate(lighting.select(renderer, tourLight), tourLight === 3)
+    picture.atmosphere(lighting.sunDir,lighting.sunTint,lighting.fogTint)
   }
   renderer.shadowMap.needsUpdate = true
   el('shotName').textContent = shotIndex + 1 + ' / ' + shots.length + '  ' + shot.name
+  el('shotName').title=shot.chapter??'校园纪行'
+  el('shotChapter').textContent=shot.chapter??''
+  el('shotChapter').hidden=!shot.chapter
 }
 function pauseTour(value: boolean) {
   if (!value && elapsed >= seconds) setShot(0)
@@ -368,7 +376,7 @@ function tourFrame(dt: number) {
     }
   }
   hero.root.visible = hero.shadow.visible = false
-  picture.focus(compose(camera, shots[shotIndex], elapsed / seconds))
+  picture.focus(compose(camera, shots[shotIndex], elapsed / seconds),shots[shotIndex].aperture??4)
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
   if (world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position)) renderer.shadowMap.needsUpdate = true
 }
@@ -422,7 +430,7 @@ function settings() {
     (prefs.bob ? 'checked' : '') +
     '></label>' +
     '<label class="row">画质<select data-pref="quality"><option value="0">流畅</option><option value="1">均衡</option><option value="2">电影</option></select></label>' +
-    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option><option value="3">雨后</option></select></label>'
+    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option><option value="3">雨后</option><option value="4">放学金光</option></select></label>'
   body.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
     select.value = String(prefs[select.dataset.pref!])
   })
@@ -477,10 +485,10 @@ function map() {
     c.fillStyle = color
     c.fillRect(x - w / 2, z - d / 2, w, d)
   }
-  rect(-70, 0, 500, 520, '#b5cb96')
+  rect(-70, 0, 500, 520, '#c8d7bc')
   for (const s of [-1, 1]) {
-    rect(0, 131 * s, 150, 223, '#f5e6ce')
-    rect(-78, s * 18, 404, 14, '#f5e6ce')
+    rect(0, 131 * s, 150, 223, '#eee5d3')
+    rect(-78, s * 18, 404, 14, '#eee5d3')
     rect(0, s * 21.6, 45, 10.6, '#53738a')
     rect(0, s * 21.6, 35, 3, '#eceee8')
     for (const side of [-1, 1]) {
@@ -495,7 +503,7 @@ function map() {
       rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
       for (const side of [-1, 1]) rect(link.x + side * link.w / 2, sign * link.door, 0.9, 3, '#51473e')
     }
-    for (const c of westCourts) rect(-231, sign * c.z, 52, 2 * c.half - 12, '#f5e6ce')
+    for (const c of westCourts) rect(-231, sign * c.z, 52, 2 * c.half - 12, '#eee5d3')
     if (sign > 0)
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
@@ -516,7 +524,7 @@ function map() {
     for (const sign of [-1,1]) rect(route.x, sign*20, 5, 11, route.accent)
   }
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
-  for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#617c8d')
   for (const h of diningHalls) rect(h.x, h.z, h.w, h.d, '#b46738')
   for (const p of passages) {
     const { inner, outer, z, d } = p
@@ -530,7 +538,7 @@ function map() {
       }
     }
   }
-  rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
+  rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#eee5d3')
   rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
   for (const z of [-120, -98]) rect(71, z, 6.6, 18, '#b38b61')
   for (const pool of [...pools, ...southPools]) {
@@ -563,9 +571,9 @@ function map() {
   for (const f of fields) {
     c.beginPath()
     c.roundRect(f.x - f.w / 2, f.z - f.d / 2, f.w, f.d, f.w / 2)
-    c.fillStyle = '#bb694e'
+    c.fillStyle = '#b87c68'
     c.fill()
-    rect(f.x, f.z, f.fw, f.fd, '#579163')
+    rect(f.x, f.z, f.fw, f.fd, '#72986a')
   }
   for (const p of courts) rect(p.x, p.z, p.w, p.d, p.tennis ? '#3489b2' : '#c78360')
   rect(training.x,training.z,training.w,training.d,'#359261')
@@ -573,9 +581,19 @@ function map() {
   for (const z of [-53,-114]) rect(training.x,z,6,11,'#dbba7b')
   chart.append(plan)
   body.append(chart)
+  const destinations=document.createElement('section')
+  destinations.className='mapDestinations'
+  const caption=document.createElement('div')
+  caption.className='mapTitle'
+  caption.innerHTML='<strong>校园漫游路线</strong><span>选择一处，即刻抵达</span>'
+  const search=document.createElement('input')
+  search.type='search';search.placeholder='搜索地点或同学';search.setAttribute('aria-label','搜索校园地点')
+  search.className='mapSearch'
   const list = document.createElement('div')
   list.className = 'sites'
-  body.append(list)
+  const empty=document.createElement('p');empty.className='mapEmpty';empty.textContent='没有匹配地点';empty.hidden=true
+  destinations.append(caption,search,list,empty)
+  body.append(destinations)
   function place(node: HTMLElement, x: number, z: number) {
     node.style.left = (x + 320) / 5 + '%'
     node.style.top = (z + 260) / 5.2 + '%'
@@ -611,6 +629,7 @@ function map() {
     北区广场: [3, -46],
     南区广场: [3, 46],
   }
+  const destinationsByName:{button:HTMLButtonElement,dot:HTMLButtonElement,name:string}[]=[]
   landmarks.forEach((site, i) => {
     const go = () => {
       teleport(i)
@@ -630,7 +649,22 @@ function map() {
     c.lineTo(x, z)
     c.stroke()
     place(dot, x, z)
+    destinationsByName.push({button:b,dot,name:site.name})
   })
+  search.addEventListener('input',()=>{
+    let found=0
+    for(const item of destinationsByName){
+      const match=item.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
+      item.button.hidden=!match
+      item.dot.classList.toggle('mutedMarker',!match)
+      if(match)found++
+    }
+    empty.hidden=found>0
+  })
+  const legend=document.createElement('div')
+  legend.className='mapCompass'
+  legend.innerHTML='<span>↑ N</span><small>北区</small><small>南区</small>'
+  chart.append(legend)
   const pin = document.createElement('b')
   place(pin, player.x, player.z)
   const buddy = document.createElement('b')
@@ -646,6 +680,7 @@ function map() {
   }
   const p = document.createElement('p')
   p.textContent = '蓝点是你，金点是倪文一，空心圈是同行目的地。传送会结束本次同行。'
+  p.className='mapLegend'
   body.append(p)
   button(
     '俯瞰两校区',
@@ -796,9 +831,10 @@ function claimTogether() {
 let met = false, metWang = false, pair = false
 let speaker = classmate
 type Reply = (label: string, next: () => void) => void
-type WangTopic = 'wang' | 'last' | 'wait' | 'pair'
+type NiTopic = 'hello' | 'photo' | 'court' | 'memory'
+const niTopics: ReadonlySet<string> = new Set<NiTopic>(['hello', 'photo', 'court', 'memory'])
 
-function niChat(topic: 'hello' | 'photo' | 'court' | 'memory', reply: Reply) {
+function niChat(topic: NiTopic, reply: Reply) {
   const lines = {
     hello: met ? '又碰到了！今天是去打球，还是来这儿拍照？' : '嘿，我是倪文一！刚才远远看你往这边走，我还以为是来找我打球的。',
     court: '走啊！背对校门往左看，跑道旁边就是篮球场。咱俩先说好，最后一球，谁投丢了谁去捡。',
@@ -828,26 +864,17 @@ function wangChat(topic: WangTopic, reply: Reply) {
   const mate = companion.walker
   // Only offer the shared shot when Ni is actually standing next to Wang.
   const together = Math.hypot(mate.x-classmate.x, mate.z-classmate.z) < .12 && mate.grounded && !mate.crouch
-  const lines = {
-    wang: metWang ? '回来了？刚才聊到哪儿了？对了，倪文一那句「再投最后一个」。'
-      : '嗨，我是王志楠。倪文一跟你说过「再投最后一个」吗？上回他说完，我就去操场跑了一圈。你猜怎么着？',
-    last: '我跑回来，球正好滚到我脚边。他就喊了一声「传一下」……结果我俩打到路灯都亮了。',
-    wait: '其实我也没想走。以前放学总在这块石头旁边等人，谁先到，谁就替大伙儿看着书包。',
-    pair: '倪文一，看镜头！',
-  }
-  el('line').textContent = lines[topic]
+  const { line, options } = wangDialogue(topic, metWang, together)
+  el('line').textContent = line
   if (topic === 'pair') {
     reply('保存合影', () => { view(0); shot() })
     reply('继续聊天', () => chat('wang'))
   } else {
-    if (topic === 'wang') reply('他还在投？', () => chat('last'))
-    if (topic === 'last') reply('你不是要回去吗？', () => chat('wait'))
-    if (together) reply('给你俩拍张合影吧。', () => chat('pair'))
-    if (topic === 'wait') reply('再聊聊。', () => chat('wang'))
+    for (const option of options) reply(option.label, () => chat(option.to))
   }
 }
 
-function chat(topic: WangTopic | 'hello' | 'photo' | 'court' | 'memory') {
+function chat(topic: WangTopic | NiTopic) {
   pair = topic === 'pair'
   el('talk').classList.toggle('pair', pair)
   const replies = el('replies')
@@ -860,11 +887,8 @@ function chat(topic: WangTopic | 'hello' | 'photo' | 'court' | 'memory') {
     btn.onclick = next
     replies.append(btn)
   }
-  if (topic === 'wang' || topic === 'last' || topic === 'wait' || topic === 'pair') {
-    wangChat(topic, reply)
-  } else {
-    niChat(topic, reply)
-  }
+  if (niTopics.has(topic)) niChat(topic as NiTopic, reply)
+  else wangChat(topic as WangTopic, reply)
   reply('回头见！', resume)
   replies.querySelector('button')!.focus({preventScroll: true})
 }
@@ -1118,11 +1142,11 @@ function view(dt: number) {
     hero.root.visible = hero.shadow.visible = false
     if (pair) {
       // Face the lens immediately, even when saving on the first frame.
-      ni.root.rotation.y = Math.PI + .16
-      const x = (mate.x + wang.x)/2
-      camera.fov = 34
-      camera.position.set(x, 1.60, wang.z + Math.max(2.04, 2.65/camera.aspect))
-      camera.lookAt(x, 1.31, wang.z)
+      ni.root.rotation.y = Math.PI - .12
+      const frame = schoolmatePhoto(camera.aspect)
+      camera.fov = frame.fov
+      camera.position.set(frame.x, frame.cameraY, frame.z + frame.distance)
+      camera.lookAt(frame.x, frame.aimY, frame.z)
     } else {
       camera.fov = portrait ? 48 : 27
       camera.position.set(wang.x, 1.68, wang.z+1.32)
@@ -1140,14 +1164,13 @@ function view(dt: number) {
     const offset=portrait?0:.14*camera.aspect
     camera.lookAt(mate.x+z*offset,mate.y+(portrait?1.24:1.53),mate.z-x*offset)
   } else if (home) {
-    camera.fov = portrait ? 63 : 50
-    camera.position.set(portrait ? 2.6 : 0.87, 1.46, portrait ? -28.75 : -27.95)
-    camera.rotation.set(
-      0.082 + (reduced ? 0 : Math.sin(clock * 0.27) * 0.006),
-      portrait ? Math.atan(camera.aspect * 0.35) : 0.084,
-      0,
-      'YXZ',
-    )
+    // A calm, asymmetric establishing shot: the campus itself is the cover,
+    // not the player's back. The two classmates remain visible at the stone.
+    hero.root.visible=hero.shadow.visible=false
+    camera.fov = portrait ? 64 : 49
+    camera.position.set(portrait ? -1.0 : -4.1, 1.72, portrait ? -29.4 : -32.7)
+    camera.lookAt(portrait ? -.6 : -6.1, 2.83, -56)
+    if(!reduced)camera.rotateY(Math.sin(clock*.24)*.006)
   } else {
     const third = prefs.third && !p.fly
     camera.fov = prefs.fov
@@ -1173,6 +1196,9 @@ function view(dt: number) {
       hero.root.visible = arm > 0.54
     }
   }
+  if(talking) picture.focus(wangTalking?(pair?schoolmatePhoto(camera.aspect).distance:1.32):1.44,5.6)
+  else if(home)picture.focus(camera.position.distanceTo(namePoint.set(0,1.64,-54)),4)
+  else picture.focus(0)
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   if (camera.fov !== projectedFov || camera.near !== projectedNear) {
     projectedFov = camera.fov

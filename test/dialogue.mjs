@@ -5,24 +5,32 @@ import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.QINGFU_CHROMIUM ? {executablePath: process.env.QINGFU_CHROMIUM} : {channel: 'chrome'}),
   headless: true,
-  args: ['--enable-unsafe-swiftshader'],
+  args: ['--enable-unsafe-swiftshader', ...(process.env.QINGFU_CHROMIUM
+    ? ['--no-zygote','--single-process','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist'] : [])],
 })
 const errors = []
 const target = process.argv[2] || 'dist/index.html'
 const url = /^https?:\/\//.test(target) ? target : pathToFileURL(target).href
 try {
 
-for (const [width,height,phone] of [[752,426,true],[1280,720,false],[390,700,true]]) {
+const cases = [[752,426,true],[1280,720,false],[390,700,true]]
+for (const [width,height,phone] of cases.filter(([w]) => !process.env.QINGFU_TEST_WIDTH || w === +process.env.QINGFU_TEST_WIDTH)) {
  const page=await browser.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,deviceScaleFactor:1})
- page.setDefaultTimeout(48000)
+ page.setDefaultTimeout(65000)
+ if (process.env.QINGFU_LOW_GPU) await page.addInitScript(() => {
+   localStorage.setItem('qingfu-v1-settings', JSON.stringify({quality:0}))
+   const next = window.requestAnimationFrame.bind(window)
+   window.requestAnimationFrame = callback => setTimeout(() => next(callback), 180)
+ })
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text())}})
  const shot=async name=>{if(!out) return;await page.waitForTimeout(520);await page.screenshot({path:out+'/'+name+width+'.jpg',quality:95})}
  const click=async s=>phone?page.tap(s):page.click(s)
  await page.goto(url)
  await page.waitForSelector('#loading',{state:'hidden'})
+ console.log(width,'scene ready')
  await click('#start')
  await page.waitForSelector('#hud')
  assert.equal(await page.locator('#actBtn').isVisible(),false)
@@ -69,26 +77,39 @@ for (const [width,height,phone] of [[752,426,true],[1280,720,false],[390,700,tru
  assert.equal(await page.textContent('#speaker'),'王志楠')
  assert.match(await page.textContent('#line'),/我是王志楠/)
  await shot('wangTalk')
+ const option = label => {
+   const button = page.locator('#replies button').filter({hasText:label}).first()
+   return phone ? button.tap() : button.click()
+ }
  await choose(1)
  assert.match(await page.textContent('#line'),/传一下/)
  await choose(1)
  assert.match(await page.textContent('#line'),/书包/)
- await choose(1)
+ await option('聊点别的')
+ for (const [label,snippet] of [
+   ['去黄砖路', /树影/], ['下雨时', /南区连廊/], ['操场上', /跑道外圈/], ['下次回来', /校训石旁等/],
+ ]) {
+   await option(label)
+   assert.match(await page.textContent('#line'),snippet)
+   await option('聊点别的')
+ }
+ await option('给你俩拍张合影吧')
  await page.waitForSelector('#talk.pair')
  await shot('pair')
  if(!phone){
    const [download]=await Promise.all([page.waitForEvent('download'),choose(1)])
    assert.match(download.suggestedFilename(),/\.png$/)
    if(out) await download.saveAs(out+'/schoolmates.png')
+   if(process.env.QINGFU_PHOTO_PATH) await download.saveAs(process.env.QINGFU_PHOTO_PATH)
  }
  await choose(2)
  assert.match(await page.textContent('#line'),/回来了/)
- await choose(3)
+ await option('回头见')
  await page.waitForSelector('#hud')
  await interact()
  await page.waitForSelector('#talk')
  assert.match(await page.textContent('#line'),/回来了/)
- await choose(2)
+ await option('给你俩拍张合影吧')
  await page.waitForSelector('#talk.pair')
  await choose(3)
  await page.waitForSelector('#hud')

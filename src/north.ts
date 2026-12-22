@@ -3,6 +3,7 @@ import { courtTrees, pools, southPools, southTrees, statue, type Footprint, nort
 import type { PlaceKit } from './court-kit.ts'
 import type { TreeSite } from './orchard.ts'
 import { carveStatue } from './sage.ts'
+import { paverMaterial } from './paver-material.ts'
 
 type Finish = string | T.Material
 type Parts = {
@@ -16,9 +17,10 @@ type Parts = {
   roof: (x: number, y: number, z: number, w: number, d: number, h: number) => void
   roofMat: T.Material
   lamps: number[][]
+  placePine:(x:number,y:number,z:number,h:number)=>boolean
 }
 export function northCampus({
-  attachPools, place, part, box, block, paint, roof, roofMat, lamps, roots,
+  attachPools, place, part, box, block, paint, roof, roofMat, lamps, roots, placePine,
 }: Parts) {
   const limestone = '#d7cdbb',
     slate = '#424a4f',
@@ -26,36 +28,21 @@ export function northCampus({
     stone = '#88847c',
     edge = '#bcb8ad'
   const glass = new T.MeshStandardMaterial({
-    color: '#56788a',
-    envMapIntensity: 2.3,
-    roughness: 0.22,
-    metalness: 0.39,
+    color: '#59717c',
+    envMapIntensity: 1.72,
+    roughness: 0.2,
+    metalness: 0.26,
     emissive: '#ffdca1',
     emissiveIntensity: 0,
   })
   function tiled(base: string, w: number, h: number, step: number, rows: number, joint: string) {
-    const map = paint(512, 512, (c) => {
-      let seed = 289
-      c.fillStyle = joint
-      c.fillRect(0, 0, 512, 512)
-      for (let i = 0; i < rows; i++)
-        for (let j = -1; j < step; j++) {
-          const x = ((j + (i % 2) * 0.5) * 512) / step,
-            y = (i * 512) / rows
-          c.fillStyle = base
-          c.fillRect(x, y, 512 / step - 1.9, 512 / rows - 1.9)
-          seed = (seed * 16807) % 2147483647
-          c.fillStyle = 'rgba(64,42,28,' + (seed % 12) / 100 + ')'
-          c.fillRect(x, y, 512 / step - 2, 512 / rows - 2)
-        }
-    })
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.repeat.set(1 / w, 1 / h)
-    return new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.011, roughness: 0.81 })
+    const channels=paverMaterial({base,joint,cols:step,rows,size:1024,seed:289+step*11+rows})
+    for(const t of [channels.map,channels.bumpMap,channels.roughnessMap])t.repeat.set(1/w,1/h)
+    return new T.MeshStandardMaterial({...channels,bumpScale:.011,roughness:.88})
   }
-  const tile = tiled('#e2ad80', 3.4, 3.84, 3, 8, '#957258')
-  const pavers = tiled('#dbab6f', 3.2, 3.2, 10, 20, '#8c7159')
-  const grey = tiled('#8d918c', 3.2, 3.2, 10, 20, '#575d59')
+  const tile = tiled('#d4af8a', 3.4, 3.84, 3, 8, '#9f856d')
+  const pavers = tiled('#d4ae76', 3.2, 3.2, 10, 20, '#98866d')
+  const grey = tiled('#a1a49b', 3.2, 3.2, 10, 20, '#777b74')
   function clad(x: number, z: number, w: number, d: number, h: number) {
     const g = new T.BoxGeometry(w, h, d),
       uv = g.getAttribute('uv')
@@ -266,7 +253,9 @@ export function northCampus({
             const inside = z < 0 && (tower || (end ? side * x < 0 : side * (z + 105) < 0))
             const angle = end ? side * Math.PI / 2 : side > 0 ? 0 : Math.PI
             if (!inside || !place('Bay', px(center, 0), y, pz(center, 0), angle, width / 3)) {
-              strip(edge, center, y - 1.036, 0.155, width + 0.12, 0.094, 0.3)
+              strip(edge, center, y - 1.055, 0.18, width + 0.19, 0.105, 0.35)
+              strip(limestone, center, y + 1.071, 0.15, width + .16, .13, .29)
+              for(const t of [-1,1])strip('#b9b6a9',center+t*(width/2+.017),y,.1,.065,2.09,.20)
             }
           }
         }
@@ -491,6 +480,7 @@ export function northCampus({
   }
   function pine(x: number, z: number, h: number) {
     roots.push({ x, z, y: 0 })
+    if(placePine(x,0,z,h)){block(x,z,.26,.26,h*.74);return}
     box('#584333', x, h * 0.37, z, 0.26, h * 0.74, 0.26, true)
     for (let i = 0; i < 13; i++) {
       const r = h * (0.168 - i * 0.01)

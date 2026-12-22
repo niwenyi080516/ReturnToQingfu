@@ -518,7 +518,7 @@ export function surface(x: number, z: number, y = 0) {
 }
 
 export const classmate = { name: '倪文一', x: 4.2, z: -50.4, w: .48, d: .36, bottom: 0, top: 1.76 }
-export const wang = { name: '王志楠', x: 5.03, y: 0, z: -50.4, w: .46, d: .37, bottom: 0, top: 1.82 }
+export const wang = { name: '王志楠', x: 2.78, y: 0, z: -50.4, w: .46, d: .37, bottom: 0, top: 1.82 }
 export const schoolmates = [classmate, wang]
 
 export function nearestSchoolmate(x: number, z: number) {
@@ -534,5 +534,15 @@ export function nearestSchoolmate(x: number, z: number) {
   return closest
 }
 
-landmarks.push({ name: classmate.name, x: classmate.x - 1.94, z: classmate.z + 1.89, heading: .32 })
-landmarks.push({ name: wang.name, x: wang.x + .58, z: wang.z + 2.18, heading: .025 })
+landmarks.push({ name: classmate.name, x: classmate.x + .70, z: classmate.z + 2.07, heading: -.32 })
+landmarks.push({ name: wang.name, x: wang.x - .64, z: wang.z + 2.07, heading: .30 })
+
+// The camera looks toward -Z: smaller X projects to the left. Keep the
+// resting positions for both free roam and the photo (no actor teleport).
+export function schoolmatePhoto(aspect: number) {
+  const x = (wang.x + classmate.x) * .5
+  const fov = 37
+  const horizontalSpan = (classmate.x - wang.x) * .5 + .28
+  const distance = Math.max(2.56, horizontalSpan / (Math.tan(fov * Math.PI / 360) * Math.max(.35, aspect) * .78))
+  return { x, z: wang.z, cameraY: 1.53, aimY: 1.18, distance, fov }
+}
