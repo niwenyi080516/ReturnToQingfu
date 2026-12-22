@@ -26,7 +26,7 @@ try{
    window.requestAnimationFrame=fn=>{pending=fn;return 1}
    window.tick=(n=1)=>{t??=performance.now();for(let i=0;i<n;i++){const next=pending;pending=null;next?.(t+=160)}}
  })
- await page.goto(pathToFileURL('dist/index.html').href,{timeout:180000})
+ await page.goto((process.env.QINGFU_TEST_URL||pathToFileURL('dist/index.html').href),{timeout:180000})
  await page.waitForFunction(()=>document.querySelector('#game').dataset.campusPolish,undefined,{polling:100,timeout:180000})
  const tick=(n=1)=>page.evaluate(n=>window.tick(n),n)
  const click=s=>page.locator(s).evaluate(e=>e.click())
@@ -82,7 +82,8 @@ try{
    await reply(label);assert.match(await page.locator('#line').textContent(),phrase);await reply('聊点别的。')
  }
  await reply('给你俩拍张合影吧。');await tick()
- const [download]=await Promise.all([page.waitForEvent('download',{timeout:180000}),reply('保存合影')])
+ const saveButton=await page.locator('#replies button').filter({hasText:'保存合影'}).boundingBox();assert.ok(saveButton)
+ const [download]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.mouse.click(saveButton.x+saveButton.width/2,saveButton.y+saveButton.height/2)])
  assert.match(download.suggestedFilename(),/\.png$/)
  if(out)await download.saveAs(out+'/classmates.png')
  await reply('继续聊天');await page.keyboard.press('Escape');await tick()

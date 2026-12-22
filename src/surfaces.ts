@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roomPlateShader,weather } from './outdoor-light.ts'
 import { fields, yardGrade, southCourt, sideGrade, rearBank, southPassage, southMouth, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
@@ -122,6 +123,7 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.detail = quality
+    shader.uniforms.roomPlates=weather.rooms; shader.uniforms.roomPlatesReady=weather.ready;shader.uniforms.bayNight=weather.night
     const vary = 'varying vec2 paneUV; varying vec3 room;\n'
     shader.vertexShader =
       vary +
@@ -134,7 +136,7 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
       )
     shader.fragmentShader =
       vary +
-      'uniform float detail;\n' +
+      roomPlateShader()+'\nuniform float detail,bayNight;\n' +
       shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -167,6 +169,12 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
         spill=tube*(1.-cover);
         diffuseColor.rgb+=vec3(.09,.084,.066)*cover*fabric;
       }
+      if(detail>.5 && inset>.01 && facing>.13){
+        float which=step(.5,id);
+        vec3 inside=furnishedBay(vec2(local.x,local.y+room.y*.5),vec3(-parallax.x,-parallax.y,1.),which,bayNight,vec3(.09,.105,.116));
+        diffuseColor.rgb=mix(diffuseColor.rgb,inside,.36*inset*(1.-fresnel));
+        totalEmissiveRadiance+=inside*(.04+.29*bayNight)*inset;
+      }
       float activeRoom=mix(.025,.68+id*.77,smoothstep(.26,.29,id));
       if(room.y>2.5) activeRoom=1.;
       totalEmissiveRadiance*=activeRoom*vec3(1.,.76+.23*id,.52+.4*id)*
@@ -192,11 +200,13 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
     shader.uniforms.physicalAtlas = physicalAtlas
     shader.uniforms.physicalReady = physicalReady
     shader.uniforms.windowGlow = glow
+    shader.uniforms.roomPlates=weather.rooms;shader.uniforms.roomPlatesReady=weather.ready
     shader.uniforms.westBay = { value: west ? 1 : 0 }
     shader.uniforms.yard = yard
     shader.uniforms.detail = quality
     shader.fragmentShader =
       `
+    ${roomPlateShader()}
     ${gradeShader}
     ${renderCoat}
     ${physicalShader}
@@ -233,7 +243,15 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       float surfaceHeight=detail>.5 ? texture2D(finishTile,facadeMetres*vec2(.65,1.18)).r-.5 : 0.;
       float masonry=(1.-inFrame)*(1.-abs(vFace.y));
       float drip=smoothstep(.66,.81,pane.y)*(1.-smoothstep(.81,.95,pane.y));
-      diffuseColor.rgb*=1.+masonry*(coat.z-.065*drip*ao);
+      // Narrow streaks start at actual sill ends; they decay down the
+      // render, not through the window opening or under every roof.
+      float sillCorner=bay.x/512.;
+      float lowerSill=1.-(bay.y+bay.z)/512.;
+      float below=lowerSill-pane.y;
+      float offset=abs(abs(pane.x-.5)-sillCorner);
+      float stain=(1.-smoothstep(.004,.027+pixel.x,offset))*smoothstep(.00,.018,below)
+        *(1.-smoothstep(.06,.23,below))*(.50+.45*randomBay(seed+19.));
+      diffuseColor.rgb*=1.+masonry*(coat.z-.065*drip*ao-.17*stain);
       // Teaching wings have shallow scored render courses; residence bays have
       // a darker weathered sill. Leave the glass and window frames untouched.
       float row=fract(vMapUv.y);
@@ -281,6 +299,12 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         vec3 roomCol=(shade*.59+tube*clearPane*2.7)*lightColor;
         vec3 daytime=mix(vec3(.066,.108,.149),vec3(.21,.30,.36),facing)*shade;
         daytime+=vec3(.136,.144,.146)*(curtain*fold+slat*blind+.73*tube*clearPane);
+        if(closeView>.001 && clearPane>.001 && ray.z>.10){
+          float set=2.*westBay+step(.5,room);
+          vec3 modeled=furnishedBay(pos,ray,set,lit,daytime);
+          daytime=mix(daytime,modeled,.83*clearPane*closeView);
+          roomCol=mix(roomCol,modeled*(1.16+.18*room)+lightColor*tube*.53,.70*clearPane);
+        }
         float haze = smoothstep(-.12,.47,ray.y+.032*ray.x);
         vec3 reflection=mix(vec3(.028,.049,.052),vec3(.225,.32,.405),haze);
         float sheen=(.20+.48*facing)*(1.-.8*windowGlow);
@@ -631,7 +655,9 @@ export function stoneFinish(
         // Mown swaths stay on the ground as the true blades recede. Keep them
         // broad, slightly irregular, and in the same palette as living leaves.
         float swath=sin(p.x*1.43+p.y*.44+grain*.85);
-        variation*=.98+.037*swath;
+        float sunPatch=smoothstep(.25,.76,field(p*.23+vec2(29.7,11.3))*.66+grain*.34);
+        variation*=(.90+.13*sunPatch)*(.98+.042*swath);
+        diffuseColor.rgb*=mix(vec3(.82,.95,.96),vec3(1.08,1.00,.84),sunPatch);
         diffuseColor.rgb*=mix(vec3(.86,.96,.98),vec3(1.07,1.,.91),grain);
       #endif
       #if SURFACE != 2 && SURFACE != 4

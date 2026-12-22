@@ -1,5 +1,7 @@
 import { eastStreet,eastShift,canopy,garages,parking,eastWing,bend,garageApron } from './aerial.ts'
 import { backdrop } from './backdrop.ts'
+import { sunActors } from './actor-sun.ts'
+import { weather } from './outdoor-light.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
 import { crossings, axisAt, mouth, nearOpening, passageFloor } from './crossings.ts'
@@ -53,7 +55,7 @@ function init() {
 }
 const renderer = init()
 renderer.outputColorSpace = T.SRGBColorSpace
-renderer.toneMapping = T.AgXToneMapping
+renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.04
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -1186,10 +1188,13 @@ function view(dt: number) {
   const groundedFloor = p.grounded ? p.y : p.floor
   footY = T.MathUtils.damp(footY, point.y, p.grounded ? 24 : 42, dt)
   eye = T.MathUtils.damp(eye, p.seat ? 1.31 : p.crouch ? 1.01 : 1.59, 14, dt)
+  const wantsSprintLens=playing && prefs.third && !reduced && !p.fly && !p.seat && !dialog
+  sprintLens=T.MathUtils.damp(sprintLens,wantsSprintLens ? 2.55*T.MathUtils.smoothstep(p.speed,3.6,6.6):0,3.5,dt)
   const mate=companion.walker, gesture=companion.gesture
   const gesturing=gesture>.05 && Math.hypot(p.x-mate.x,p.z-mate.z)<4.4
   hero.pose(p, clock, dt, footY, point, groundedFloor, gesturing?mate:undefined,gesturing?gesture:0)
   hero.root.visible = true
+  hero.root.userData.shadowOnly=playing&&!dialog&&!home&&!touring&&!p.fly
   const portrait = camera.aspect < 1
   const talking=dialog==='talk'
   const matePoint=playing&&companion.mode==='following'?mate.sample(clamp(accumulator*120,0,1)):mate
@@ -1234,7 +1239,7 @@ function view(dt: number) {
     if(!reduced)camera.rotateY(Math.sin(clock*.24)*.006)
   } else {
     const third = prefs.third && !p.fly
-    camera.fov = prefs.fov
+    camera.fov = prefs.fov + (third && !reduced ? Math.round(sprintLens*64)/64:0)
     const tilt = third ? clamp(p.pitch - 0.086, -1.36, 1.14) : p.pitch
     camera.rotation.set(tilt, -p.heading, 0, 'YXZ')
     camera.getWorldDirection(forward)
@@ -1243,7 +1248,7 @@ function view(dt: number) {
     else if (!third) {
       hero.root.visible = false
       camera.position.copy(anchor)
-      if (prefs.bob && p.grounded)
+      if (prefs.bob && !reduced && p.grounded)
         camera.position.y += 0.025 * Math.sin(p.stride * 2) * Math.min(1, p.speed / 2)
     } else {
       anchor.y -= 0.16
@@ -1270,6 +1275,7 @@ function view(dt: number) {
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
   if (world.animate(reduced ? 0 : clock, camera.position)) renderer.shadowMap.needsUpdate = true
 }
+let sprintLens=0
 let last = 0, lastHud = -1, projectedFov = NaN, projectedNear = NaN
 function frame(now: number) {
   requestAnimationFrame(frame)
@@ -1289,10 +1295,12 @@ function frame(now: number) {
       lastHud = clock
     }
   }
+  weather.time.value=reduced?0:touring?shotIndex*seconds+elapsed:clock
   if (touring) {
     projectedFov = NaN
     tourFrame(dt)
   } else view(dt)
+  sunActors(scene).update(lighting.sunDir,camera.position,prefs.quality)
   picture.render(!playing)
   el('loading').hidden = true
 }

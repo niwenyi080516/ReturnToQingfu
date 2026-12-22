@@ -142,11 +142,11 @@ export function boxwood() {
 
 // Soil sits inside a bevelled collar. Four granite lintels on paving,
 // a round mulch lip on turf. The radial slots leave the trunk open.
-function well(paved: boolean) {
+export function well(paved: boolean, distant=false) {
   const m = new Branches()
   const soil = '#624532'
   const center = m.point(new V(0, 0.032, 0), soil, 0.42)
-  const sides = 32
+  const sides = distant ? (paved ? 8 : 12) : 32
   for (let j = 0; j < sides; j++) {
     const a = tau * j / sides, b = tau * (j + 1) / sides
     const edge = (t: number) => paved ? 0.73 / Math.max(Math.abs(Math.sin(t)), Math.abs(Math.cos(t))) : 0.77
@@ -156,12 +156,13 @@ function well(paved: boolean) {
     ring(b, 0.092, 0.051, soil, shade)
     m.faces.push(center, i + 1, i)
     const rim = paved ? '#b4aea0' : '#826551'
-    const cross = [[0.105, 0.044, 0.46], [0.105, 0.09, 0.82], [0.093, 0.105, 1.18], [0.012, 0.105, 1], [0, 0.091, 0.83], [0, -0.052, 0.44]]
+    const cross = distant?[[.103,.052,.72],[.104,.100,.97],[.001,.100,1],[.001,-.048,.61]]:[[0.105, 0.044, 0.46], [0.105, 0.09, 0.82], [0.093, 0.105, 1.18], [0.012, 0.105, 1], [0, 0.091, 0.83], [0, -0.052, 0.44]]
     for (const [k, [offset, y, v]] of cross.entries()) {
       const l = ring(a, offset, y, rim, v)
       ring(b, offset, y, rim, v)
       if (k) m.faces.push(l - 2, l - 1, l, l, l - 1, l + 1)
     }
+    if(distant)continue
     if (paved) {
       const t = a + 0.13
       const slot = m.point(radial(a, 0.34, 0.065), '#413f39')
@@ -176,7 +177,7 @@ function well(paved: boolean) {
   return m.geometry()
 }
 
-export function treeWells(scene: T.Scene, sites: TreeSite[]) {
+export function treeWells(scene: T.Scene, sites: TreeSite[], editable=false) {
   const types: T.Matrix4[][] = [[], []]
   const water = [...courtTrees, ...southTrees, [10, -111], [10, 119]]
   for (const { x, y, z } of sites) {
@@ -191,6 +192,36 @@ export function treeWells(scene: T.Scene, sites: TreeSite[]) {
     matrix.setPosition(x, y + (raised ? 0.595 : island ? 0.07 : stone ? 0.02 : 0), z)
     types[Number(stone)].push(matrix)
   }
-  instances(scene, '草地树池与覆盖土', well(false), types[0])
-  instances(scene, '石材树池与透水箅', well(true), types[1])
+  const lod: {near:T.InstancedMesh,far:T.InstancedMesh,matrices:T.Matrix4[],fine:Uint8Array}[]=[]
+  types.forEach((matrices,i)=>{
+    const name=i?'石材树池与透水箅':'草地树池与覆盖土'
+    const near=instances(scene,name,well(!!i),matrices)
+    if(!near || editable)return
+    const far=new T.InstancedMesh(well(!!i,true),near.material,matrices.length)
+    far.name=name+' · 远景';far.receiveShadow=true;far.castShadow=false
+    near.instanceMatrix.setUsage(T.DynamicDrawUsage);far.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // A conservative bound is constant for both packed lists.
+    near.computeBoundingSphere();far.boundingSphere=near.boundingSphere!.clone()
+    near.count=far.count=0;scene.add(far)
+    lod.push({near,far,matrices,fine:new Uint8Array(matrices.length)})
+  })
+  const last=new T.Vector3(Infinity,Infinity,Infinity)
+  let prior=-1
+  return (eye:T.Vector3,quality:number)=>{
+    if(last.distanceToSquared(eye)<2.5**2&&quality===prior)return
+    last.copy(eye);prior=quality
+    const threshold=[17,28,42][quality]
+    for(const {near,far,matrices,fine} of lod){
+      near.count=far.count=0
+      matrices.forEach((mat,i)=>{
+        const e=mat.elements
+        const dist=(eye.x-e[12])**2+(eye.y-e[13])**2+(eye.z-e[14])**2
+        fine[i]=Number(dist<(threshold+(fine[i]?2.5:-2.5))**2)
+        const mesh=fine[i]?near:far
+        mesh.setMatrixAt(mesh.count++,mat)
+      })
+      near.visible=near.count>0;far.visible=far.count>0
+      near.instanceMatrix.needsUpdate=far.instanceMatrix.needsUpdate=true
+    }
+  }
 }

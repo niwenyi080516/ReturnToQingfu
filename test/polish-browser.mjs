@@ -11,7 +11,7 @@ const browser=await chromium.launch({
  headless:true,args:['--enable-unsafe-swiftshader',...(chrome?['--no-zygote','--in-process-gpu','--use-angle=swiftshader','--disable-dev-shm-usage']:[])]
 })
 const errors=[]
-const url=pathToFileURL('dist/index.html').href
+const url=(process.env.QINGFU_TEST_URL||pathToFileURL('dist/index.html').href)
 async function launch(mobile){
  const page=await browser.newPage({viewport:mobile?{width:390,height:700}:{width:1280,height:720},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,reducedMotion:'reduce'})
  page.setDefaultTimeout(150000)
@@ -75,7 +75,8 @@ try {
       await reply('聊点别的。')
     }
     await reply('给你俩拍张合影吧。');await tick();await snap('final-pair')
-    const [photo]=await Promise.all([page.waitForEvent('download',{timeout:150000}),reply('保存合影')])
+    const saveButton=await page.locator('#replies button').filter({hasText:'保存合影'}).boundingBox();assert.ok(saveButton)
+    const [photo]=await Promise.all([page.waitForEvent('download',{timeout:150000}),page.mouse.click(saveButton.x+saveButton.width/2,saveButton.y+saveButton.height/2)])
     assert.match(photo.suggestedFilename(),/\.png$/)
     if(path)await photo.saveAs(path+'/final-schoolmates.png')
     await reply('继续聊天');assert.match(await page.locator('#line').textContent(),/回来了/)

@@ -83,20 +83,28 @@ export function lawnKit() {
     if (!editable) material.onBeforeCompile=shader=>{
       shader.uniforms.lawnClock=gust
       shader.uniforms.lawnReach=reach
-      shader.vertexShader='uniform float lawnClock;\nuniform float lawnReach;\n'+shader.vertexShader.replace(
+      shader.vertexShader='varying float grassHeight; varying float grassPatch;\nuniform float lawnClock;\nuniform float lawnReach;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec3 grassOrigin=(modelMatrix*instanceMatrix[3]).xyz;
         float weight=1.0-smoothstep(lawnReach*.73,lawnReach,distance(grassOrigin,cameraPosition));
+        grassHeight=clamp(transformed.y*13.,0.,1.);
+        grassPatch=.5+.5*sin(grassOrigin.x*.69+sin(grassOrigin.z*.72)*1.4+grassOrigin.z*.31);
         float wave=sin(grassOrigin.x*.64+grassOrigin.z*.38+lawnClock*1.7)
                   +.32*sin(grassOrigin.z*1.81-grassOrigin.x*.7+lawnClock*2.6);
-        transformed.x+=wave*transformed.y*.13*weight;
+        transformed.x+=wave*transformed.y*.16*weight;
+        transformed.z+=.071*sin(grassOrigin.z*.41+lawnClock*1.21)*transformed.y*weight;
         transformed.y=transformed.y*weight-(1.0-weight)*.011;`,
       )
       // Thin, translucent leaves receive light on both sides. Redirect a
       // portion of the diffuse normal upward rather than turning away-facing
       // ground cover black or making it self-lit at night.
-      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
+      shader.fragmentShader='varying float grassHeight; varying float grassPatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+        `#include <color_fragment>
+          float tip=smoothstep(.05,.82,grassHeight);
+          diffuseColor.rgb*=mix(vec3(.66,.77,.69),vec3(1.04,1.06,.92),tip);
+          diffuseColor.rgb*=mix(vec3(.87,.94,1.00),vec3(1.12,1.02,.90),grassPatch);
+        `).replace('#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
          normal=normalize(normal*.44+mat3(viewMatrix)*vec3(0.,.87,0.));`)
     }

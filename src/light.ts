@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { slabGLSL,slabUniforms,weather } from './outdoor-light.ts'
 import { sceneTransport } from './sky-transport.ts'
 
 // Direction, sky radiance, reflections and shadows come from the same sun.
@@ -7,26 +8,26 @@ const looks = [
     dir: [-86, 86, 72],
     sun: '#fff4e8',
     power: 2.8,
-    zenith: '#21649a',
-    haze: '#bfd6df',
+    zenith: '#175c97',
+    haze: '#c2d9e8',
     cloud: '#f5f4ed',
     ground: '#aba28f',
     ambient: 0.78,
     env: 0.48,
-    exposure: 0.95,
+    exposure: 0.93,
     glow: 0,
   },
   {
     dir: [97, 35, 76],
-    sun: '#ffdfb4',
+    sun: '#ffdeb4',
     power: 3.9,
-    zenith: '#376a9e',
-    haze: '#efdfc7',
+    zenith: '#255a91',
+    haze: '#e6d9c8',
     cloud: '#f6e9db',
     ground: '#998675',
     ambient: 0.75,
     env: 0.48,
-    exposure: 1.10,
+    exposure: 0.97,
     glow: 0.09,
   },
   {
@@ -65,7 +66,7 @@ const looks = [
     ground: '#9b8a74',
     ambient: .64,
     env: .51,
-    exposure: 1.06,
+    exposure: 0.98,
     glow: .17,
   },
 ]
@@ -74,6 +75,7 @@ export function daylight(scene: T.Scene) {
   const sun = new T.DirectionalLight()
   const fill = new T.HemisphereLight()
   const uniforms = {
+    ...slabUniforms, cloudEye:weather.eye, cloudReady:weather.ready,
     direction: { value: new T.Vector3() },
     haze: { value: new T.Color() },
     zenith: { value: new T.Color() },
@@ -96,7 +98,9 @@ export function daylight(scene: T.Scene) {
       }`,
       fragmentShader: `varying vec3 ray;
       uniform vec3 direction,haze,zenith,cloud,earth,sunlight;
-      uniform float power,altitude;
+      uniform float power,altitude,cloudReady;
+      uniform vec3 cloudEye;
+      ${slabGLSL}
       float hash(vec2 p) {
         vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
         a+=dot(a,a.yzx+33.33);
@@ -124,16 +128,30 @@ export function daylight(scene: T.Scene) {
         float air=1.-exp(-h*3.7);
         vec3 col=mix(haze,zenith,air);
         col+=sunlight*power*.013*exp(-h*9.)*(.4+.6*pow(max(dot(d,direction),0.),4.));
-        vec2 p=d.xz*vec2(1.42,2.25)/(h+.092);
-        float n=billow(p+vec2(13.,-2.));
-        float wisps=billow(p*2.45+vec2(-5.7,19.));
-        float mask=smoothstep(.56,.70,n+.041*(wisps-.5))*smoothstep(.009,.13,h);
-        float shade=smoothstep(.44,.81,n+.34*(noise(p*.8)-.5)-.19*h);
-        float rim=(1.-smoothstep(.46,.61,n))*(.35+.65*exp(-3.*r));
+        // Preintegrated through a 3-D cloud volume in Blender. Relief, light-
+        // facing lobes and optical thickness stay distinct as the sun turns.
+        vec2 airUV=cloudUV(cloudEye,d);
+        vec3 slab=texture2D(weatherSlab,airUV).rgb;
+        vec2 sunStep=direction.xz*.018;
+        vec3 towards=texture2D(weatherSlab,airUV+sunStep).rgb;
+        float billows=texture2D(weatherSlab,airUV*2.73+vec2(.22,.07)).g-.5;
+        float thick=clamp(slab.r+billows*.075,0.,1.), top=slab.g;
+        float edge=smoothstep(.09,.46,thick)*(1.-smoothstep(.53,.87,thick));
+        float mask=smoothstep(.12,.89,thick)*smoothstep(.038,.205,d.y)*cloudReady;
+        float sunward=clamp(.48+(top-towards.g)*2.7+(thick-towards.r)*.73,0.,1.);
+        float forward=pow(max(dot(d,direction),0.),8.);
         vec3 scattering=sunlight*power;
-        col+=scattering*(.013/(r+.07)+.16*exp(-7.*r));
-        col=mix(col, mix(cloud*(1.42+.72*rim),haze*.76,shade)+scattering*.12*exp(-r), mask*.9);
-        col+=scattering*(.78*exp(-35.*r)+14.*(1.-smoothstep(.0040,.0053,r)))*(1.-mask*.85);
+        // Thin high ice clouds do not cast the dark shadow of cumulus.
+        float high=texture2D(weatherSlab,airUV*.89+vec2(.38,.27)).b;
+        float ice=high*smoothstep(.045,.36,d.y)*(.07+.14*forward)*cloudReady;
+        col=mix(col,cloud*1.13,ice);
+        col+=scattering*(.009/(r+.068)+.105*exp(-6.7*r));
+        vec3 shadowCol=mix(haze*.64,zenith*.51+cloud*.19,.43);
+        vec3 litCol=cloud*(1.26+.42*sunward)+scattering*(.045+.12*forward);
+        vec3 cloudLight=mix(shadowCol,litCol,clamp(.25+.53*sunward+.27*top-.32*thick+.32*edge+.07*billows,0.,1.));
+        cloudLight+=sunlight*(.16+.35*forward)*edge;
+        col=mix(col,cloudLight,mask);
+        col+=scattering*(.54*exp(-41.*r)+14.*(1.-smoothstep(.0040,.0053,r)))*(1.-mask*.87);
         col=mix(earth*.68,col,smoothstep(-.32,-.02,d.y+altitude));
         #ifdef CAMPUS_HORIZON
           // A stylised distant roofline in the lighting probe only. No per-window render pass.
@@ -177,6 +195,10 @@ export function daylight(scene: T.Scene) {
     installTransport(looks.indexOf(look))
     uniforms.altitude.value = 0
     uniforms.direction.value.fromArray(look.dir).normalize()
+    weather.sun.value.copy(uniforms.direction.value)
+    weather.eye.value.set(0,0,0)
+    weather.night.value=look.glow
+    weather.amount.value=[.18,.225,.085,.27,.20][looks.indexOf(look)]
     uniforms.zenith.value.set(look.zenith)
     uniforms.haze.value.set(look.haze)
     uniforms.cloud.value.set(look.cloud)
@@ -185,9 +207,9 @@ export function daylight(scene: T.Scene) {
     sun.color.set(look.sun)
     // Diffuse open-sky light follows the actual horizon and zenith; the
     // second hemisphere represents weaker, warmer reflected ground radiance.
-    fill.color.copy(uniforms.haze.value).lerp(uniforms.zenith.value,.24).lerp(new T.Color('#eaf1ff'),look.glow>.8?.18:.39)
+    fill.color.copy(uniforms.haze.value).lerp(uniforms.zenith.value,look.glow>.8?.29:.38).lerp(new T.Color('#c9dfff'),look.glow>.8?.17:.40)
     fill.groundColor.copy(uniforms.earth.value).lerp(sun.color,.13).multiplyScalar(.80)
-    fill.intensity = look.ambient * 1.17
+    fill.intensity = look.ambient * 1.23
     fog.color.set(look.haze)
     renderer.toneMappingExposure = look.exposure
     // Bake just the dome, once per change. Keep the play scene out of the cubemap.
@@ -205,6 +227,7 @@ export function daylight(scene: T.Scene) {
       wide = p.y > 58,
       focus = sun.target.position
     sky.position.copy(p)
+    weather.eye.value.copy(p)
     const r = wide ? 389 : 48,
       shadow = sun.shadow.camera
     const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 12)

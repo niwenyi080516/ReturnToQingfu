@@ -21,7 +21,7 @@ try{
    window.requestAnimationFrame=fn=>{pending=fn;return 1}
    window.tick=()=>{t??=performance.now();const next=pending;pending=null;next?.(t+=160)}
  })
- await page.goto(pathToFileURL('dist/index.html').href,{timeout:180000})
+ await page.goto((process.env.QINGFU_TEST_URL||pathToFileURL('dist/index.html').href),{timeout:180000})
  await page.waitForFunction(()=>document.querySelector('#game').dataset.campusPolish,undefined,{polling:100,timeout:180000})
  const tick=()=>page.evaluate(()=>window.tick())
  const click=s=>page.locator(s).evaluate(e=>e.click())
