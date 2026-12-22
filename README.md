@@ -1,4 +1,12 @@
-# 重返庆附 · v1.10 校训石旁的王志楠
+# 重返庆附 · v1.11 双校区材质、植被与动作
+
+- 教学楼立面加入浅分格；宿舍窗台有单独的阴影和风化层。石材基座、柱面和抹灰用按米取样的 Blender 饰面，保留原来的窗框与室内灯光。
+- 路树使用有起伏的树干、分叉叶簇和远景树冠；草坪近处每块有 320 片独立草叶，仍为 400 个三角面，中景保留同一批底层草叶。近、中、远分级不添加碰撞，也不改变绿地边界。
+- 角色走路、跑步换重心时肩与肘分开摆动；跳跃从推地、收腿到准备着地，根据实际竖直速度衔接。移动仍由原来的碰撞和支撑脚 IK 决定。
+
+可编辑文件：[饰面样板](assets/CampusFinishes.blend)、[草木](assets/PlantingKit.blend)、[动作](assets/Locomotion.blend)。动作工程相对引用同目录的 Schoolmates.blend；切换 Walk、Run、Jump 可预览。重建设定执行 `blender -b -P art/finishes.py`、`blender -b -P art/planting.py`、`blender -b -P art/locomotion.py`。若手工调整了动作曲线，仅需 `blender -b assets/Locomotion.blend -P art/locomotion.py -- --rebake`，不会覆盖编辑过的动作。然后运行 `npm test && npm run build`。
+
+## v1.10 校训石旁的王志楠
 
 按 **M** 打开校园地图，选 **37 王志楠**，走近后按 **E** 或点 **和王志楠对话**。可以听他讲放学后那场球的故事。倪文一在旁边时，选「给你俩拍张合影吧」，再选「保存合影」，会下载一张没有界面的 PNG。选 **36 倪文一** 仍能邀请他同行。
 

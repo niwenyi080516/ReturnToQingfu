@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 export const kitPlugin = {
   name: 'packed-glb',
   setup(build) {
-    build.onLoad({ filter: /\.webp$/ }, async ({ path }) => ({
+    build.onLoad({ filter: /\.(webp|png)$/ }, async ({ path }) => ({
       contents: await readFile(path),
       loader: 'dataurl',
     }))
