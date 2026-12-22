@@ -1,11 +1,11 @@
 import type { MeshStandardMaterial } from 'three'
 
-// Shared by the two classmates. Coordinates are from the bind pose so the
+// Shared by all three actors. Coordinates are from the bind pose so the
 // knit follows the skinned mesh instead of sliding as arms and knees bend.
 export function uniformFabric(source: MeshStandardMaterial) {
   const fabric = source.clone()
   fabric.name = 'School uniform · matte knit and ribbing'
-  fabric.customProgramCacheKey = () => 'qingfu-uniform-knit-v1'
+  fabric.customProgramCacheKey = () => 'qingfu-uniform-knit-v2'
   fabric.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 fabricRest;\nvarying vec3 fabricRestNormal;')
@@ -23,10 +23,37 @@ export function uniformFabric(source: MeshStandardMaterial) {
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         // The shared mesh contains skin and shoes as well as clothing.
+        // Continuous pigment stripe in the rest coordinates of the weighted
+        // shell. It bends with the sleeve/leg and never detaches or tears.
+        float outer = abs(fabricRest.x);
+        float armShell=1.-smoothstep(.055,.069,length(vec2(outer-.182,fabricRest.z*.93)));
+        float cuff = armShell*smoothstep(.808,.820,fabricRest.y)*(1.-smoothstep(.877,.882,fabricRest.y));
+        float outsideSleeve=smoothstep(.187,.218,outer);
+        float sleeveWhite=outsideSleeve*smoothstep(.88,.887,fabricRest.y)*(1.-smoothstep(1.322,1.329,fabricRest.y));
+        float shoulderRed=outsideSleeve*smoothstep(1.325,1.332,fabricRest.y)*(1.-smoothstep(1.474,1.488,fabricRest.y));
+        // Keep the tiny contrasting bands stable even when Blender collapses
+        // distant mesh vertices across a pigment boundary. Preserve existing
+        // fold shading where the original baked pigment is already right.
+        float redBleed=1.-smoothstep(.09,.32,diffuseColor.g);
+        float whiteBleed=smoothstep(.055,.31,diffuseColor.g);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.325,.011,.040),max(cuff,shoulderRed)*whiteBleed);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.85,.81),sleeveWhite*redBleed);
+        float sleeve = smoothstep(.205,.231,outer) * smoothstep(.879,.9,fabricRest.y) * (1.-smoothstep(1.315,1.328,fabricRest.y));
+        float sleeveStripe=0.;
+        for(int q=-1;q<=1;q++) {
+          float sd=abs(fabricRest.z-float(q)*.021)-.0032;
+          sleeveStripe=max(sleeveStripe,1.-smoothstep(-fwidth(sd),fwidth(sd)+.0002,sd));
+        }
+        float leg = smoothstep(.005,.022,diffuseColor.b-diffuseColor.r)*smoothstep(.132,.147,outer)*smoothstep(.098,.117,fabricRest.y)*(1.-smoothstep(.845,.874,fabricRest.y));
+        float legSd=abs(fabricRest.z)-.008;
+        float legStripe=leg*(1.-smoothstep(-fwidth(legSd),fwidth(legSd)+.0002,legSd));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.018,.039),sleeve*sleeveStripe*.94);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.74,.78),legStripe*.95);
         vec3 pigment = diffuseColor.rgb;
         float warmSkin = smoothstep(0.12, 0.29, pigment.r)
           * smoothstep(0.017, 0.059, pigment.g - pigment.b)
           * smoothstep(0.043, 0.16, pigment.r - pigment.g);
+        float shoe = 1. - smoothstep(.108, .155, fabricRest.y);
         float knit = smoothstep(0.126, 0.16, fabricRest.y) * (1.0 - warmSkin);
         vec3 weights = abs(normalize(fabricRestNormal)) + vec3(0.002);
         weights *= weights;
@@ -38,9 +65,14 @@ export function uniformFabric(source: MeshStandardMaterial) {
         float dye = 0.5 + 0.5 * sin(fabricRest.y * 51.0 + fabricRest.x * 23.0)
           * sin(fabricRest.z * 39.0 - fabricRest.x * 34.0);
         diffuseColor.rgb *= 1.0 + knit * (0.084 * yarn - 0.044 * dye);
-        float knitHeight = knit * yarn * 0.000075;`)
+        float skinPore = qfWeave(fabricRest.xy*4.6);
+        float leatherGrain = qfWeave(fabricRest.xz*2.5);
+        float knitHeight = knit * yarn * 0.000075 + warmSkin*skinPore*.000026 + shoe*leatherGrain*.000065;
+        diffuseColor.rgb *= 1.0 + warmSkin*skinPore*.022 + shoe*leatherGrain*.034;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float trackFabric = 1.0 - smoothstep(0.83, 0.96, fabricRest.y);
+        roughnessFactor = mix(roughnessFactor, 0.57 + .036*skinPore, warmSkin);
+        roughnessFactor = mix(roughnessFactor, 0.62 + .085*leatherGrain, shoe);
         roughnessFactor = mix(roughnessFactor, 0.83 - 0.11 * trackFabric + 0.05 * yarn, knit);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 qfDx = dFdx(-vViewPosition);

@@ -1,3 +1,4 @@
+import { releaseVersion } from './release-version.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
@@ -30,7 +31,7 @@ async function launch(p, visual=false){
   const tick=(n=1)=>page.evaluate(n=>window.tick(n),n)
   // This is the real start action and the normal save/restore path, not a
   // second viewer or a synthetic model. Tick one frame after each UI event.
-  assert.equal(await page.locator('#home footer span').first().textContent(),'v1.16.0')
+  assert.equal(await page.locator('#home footer span').first().textContent(),releaseVersion)
   await page.locator('#start').evaluate(e=>e.click());await tick()
   assert.equal(await page.locator('#loading').isVisible(),false)
   async function position(){

@@ -1,3 +1,4 @@
+import { releaseVersion } from './release-version.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
@@ -35,7 +36,7 @@ try{
  assert.ok(stats.cinematicPines===12&&stats.crownCells>10&&stats.seasonLeaves>1200)
  await tick()
  assert.equal(await page.locator('#loading').isVisible(),false)
- assert.equal(await page.locator('#home footer span').first().textContent(),'v1.16.0')
+ assert.equal(await page.locator('#home footer span').first().textContent(),releaseVersion)
  console.log('loaded both model libraries',stats)
  await click('#start');await tick()
  // Save to obtain the genuine Walker position at each stage rather than
@@ -48,6 +49,13 @@ try{
    await button('继续探索')
    return position
  }
+ await page.keyboard.press('v');await tick(2)
+ assert.equal(await page.locator('#mode').textContent(),'第一人称')
+ await page.keyboard.press('v');await tick(2)
+ assert.equal(await page.locator('#mode').textContent(),'第三人称')
+ await page.keyboard.press('c');await tick(2)
+ assert.equal(await page.locator('#mode').textContent(),'蹲下')
+ await page.keyboard.press('c');await tick(2)
  const start=await position()
  await page.keyboard.down('w');await tick(5);await page.keyboard.up('w')
  const walked=await position()
@@ -59,6 +67,9 @@ try{
  const landed=await position()
  assert.ok(Math.abs(landed.y-walked.y)<.04)
  console.log('walk/run/jump/land and real save verified',start,walked,ran,landed)
+ await click('#mapBtn');await click('.sites button[aria-label="北区长椅"]');await tick()
+ await page.keyboard.press('e');await tick(3);assert.equal(await page.locator('#mode').textContent(),'就座')
+ await page.keyboard.press('e');await tick(3);assert.equal(await page.locator('#mode').textContent(),'第三人称')
  await click('#mapBtn')
  await page.locator('.mapSearch').fill('王志楠')
  assert.equal(await page.locator('.sites button:visible').count(),1)
@@ -79,6 +90,10 @@ try{
  await page.keyboard.press('e');assert.match(await page.locator('#line').textContent(),/倪文一/)
  await reply('邀请倪文一同行');await tick()
  assert.match(await page.locator('#buddyBtn').textContent(),/同行中/)
+ await tick(4);await page.keyboard.press('e')
+ await reply('击个掌！');await tick(4)
+ assert.ok(!(await page.locator('#talk').isVisible()))
+ assert.match(await page.locator('#toast').textContent(),/击掌/)
  assert.deepEqual(errors,[])
- console.log('integrated desktop PASS: signed-off movement, NPC four branches, actual PNG, companion invite; no asset or WebGL errors')
+ console.log('integrated desktop PASS: camera switch, crouch, movement, sit/stand, NPC four branches, actual PNG, companion invite and high-five; no asset or WebGL errors')
 }finally{await browser.close()}

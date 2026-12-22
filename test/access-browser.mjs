@@ -1,3 +1,4 @@
+import { releaseVersion } from './release-version.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
@@ -22,7 +23,7 @@ try{
   },{x,z,y:groundLevel(x,z),heading:Math.PI,pitch:0})
   await page.goto(pathToFileURL('dist/index.html').href,{timeout:180000})
   await page.waitForFunction(()=>document.querySelector('#game').dataset.campusPolish,undefined,{polling:100,timeout:180000})
-  assert.equal(await page.locator('#home footer span').first().textContent(),'v1.16.0')
+  assert.equal(await page.locator('#home footer span').first().textContent(),releaseVersion)
   const tick=(n=1)=>page.evaluate(n=>window.tick(n),n)
   const click=s=>page.locator(s).evaluate(e=>e.click())
   await click('#start');await tick()
