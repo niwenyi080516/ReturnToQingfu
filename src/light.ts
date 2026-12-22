@@ -4,26 +4,26 @@ import * as T from 'three'
 const looks = [
   {
     dir: [-82, 94, 64],
-    sun: '#fff2d9',
-    power: 3.15,
-    zenith: '#1f63af',
-    haze: '#bfdff3',
-    cloud: '#fff8ea',
-    ground: '#ac917b',
-    ambient: 0.66,
+    sun: '#fff4e8',
+    power: 2.8,
+    zenith: '#326da5',
+    haze: '#d1e2e8',
+    cloud: '#f5f4ed',
+    ground: '#aba28f',
+    ambient: 0.78,
     env: 0.48,
     exposure: 0.95,
     glow: 0,
   },
   {
-    dir: [97, 57, 59],
-    sun: '#ffd19a',
-    power: 4.35,
-    zenith: '#3169a6',
-    haze: '#f0d9c2',
-    cloud: '#ffe4c7',
-    ground: '#a67857',
-    ambient: 0.72,
+    dir: [97, 45, 67],
+    sun: '#ffe2ba',
+    power: 3.32,
+    zenith: '#4778a7',
+    haze: '#e4d9ca',
+    cloud: '#f6e9db',
+    ground: '#998675',
+    ambient: 0.85,
     env: 0.48,
     exposure: 1.03,
     glow: 0.09,
@@ -107,7 +107,7 @@ export function daylight(scene: T.Scene) {
         vec3 col=mix(haze, zenith, 1.-exp(-h*4.45));
         vec2 p=d.xz*vec2(1.42,2.25)/(h+.092);
         float n=billow(p+vec2(13.,-2.));
-        float mask=smoothstep(.493,.655,n)*smoothstep(.005,.115,h);
+        float mask=smoothstep(.53,.685,n)*smoothstep(.005,.115,h);
         float shade=smoothstep(.44,.81,n+.34*(noise(p*.8)-.5)-.19*h);
         float rim=(1.-smoothstep(.46,.61,n))*(.35+.65*exp(-3.*r));
         vec3 scattering=sunlight*power;
@@ -182,13 +182,13 @@ export function daylight(scene: T.Scene) {
       wide = p.y > 58,
       focus = sun.target.position
     sky.position.copy(p)
-    const r = wide ? 389 : 66,
+    const r = wide ? 389 : 48,
       shadow = sun.shadow.camera
-    const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 15)
+    const changed = shadow.right !== r || (!wide && Math.hypot(p.x - focus.x, p.z - focus.z) > 12)
     if (changed) {
       Object.assign(shadow, { left: -r, right: r, top: r, bottom: -r, near: 1, far: wide ? 1140 : 360 })
       shadow.updateProjectionMatrix()
-      sun.shadow.normalBias = wide ? 0.21 : 0.027
+      sun.shadow.normalBias = wide ? 0.21 : 0.022
       focus.set(wide ? -66 : Math.round(p.x), 0, wide ? 0 : Math.round(p.z))
     }
     sun.position

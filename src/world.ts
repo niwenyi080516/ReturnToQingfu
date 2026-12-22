@@ -53,6 +53,9 @@ import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
+import { hippedTiles } from './roofing.ts'
+import { season } from './season.ts'
+import { spatialInstances } from './scene-batches.ts'
 import { classrooms, glazing, siteLight, stoneFinish } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
@@ -307,44 +310,30 @@ export function campus(scene: T.Scene, editable = false) {
     c.fillRect(0,0,256,256)
   })
   const internalRoad = mat('#ffffff', wear, { roughness: 0.9 })
-  const roofMap = paint(256, 256, (c) => {
-    c.fillStyle = '#254a70'
-    c.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 16; i++) {
-      c.fillStyle = i % 2 ? '#42688c' : '#38597b'
-      c.fillRect(i * 16, 0, 14, 256)
-      c.fillStyle = '#204a6f'
-      c.fillRect(i * 16 + 14, 0, 2, 256)
-    }
-    for (let j = 0; j < 8; j++) {
-      c.fillStyle = '#16314a60'
-      c.fillRect(0, j * 32, 256, 2)
+  // Eight tiles per 3.2m texture. The profile is now modeled; the texture
+  // adds individual course edges, the ceramic glaze and small kiln variations.
+  const roofMap = paint(512, 512, (c) => {
+    c.fillStyle = '#294960'
+    c.fillRect(0,0,512,512)
+    for(let row=0;row<9;row++)for(let col=0;col<8;col++){
+      const x=col*64,y=row*512/9,shade=.5+.5*Math.sin((row*17+col*37)*2.39996)
+      const gr=c.createLinearGradient(x,0,x+64,0)
+      gr.addColorStop(0,'#263e54')
+      gr.addColorStop(.22,'#526f91')
+      gr.addColorStop(.52,`rgb(${48+shade*12},${76+shade*13},${106+shade*16})`)
+      gr.addColorStop(.82,'#3b5e82')
+      gr.addColorStop(1,'#304960')
+      c.fillStyle=gr;c.fillRect(x,y,64,512/9-1.4)
+      c.fillStyle='#a0b6c125';c.fillRect(x+1,y+1,61,1.5)
+      c.fillStyle='#172a3960';c.fillRect(x,y+512/9-2.4,64,2.4)
     }
   })
-  const roofBump = paint(
-    256,
-    256,
-    (c) => {
-      c.fillStyle = '#b0b0b0'
-      c.fillRect(0, 0, 256, 256)
-      for (let i = 0; i < 16; i++) {
-        c.fillStyle = '#f0f0f0'
-        c.fillRect(i * 16 + 13, 0, 3, 256)
-      }
-      for (let j = 0; j < 8; j++) {
-        c.fillStyle = '#484848'
-        c.fillRect(0, j * 32, 256, 2)
-      }
-    },
-    true,
-  )
-  roofMap.wrapS = roofMap.wrapT = roofBump.wrapS = roofBump.wrapT = T.RepeatWrapping
-  const roofMat = mat('#ffffff', roofMap, {
-    bumpMap: roofBump,
-    bumpScale: 0.032,
-    roughness: 0.54,
-    metalness: 0.16,
-  })
+  const roofBump=paint(256,256,c=>{
+    c.fillStyle='#b0b0b0';c.fillRect(0,0,256,256)
+    for(let j=0;j<9;j++){c.fillStyle='#686868';c.fillRect(0,j*256/9,256,1.2)}
+  },true)
+  roofMap.wrapS=roofMap.wrapT=roofBump.wrapS=roofBump.wrapT=T.RepeatWrapping
+  const roofMat=mat('#ffffff',roofMap,{bumpMap:roofBump,bumpScale:.019,roughness:.41,metalness:.08})
   const cream = '#f5ebd2',
     iron = '#354455',
     wood = '#93502e',
@@ -588,9 +577,9 @@ export function campus(scene: T.Scene, editable = false) {
   }
   // High-detail PBR masonry bay: ceramic wall tiles, recessed shadow box, reflective glass panes, mullions, and stone sill.
   const facadeMap = paint(512, 512, (c) => {
-    c.fillStyle = '#cda16c'
+    c.fillStyle = '#c99f79'
     c.fillRect(0, 0, 512, 512)
-    c.fillStyle = '#a8a39b'
+    c.fillStyle = '#b5b0a7'
     c.fillRect(46, 0, 420, 512)
     // Subtle tile variation and recessed mortar lines.
     for (let row = 0; row < 12; row++)
@@ -727,7 +716,7 @@ export function campus(scene: T.Scene, editable = false) {
   const windowGlow = { value: 0 }
   classrooms(facade, windowGlow, detail)
   const cladding = paint(256, 256, (c) => {
-    c.fillStyle = '#dbb185'
+    c.fillStyle = '#cfad8b'
     c.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 4; i++) {
       c.fillStyle = '#63442166'
@@ -752,38 +741,22 @@ export function campus(scene: T.Scene, editable = false) {
       b = d / 2,
       rx = Math.max(0.015, a - b),
       rz = Math.max(0.015, b - a)
-    const p = [
-      [-a, 0, -b],
-      [a, 0, -b],
-      [a, 0, b],
-      [-a, 0, b],
-      [-rx, h, -rz],
-      [rx, h, -rz],
-      [rx, h, rz],
-      [-rx, h, rz],
-    ]
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(p.flat(), 3))
-    g.setAttribute(
-      'uv',
-      new T.Float32BufferAttribute(
-        p.flatMap(([u, , v]) => [u, v]),
-        2,
-      ),
-    )
-    g.setIndex([4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0])
-    const flat = g.toNonIndexed()
-    flat.computeVertexNormals()
-    const uv = flat.getAttribute('uv')
-    for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) / 3.2, uv.getY(j) / 3.2)
-    part(flat, roofMat, x, y, z)
+    part(hippedTiles(w,d,h),roofMat,x,y,z)
+    // Fascia and the shadowed eave return add a visible roof thickness rather
+    // than leaving a paper-thin edge on the tiled surface.
+    for(const face of [-1,1]){
+      box('#395364',x,y-.16,z+face*(b-.065),w,.17,.13)
+      box('#395364',x+face*(a-.065),y-.16,z,.13,.17,d)
+      box('#6f8794',x,y-.236,z+face*(b-.08),w,.038,.15)
+      box('#6f8794',x+face*(a-.08),y-.236,z,.15,.038,d)
+    }
     box('#49729a', x, y + h, z, rx * 2 + 0.16, 0.14, rz * 2 + 0.16)
     box('#244658', x, y - 0.12, z, w, 0.27, d)
     box(cream, x, y - 0.49, z, w - 0.48, 0.52, d - 0.48)
   }
   // The six western courts have far more solid wall than the teaching blocks.
   const residenceWall = paint(512, 512, (c) => {
-    c.fillStyle = '#e2bc80'
+    c.fillStyle = '#d8ba91'
     c.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 12; i++) {
       c.fillStyle = '#7d47252b'
@@ -1802,13 +1775,13 @@ export function campus(scene: T.Scene, editable = false) {
           c.fill()
         } else c.stroke()
       }
-      oval(r, '#a54b46')
+      oval(r, '#a65951')
       c.lineWidth = 0.095
       c.strokeStyle = '#ffded0'
       for (let i = 0; i <= lanes; i++) oval(r - 0.2 - i * 1.12, '')
-      oval(r - lanes * 1.12 - 0.32, z < 0 ? '#528758' : '#b63238')
+      oval(r - lanes * 1.12 - 0.32, z < 0 ? '#698c5b' : '#a74e47')
       for (let i = 0; i < 16; i++) {
-        c.fillStyle = i % 2 ? '#67934e' : '#427c47'
+        c.fillStyle = i % 2 ? '#6d8d55' : '#557c4c'
         c.fillRect(-fw / 2, -fd / 2 + (i * fd) / 16, fw, fd / 16 + 0.02)
       }
       c.strokeStyle = '#fbffdf'
@@ -2714,7 +2687,6 @@ export function campus(scene: T.Scene, editable = false) {
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns]) {
     mesh.count = 0
     mesh.receiveShadow = mesh.castShadow = true
-    if (!editable) scene.add(mesh)
   }
   const sprays = new Map<string, number[]>()
   const leafCells: T.InstancedMesh[] = []
@@ -2794,10 +2766,10 @@ export function campus(scene: T.Scene, editable = false) {
             autumn
               ? z < 0 && Math.abs(x) < 66 && z > -124
                 ? z === -46 || z === -95
-                  ? '#a84c28'
-                  : '#ae753b'
-                : '#d7a939'
-              : ['#709136', '#5c7838', '#557236', '#829747'][j],
+                  ? '#ae6e3d'
+                  : '#b69352'
+                : '#c3a55d'
+              : ['#718951', '#647c44', '#526c42', '#8b9b56'][j],
           )
           .multiplyScalar(0.82 + rand() * 0.54),
       )
@@ -2816,8 +2788,8 @@ export function campus(scene: T.Scene, editable = false) {
       )
       part(g, bark, x + dx / 2, base + dy / 2, z + dz / 2)
       const shade = autumn
-        ? ['#d88824', '#edae26', '#f4c43a', '#ffda46']
-        : ['#35502a', '#56792e', '#749139', '#a6b456']
+        ? ['#b77b3d', '#c9a056', '#ddaf5e', '#e0bb6e']
+        : ['#486139', '#68864c', '#80964d', '#a5ad6b']
       for (let k = 0; k < (Math.abs(x) < 67 && Math.abs(z) < 70 ? 26 : 12); k++) {
         const p = rand() * 6.28,
           r = Math.sqrt(rand()) * h * 0.195,
@@ -3054,6 +3026,12 @@ export function campus(scene: T.Scene, editable = false) {
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
+  if(!editable){
+    const groves=[...spatialInstances(crowns),...(variedCrowns?spatialInstances(variedCrowns):[])]
+    for(const grove of groves)scene.add(grove)
+    scene.userData.crownCells=groves.length
+    crowns.dispose();variedCrowns?.dispose()
+  }
   scene.userData.blenderPlanting = greenery
   treeWells(scene, roots)
   if (!editable) {
@@ -3071,21 +3049,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
     sprays.clear()
   }
-  for (let i = 0; i < (editable ? 0 : 720); i++) {
-    const x = (rand() - 0.5) * 22,
-      z = rand() * 38 - 71
-    part(
-      new T.CircleGeometry(0.03 + rand() * 0.065, 5)
-        .scale(1, 0.53, 1)
-        .rotateX(-1.54)
-        .rotateY(rand() * 6)
-        .toNonIndexed(),
-      ['#d08024', '#deac34', '#b28728', '#d8ac41'][i % 4],
-      x,
-      0.017,
-      z,
-    )
-  }
+  const updateSeason=editable?undefined:season(scene)
   if (!editable) {
     const finishes = { atlas: siteLight(blocks, lamps), glow: windowGlow, detail }
     for (const m of lawn) stoneFinish(m, finishes, 'grass')
@@ -3121,7 +3085,7 @@ export function campus(scene: T.Scene, editable = false) {
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
     const parts = new Map<string, T.BufferGeometry[]>()
-    const split = !editable && (geos.length > 950 || m === petals || m === grassMaterial)
+    const split = !editable && (geos.length > 950 || m === roofMat || m === petals || m === grassMaterial)
     for (const g of geos) {
       // Cull dense batches by quadrant while retaining building parents in GLB.
       let name = editable ? g.name : '校园'
@@ -3218,6 +3182,8 @@ export function campus(scene: T.Scene, editable = false) {
 
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
+    updateSeason?.(eye,detail.value)
+    shrubs?.(detail.value,eye)
     if (!editable) lawnMesh.animate(t, eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
@@ -3248,7 +3214,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   function quality(level: number) {
     detail.value = level
-    shrubs?.(level)
+    // Grove LOD follows the camera in animate().
   }
   return { blocks, seats, animate, illuminate, quality, pavement }
 }

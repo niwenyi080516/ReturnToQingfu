@@ -83,7 +83,7 @@ export function groveMaterial() {
       vec2 xy=vMapUv*2.-1.;
       float blade=texture2D(map,vMapUv).g;
       normal=normalize(up*.77+normal*.24+vec3(xy*.77,blade-.46));
-      diffuseColor.rgb*=mix(vec3(.72,.88,.91),vec3(1.12,1.05,.87),blade);`,
+      diffuseColor.rgb*=mix(vec3(.83,.94,.95),vec3(1.09,1.04,.92),blade);`,
       )
   }
   return mat
@@ -93,7 +93,7 @@ export function groveMaterial() {
 // axes. These clumps are visual ground cover, never extra solid barriers.
 export function shrubLayout() {
   const sets = new Map<string, number[][]>()
-  const colors = ['#49662c', '#668339', '#7c903d', '#304a26', '#566926', '#7f4428', '#ae6b2d', '#8da14d']
+  const colors = ['#567344', '#6c824b', '#85965a', '#39553a', '#67784a', '#81784c', '#ad8b54', '#99a466']
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
@@ -106,7 +106,7 @@ export function shrubLayout() {
     if (!sets.has(tag)) sets.set(tag, [])
     sets
       .get(tag)!
-      .push([x, ground + yardGrade(x, z) + h * 0.3, z, r, h * 0.72, r * (0.69 + rand() * 0.42), tone, rand() * 6.28])
+      .push([x, ground + yardGrade(x, z) + h * 0.3, z, r, h * 0.94, r * (0.69 + rand() * 0.42), tone, rand() * 6.28])
   }
   function row(
     x: number,
@@ -212,27 +212,95 @@ export function shrubLayout() {
   return { sets, colors }
 }
 
-export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
-  const geometry = groveGeometry()
-  const { sets, colors } = shrubLayout()
-  const temp = new T.Object3D(),
-    tint = new T.Color()
-  const groups: T.InstancedMesh[] = []
-  for (const entries of sets.values()) {
-    const bank = new T.InstancedMesh(geometry, material, entries.length)
-    for (const [i, [x, y, z, w, h, d, c, a]] of entries.entries()) {
-      temp.position.set(x, y, z)
-      temp.rotation.y = a
-      temp.scale.set(w, h, d)
-      temp.updateMatrix()
-      bank.setMatrixAt(i, temp.matrix)
-      bank.setColorAt(i, tint.set(colors[c]))
+// A botanical low-poly clump is used only near pedestrians. Each small leaf
+// has an actual asymmetric lamina and curled midrib, not a billboard or sphere.
+export function shrubLeaves() {
+  const p:number[]=[],uv:number[]=[],colors:number[]=[],idx:number[]=[]
+  const color=new T.Color()
+  let seed=372
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const shape=[[-.22,0],[0,-.52],[.26,-.03],[.21,.34],[0,.62],[-.19,.36]]
+  const center=new T.Vector3(),horizontal=new T.Vector3(),normal=new T.Vector3(),v=new T.Vector3()
+  // Several overlapping domes supply the darker interior. Leaves extend
+  // from their surfaces, so the hedge retains a continuous, rounded volume.
+  const lobes=Array.from({length:6},(_,i)=>{
+    const a=i*2.39996,r=i===5?0:.39+.13*random()
+    return {x:Math.cos(a)*r,y:i===5?.37:.24+random()*.1,z:Math.sin(a)*r,rx:.46+random()*.12,ry:.50+random()*.12,rz:.46+random()*.13}
+  })
+  const core:T.BufferGeometry[]=[]
+  for(const {x,y,z,rx,ry,rz} of lobes){
+    const g=new T.IcosahedronGeometry(1,2).scale(rx*.91,ry*.86,rz*.91).translate(x,y-.20,z)
+    const shade=new Float32Array(g.getAttribute('position').count*3)
+    for(let i=0;i<shade.length;i+=3){
+      const a=.51+.13*random()
+      shade.set([a,a,a*.95],i)
     }
-    bank.receiveShadow = bank.castShadow = true
-    scene.add(bank)
-    groups.push(bank)
+    g.setAttribute('color',new T.BufferAttribute(shade,3));core.push(g)
   }
-  return (quality: number) => {
-    for (const g of groups) g.visible = quality > 0
+  for(let i=0;i<432;i++){
+    const l=lobes[i%lobes.length],phi=i*2.39996,ny=-.08+.98*random(),rr=Math.sqrt(1-ny*ny)
+    const r=.91+.13*random()
+    center.set(l.x+Math.cos(phi)*rr*l.rx*r,l.y+ny*l.ry*r-.20,l.z+Math.sin(phi)*rr*l.rz*r)
+    normal.set(Math.cos(phi)*rr,ny+.28,Math.sin(phi)*rr).normalize()
+    horizontal.set(-Math.sin(phi),0,Math.cos(phi))
+    const vertical=new T.Vector3().crossVectors(horizontal,normal).normalize()
+    const yaw=random()*6.283, h=horizontal.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(vertical,Math.sin(yaw))
+    const a=normal.clone().cross(h).normalize()
+    const length=.11+.095*random(),width=length*(.7+.39*random())
+    const from=p.length/3
+    const shade=.68+.25*Math.max(0,ny)+.16*random()
+    for(const [x,y] of [...shape,[0,.03]]){
+      v.copy(center).addScaledVector(h,x*width).addScaledVector(a,y*length)
+      v.addScaledVector(normal,x===0&&y===.03?.024:0)
+      p.push(v.x,v.y,v.z);uv.push(x+.5,y+.5)
+      color.setRGB(shade,shade,shade*.94)
+      colors.push(color.r,color.g,color.b)
+    }
+    for(let j=0;j<6;j++)idx.push(from+j,from+(j+1)%6,from+6)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setIndex(idx);g.computeVertexNormals()
+  return mergeGeometries([g.toNonIndexed(),...core])
+}
+export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
+  const geometry = groveGeometry(), detailed=shrubLeaves()
+  const leafMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91})
+  const { sets, colors } = shrubLayout()
+  const temp = new T.Object3D(), tint = new T.Color()
+  const cells=new Map<string,number[][]>()
+  for(const entries of sets.values()) for(const sample of entries){
+    const key=[Math.floor(sample[0]/26),Math.floor(sample[2]/26)].join('/')
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key)!.push(sample)
+  }
+  const groups: {far:T.InstancedMesh,near:T.InstancedMesh}[]=[]
+  for (const entries of cells.values()) {
+    const far=new T.InstancedMesh(geometry,material,entries.length)
+    const near=new T.InstancedMesh(detailed,leafMaterial,entries.length)
+    for (const [i, [x,y,z,w,h,d,c,a]] of entries.entries()) {
+      temp.position.set(x,y,z);temp.rotation.y=a;temp.scale.set(w,h,d);temp.updateMatrix()
+      tint.set(colors[c])
+      for(const mesh of [far,near]){
+        mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,tint)
+      }
+    }
+    for(const mesh of [far,near]){
+      mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
+      scene.add(mesh)
+    }
+    far.castShadow=true
+    near.visible=false
+    groups.push({far,near})
+  }
+  scene.userData.shrubCells=groups.length
+  return (quality:number,eye:T.Vector3) => {
+    for(const {far,near} of groups){
+      const distance=far.boundingSphere!.distanceToPoint(eye)
+      near.visible=quality>0 && distance<[0,17,29][quality] && eye.y<18
+      far.visible=!near.visible && distance<[115,330,680][quality]
+    }
   }
 }

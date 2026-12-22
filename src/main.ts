@@ -69,6 +69,7 @@ if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
 canvas.dataset.lawnGeometry = JSON.stringify(scene.userData.lawnGeometry)
 canvas.dataset.groundEdges=JSON.stringify(scene.userData.groundEdges)
+canvas.dataset.campusPolish=JSON.stringify({crownCells:scene.userData.crownCells,shrubCells:scene.userData.shrubCells,seasonLeaves:scene.userData.seasonLeaves})
 const picture = film(renderer, scene, camera, world.pavement)
 backdrop(scene)
 const audio = new Footsteps()
@@ -478,10 +479,10 @@ function map() {
     c.fillStyle = color
     c.fillRect(x - w / 2, z - d / 2, w, d)
   }
-  rect(-70, 0, 500, 520, '#b5cb96')
+  rect(-70, 0, 500, 520, '#c8d7bc')
   for (const s of [-1, 1]) {
-    rect(0, 131 * s, 150, 223, '#f5e6ce')
-    rect(-78, s * 18, 404, 14, '#f5e6ce')
+    rect(0, 131 * s, 150, 223, '#eee5d3')
+    rect(-78, s * 18, 404, 14, '#eee5d3')
     rect(0, s * 21.6, 45, 10.6, '#53738a')
     rect(0, s * 21.6, 35, 3, '#eceee8')
     for (const side of [-1, 1]) {
@@ -496,7 +497,7 @@ function map() {
       rect(link.x, sign * link.z, link.w, link.d, '#ab977c')
       for (const side of [-1, 1]) rect(link.x + side * link.w / 2, sign * link.door, 0.9, 3, '#51473e')
     }
-    for (const c of westCourts) rect(-231, sign * c.z, 52, 2 * c.half - 12, '#f5e6ce')
+    for (const c of westCourts) rect(-231, sign * c.z, 52, 2 * c.half - 12, '#eee5d3')
     if (sign > 0)
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
@@ -517,7 +518,7 @@ function map() {
     for (const sign of [-1,1]) rect(route.x, sign*20, 5, 11, route.accent)
   }
   for (const x of [0, -204]) rect(x, 0, 10, 15, '#eae2ce')
-  for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#637b8a')
+  for (const b of buildings.filter((b) => b.x < 125)) rect(b.x, b.z, b.w, b.d, '#617c8d')
   for (const h of diningHalls) rect(h.x, h.z, h.w, h.d, '#b46738')
   for (const p of passages) {
     const { inner, outer, z, d } = p
@@ -531,7 +532,7 @@ function map() {
       }
     }
   }
-  rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#f5e6ce')
+  rect(heritageGate.x, heritageGate.z, heritageGate.w, heritageGate.d, '#eee5d3')
   rect(heritageGate.x, heritageGate.z, 3, 14, '#615951')
   for (const z of [-120, -98]) rect(71, z, 6.6, 18, '#b38b61')
   for (const pool of [...pools, ...southPools]) {
@@ -564,9 +565,9 @@ function map() {
   for (const f of fields) {
     c.beginPath()
     c.roundRect(f.x - f.w / 2, f.z - f.d / 2, f.w, f.d, f.w / 2)
-    c.fillStyle = '#bb694e'
+    c.fillStyle = '#b87c68'
     c.fill()
-    rect(f.x, f.z, f.fw, f.fd, '#579163')
+    rect(f.x, f.z, f.fw, f.fd, '#72986a')
   }
   for (const p of courts) rect(p.x, p.z, p.w, p.d, p.tennis ? '#3489b2' : '#c78360')
   rect(training.x,training.z,training.w,training.d,'#359261')
@@ -574,9 +575,19 @@ function map() {
   for (const z of [-53,-114]) rect(training.x,z,6,11,'#dbba7b')
   chart.append(plan)
   body.append(chart)
+  const destinations=document.createElement('section')
+  destinations.className='mapDestinations'
+  const caption=document.createElement('div')
+  caption.className='mapTitle'
+  caption.innerHTML='<strong>校园漫游路线</strong><span>选择一处，即刻抵达</span>'
+  const search=document.createElement('input')
+  search.type='search';search.placeholder='搜索地点或同学';search.setAttribute('aria-label','搜索校园地点')
+  search.className='mapSearch'
   const list = document.createElement('div')
   list.className = 'sites'
-  body.append(list)
+  const empty=document.createElement('p');empty.className='mapEmpty';empty.textContent='没有匹配地点';empty.hidden=true
+  destinations.append(caption,search,list,empty)
+  body.append(destinations)
   function place(node: HTMLElement, x: number, z: number) {
     node.style.left = (x + 320) / 5 + '%'
     node.style.top = (z + 260) / 5.2 + '%'
@@ -612,6 +623,7 @@ function map() {
     北区广场: [3, -46],
     南区广场: [3, 46],
   }
+  const destinationsByName:{button:HTMLButtonElement,dot:HTMLButtonElement,name:string}[]=[]
   landmarks.forEach((site, i) => {
     const go = () => {
       teleport(i)
@@ -631,7 +643,22 @@ function map() {
     c.lineTo(x, z)
     c.stroke()
     place(dot, x, z)
+    destinationsByName.push({button:b,dot,name:site.name})
   })
+  search.addEventListener('input',()=>{
+    let found=0
+    for(const item of destinationsByName){
+      const match=item.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
+      item.button.hidden=!match
+      item.dot.classList.toggle('mutedMarker',!match)
+      if(match)found++
+    }
+    empty.hidden=found>0
+  })
+  const legend=document.createElement('div')
+  legend.className='mapCompass'
+  legend.innerHTML='<span>↑ N</span><small>北区</small><small>南区</small>'
+  chart.append(legend)
   const pin = document.createElement('b')
   place(pin, player.x, player.z)
   const buddy = document.createElement('b')
@@ -647,6 +674,7 @@ function map() {
   }
   const p = document.createElement('p')
   p.textContent = '蓝点是你，金点是倪文一，空心圈是同行目的地。传送会结束本次同行。'
+  p.className='mapLegend'
   body.append(p)
   button(
     '俯瞰两校区',
@@ -1130,14 +1158,13 @@ function view(dt: number) {
     const offset=portrait?0:.14*camera.aspect
     camera.lookAt(mate.x+z*offset,mate.y+(portrait?1.24:1.53),mate.z-x*offset)
   } else if (home) {
-    camera.fov = portrait ? 63 : 50
-    camera.position.set(portrait ? 2.6 : 0.87, 1.46, portrait ? -28.75 : -27.95)
-    camera.rotation.set(
-      0.082 + (reduced ? 0 : Math.sin(clock * 0.27) * 0.006),
-      portrait ? Math.atan(camera.aspect * 0.35) : 0.084,
-      0,
-      'YXZ',
-    )
+    // A calm, asymmetric establishing shot: the campus itself is the cover,
+    // not the player's back. The two classmates remain visible at the stone.
+    hero.root.visible=hero.shadow.visible=false
+    camera.fov = portrait ? 64 : 49
+    camera.position.set(portrait ? -1.6 : -6.5, 1.76, portrait ? -28.5 : -30.3)
+    camera.lookAt(portrait ? -.6 : -7.4, 3.15, -56)
+    if(!reduced)camera.rotateY(Math.sin(clock*.24)*.006)
   } else {
     const third = prefs.third && !p.fly
     camera.fov = prefs.fov
