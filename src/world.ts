@@ -35,7 +35,7 @@ import {
   spineRoad,
   northRoads, campusRoads, onCampusRoad, rearBank, fenceTrees, fieldRise, terrace, onTerrace, inWestGarden,
   groundLevel, gradeX, gradeZ, westRise, westAisles, northDeck, eastEntries, southEntries, entryWidth, fieldVerge,
-  northFieldAccessAt, northFieldAccesses, northDeckPieces, fieldAccessRect, fieldStairTreads, trackRailSegments,
+  northApronTrees, northFieldAccessAt, northFieldAccesses, northDeckPieces, fieldAccessRect, fieldStairTreads, trackRailSegments,
   southFoot,
   southTrees,
   northPassage,
@@ -1722,7 +1722,7 @@ export function campus(scene: T.Scene, editable = false) {
   const edgeStone = mat('#c2bcae',null,{roughness:.88,bumpMap:grainBump,bumpScale:.014})
   const stairStone = mat('#c5c4bd',null,{roughness:.84,bumpMap:grainBump,bumpScale:.009})
   // Retain the deck with a full stone sidewall and a thin EPDM wearing
-  // course. Two inset flights subdivide only the north apron, not the oval.
+  // course. The basketball apron stays continuous up to the gym street.
   section='北区运动场高台'
   for(const b of northDeckPieces()){
     const x=(b.l+b.r)/2,z=(b.n+b.s)/2,w=b.r-b.l,d=b.s-b.n
@@ -1764,7 +1764,9 @@ export function campus(scene: T.Scene, editable = false) {
     const axisX=side==='east'||side==='west'
     const start=axisX?deck.n:deck.l,end=axisX?deck.s:deck.r
     const group=northFieldAccesses.filter(a=>a.side===side)
-    const edge=group[0].edge,dir=group[0].dir
+    // Even a side with no flights has a retaining face and a continuous coping.
+    const edge=side==='east'?deck.r:side==='west'?deck.l:side==='south'?deck.s:deck.n
+    const dir=side==='east'||side==='south'?-1:1
     let from=start
     function cap(a:number,b:number){
       if(b-a<.015)return
@@ -2791,11 +2793,11 @@ export function campus(scene: T.Scene, editable = false) {
   // with a cylindrical shell. A component holds local metres for one bole,
   // independent of campus grade and the eventual spatial batch translation.
   const whitewashedBark=mat('#684936')
-  function tree(x: number, z: number, h: number, autumn: boolean) {
+  function tree(x: number, z: number, h: number, autumn: boolean, paved=false) {
     if (!treeClear(x, z)) return
     section = '绿化'
     const bark = '#684936'
-    roots.push({x,z,y:baseY})
+    roots.push(paved ? {x,z,y:baseY,paved} : {x,z,y:baseY})
     const bole=plantGeometry('Trunk')
     const trunk=bole?bole.clone().rotateY(x*.22+z*.19).scale(h*.032,h*.78,h*.032):broadleafTrunk(h)
     const ring=!!((z < 0 && z > -124 && Math.abs(x) < 69) || fieldVerge(x,z))
@@ -3132,6 +3134,8 @@ export function campus(scene: T.Scene, editable = false) {
       atGrade(tx, tz, () => tree(tx, tz, height, !rear && k % 6 === 2))
     }
   }
+  // Plant last: avoid perturbing the deterministic planting of the rest of campus.
+  for (const {x,z,h} of northApronTrees) atGrade(x,z,()=>tree(x,z,h,false,true))
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
