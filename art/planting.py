@@ -102,35 +102,64 @@ for variant in range(2):
               ('344927','607340','a1aa64') if i%3==0 else ('334d29','607e3b','8da84f'),-.52)
     finish('Grass'+str(variant),1.5+variant*.35,True,True)
 
-# Nested lawn LODs. The 10x10 base remains in both meshes; a second jittered
-# layer fills the conspicuous gaps at eye level. Narrow curved ribbons with
-# self-darkened roots are opaque geometry, not alpha cards.
+# Swards, not a field of isolated spikes. The middle LOD is literally the
+# first 100 blades. In the close ring 55 staggered crowns each carry a little
+# fan of broad outer blades and slimmer upright shoots. 320 blades but still
+# only 400 triangles in total; opaque silhouettes work without alpha overdraw.
 for variant in range(2):
     for close in [False, True]:
         rng = Random(671 + variant)
-        for j in range(240 if close else 100):
-            a = rng.uniform(0, tau)
-            k, cols, rows = (j, 10, 10) if j < 100 else (j-100, 14, 10)
-            x = ((k % cols + rng.uniform(.06,.94))/cols-.5)*.637
-            y = ((k // cols + rng.uniform(.06,.94))/rows-.5)*.637
-            h = (.043+.115*rng.random()**1.7) * (1+.12*variant)
-            bend = rng.uniform(.014,.067)
-            width = rng.uniform(.0035,.0088) * (1 if close else 1.15)
-            dx,dy = cos(a),sin(a)
-            base, mid, tip = rng.choice([
-                ('34482a','658045','809854'),('3b4c2b','73874a','92a063'),
-                ('34492a','5d773e','849452'),('3b502c','6b844d','89a367'),
-                ('414d2d','778249','9aa36b'),('3b4b2d','657a42','8f9a5c')])
-            a0=point(x+dy*width,y-dx*width,0,base)
-            a1=point(x-dy*width,y+dx*width,0,base)
-            end=point(x+dx*bend,y+dy*bend,h,tip)
-            if close and j%3 == 0:
-                b0=point(x+dx*bend*.28+dy*width*.85,y+dy*bend*.28-dx*width*.85,h*.58,mid)
-                b1=point(x+dx*bend*.28-dy*width*.65,y+dy*bend*.28+dx*width*.65,h*.64,mid)
-                face(a0,a1,b0);face(a1,b1,b0);face(b0,b1,end)
-            else:
-                face(a0,a1,end)
+        palettes = [
+            ('293d27','597342','819952'),('34432c','78864e','9d9f64'),
+            ('283d28','597744','81965a'),('30472c','688348','93a458'),
+            ('3d4930','7a8051','a2a36b'),('2d442e','5d7951','83a26b')]
+        def tiller(x,y,angle,h,width,bend,folded):
+            dx,dy=cos(angle),sin(angle)
+            shade=palettes[rng.randrange(len(palettes))]
+            a=point(x+dy*width,y-dx*width,0,shade[0])
+            b=point(x-dy*width,y+dx*width,0,shade[0])
+            sweep=.22*sin(3*angle)
+            tip=point(x+(dx+dy*sweep)*bend,y+(dy-dx*sweep)*bend,h,shade[2])
+            if folded:
+                # Lateral twist: the blade tip curls sideways from its midrib.
+                shoulder=width*.78
+                m=point(x+dx*bend*.24+dy*shoulder,y+dy*bend*.24-dx*shoulder,h*.63,shade[1])
+                n=point(x+dx*bend*.27-dy*shoulder,y+dy*bend*.27+dx*shoulder,h*.70,shade[2])
+                face(a,b,m);face(b,n,m);face(m,n,tip)
+            else: face(a,b,tip)
+        for j in range(100):
+            x=((j%10+rng.uniform(.02,.98))/10-.5)*.62
+            y=((j//10+rng.uniform(.02,.98))/10-.5)*.62
+            angle=rng.uniform(0,tau)
+            tiller(x,y,angle,rng.uniform(.047,.142)*(1+.13*variant),
+                   rng.uniform(.006,.012),rng.uniform(.014,.047),False)
+        if close:
+            for j in range(55):
+                x=((j%11+rng.uniform(.13,.87))/11-.5)*.617
+                y=((j//11+rng.uniform(.13,.87))/5-.5)*.617
+                base=rng.uniform(0,tau)
+                for i in range(4):
+                    angle=base+i*2.4+rng.uniform(-.2,.2)
+                    tiller(x+.008*cos(angle),y+.008*sin(angle),angle,
+                           (.087 if i==0 else rng.uniform(.038,.091)) + rng.uniform(0,.041),
+                           rng.uniform(.0035,.0083),rng.uniform(.016,.055), i==0 and j<40)
         finish(('Lawn' if close else 'LawnMid')+str(variant),5.7+variant*.76+(0 if close else .38),True,True)
+
+# Fluted, lightly off-axis bole. The existing white-painted foot and collision
+# envelope are kept by the runtime. Baked on all trees in the shared bark batch.
+rings=[]
+for j,(z,rad) in enumerate([(0,1.0),(.30,.82),(.70,.61),(1,.41)]):
+    ring=[]
+    for i in range(7):
+        a=i*tau/7 + .12*j
+        r=rad*(1+.13*cos(3*a+j*.25)+.07*sin(5*a))
+        ring.append(point(r*cos(a)+.22*z*z,r*sin(a)-.14*z,z,uv=(i/7,z)))
+    rings.append(ring)
+for low,high in zip(rings,rings[1:]):
+    for i in range(7):
+        j=(i+1)%7;face(low[i],low[j],high[j],high[i])
+face(*rings[-1])
+finish('Trunk',10,False)
 
 # Arched, intersecting sprays: the game supplies its alpha-cutout foliage
 # atlas. The UVs and asymmetrical surfaces come from this Blender asset.
@@ -151,13 +180,33 @@ for variant in range(2):
                 q=.30 - .35*p*p - .27*z*z + .11*sin(3*u+5*v+i)
                 p,z=p*cos(roll)-z*sin(roll),p*sin(roll)+z*cos(roll)
                 q,z=q*cos(tilt)-z*sin(tilt),q*sin(tilt)+z*cos(tilt)
-                q+=.17
+                # Drooping outer leaders interrupt the old symmetric card fan.
+                z*=.93
+                z-=.115*p*p + .07*(1-v)*(1+sin(a+variant))
+                p+=.085*(1-v)*sin(a*2)
+                q+=.16+.11*cos(a+variant)
                 grid.append(point(p*cos(a)-q*sin(a),p*sin(a)+q*cos(a),z+.14*sin(i*2),uv=(u,v)))
         for j in range(2):
             for k in range(2):
                 t=j*3+k
                 face(grid[t],grid[t+1],grid[t+4],grid[t+3])
     finish('Crown'+str(variant),3+variant*2.8,False,True)
+
+# Distant silhouette keeps the three outermost whorls, with a bent ridge
+# instead of the full 3x3 crown grids (12 triangles versus 48).
+for variant in range(2):
+    for i in range(3):
+        a=i*tau/3+.32*variant
+        grid=[]
+        for row in range(2):
+            for col in range(3):
+                u=col/2;v=row
+                x=(2*u-1)*(.91+.12*sin(a+variant));z=(2*v-1)*(.92+.09*cos(a))
+                q=.28-.33*x*x + .24*z*sin(a+.4)
+                grid.append(point(x*cos(a)-q*sin(a),x*sin(a)+q*cos(a),
+                    z-.13*x*x+.13*sin(a),uv=(u,v)))
+        face(grid[0],grid[1],grid[4],grid[3]);face(grid[1],grid[2],grid[5],grid[4])
+    finish('CrownFar'+str(variant),13+variant*2.8,False,True)
 
 # Low ochre cast concrete with real chamfers and a lighter aggregate cap.
 # Along X in Blender and in glTF; the runtime fits lengths to actual ground edges.

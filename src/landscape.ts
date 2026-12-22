@@ -36,25 +36,37 @@ export function groveMaterial() {
   const c = canvas.getContext('2d')!
   let seed = 917
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  // Lobes, then individual sprays. Lighten the upper envelope and leave
-  // negative space around the edges so the skyline doesn't look spherical.
-  const lobes = Array.from({ length: 132 }, (_, i) => {
-    const theta = i * 2.39996
-    const r = Math.sqrt(rand()) * 152
-    return [192 + Math.cos(theta) * r, 190 + Math.sin(theta) * r, 12 + rand() * 28, rand()]
-  }).sort((a, b) => b[1] - a[1])
-  for (const [x, y, r, f] of lobes) {
-    for (let j = 0; j < 119; j++) {
-      const a = rand() * 6.28,
-        t = r * Math.sqrt(rand())
-      const k = Math.min(
-        255,
-        Math.round(82 + f * 49 + rand() * 61 + (384 - y) * 0.26 - Math.sin(a) * t * 0.8),
-      )
-      c.fillStyle = 'rgb(' + k + ',' + k + ',' + k + ')'
-      c.beginPath()
-      c.ellipse(x + t * Math.cos(a), y + t * Math.sin(a), 2 + rand() * 5.5, 1.3 + rand() * 3.4, a, 0, 6.29)
-      c.fill()
+  // A forked shoot, not a filled disc. Light between adjacent sprays is as
+  // important as the lobed outline; it breaks up intersecting planes close
+  // to the street and leaves individually readable leaves in the hedges.
+  function leaflet(x:number,y:number,a:number,l:number,w:number,shade:number){
+    const dx=Math.cos(a),dy=Math.sin(a),s=shade|0
+    c.fillStyle='rgb('+s+','+Math.min(255,s+3)+','+Math.max(0,s-8)+')'
+    c.beginPath();c.moveTo(x,y)
+    c.quadraticCurveTo(x+dx*l*.37-dy*w,y+dy*l*.37+dx*w,x+dx*l,y+dy*l)
+    c.quadraticCurveTo(x+dx*l*.55+dy*w*.82,y+dy*l*.55-dx*w*.82,x,y);c.fill()
+  }
+  for(let j=0;j<28;j++){
+    const a=j*2.39996+.17*rand(), len=107+rand()*61, bend=(rand()-.5)*.81
+    const originX=190+(rand()-.5)*49,originY=196+(rand()-.5)*43
+    const at=(t:number)=>[originX+Math.cos(a+bend*t)*len*t,originY+Math.sin(a+bend*t)*len*t]
+    let tail=at(0)
+    for(let k=1;k<=10;k++){
+      const t=k/10, head=at(t)
+      c.strokeStyle='rgb(137,134,122)';c.lineWidth=2.4-1.45*t
+      c.beginPath();c.moveTo(tail[0],tail[1]);c.lineTo(head[0],head[1]);c.stroke()
+      for(const side of [-1,1]){
+        const heading=a+bend*t+side*(.49+.40*rand()), reach=(15+rand()*20)*(1-t*.30)
+        const tipX=head[0]+Math.cos(heading)*reach,tipY=head[1]+Math.sin(heading)*reach
+        c.lineWidth=1.15;c.beginPath();c.moveTo(head[0],head[1]);c.lineTo(tipX,tipY);c.stroke()
+        const sun=(216-head[1])*.12+12*Math.cos(heading)
+        for(let i=1;i<=4;i++)for(const hand of [-1,1]){
+          const f=(i-.6+rand()*.25)/4,theta=heading+hand*(.42+rand()*.51)
+          leaflet(head[0]+(tipX-head[0])*f,head[1]+(tipY-head[1])*f,theta,
+            7+rand()*9,2.0+rand()*2.6,Math.min(252,151+sun+rand()*75))
+        }
+      }
+      tail=head
     }
   }
   const map = new T.CanvasTexture(canvas)
@@ -68,7 +80,14 @@ export function groveMaterial() {
     shadowSide: T.FrontSide,
   })
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
+    shader.vertexShader='varying vec3 vGroveRadial;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+        vec3 radial=position;
+        #ifdef USE_INSTANCING
+          radial=mat3(instanceMatrix)*radial;
+        #endif
+        vGroveRadial=mat3(viewMatrix)*normalize(normalize(radial+vec3(0.,.001,0.))+vec3(0.,.62,0.));`)
+    shader.fragmentShader = 'varying vec3 vGroveRadial;\n'+shader.fragmentShader
       .replace(
         '#include <alphatest_fragment>',
         `#include <alphatest_fragment>
@@ -80,9 +99,11 @@ export function groveMaterial() {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
       vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
-      vec2 xy=vMapUv*2.-1.;
+
       float blade=texture2D(map,vMapUv).g;
-      normal=normalize(up*.77+normal*.24+vec3(xy*.77,blade-.46));
+      // Shade the whole clump, not each plane as a separate mirror. A little
+      // upward wrap simulates skylight on the backs of the thin leaves.
+      normal=normalize(up*.49+vGroveRadial*.68+normal*.095);
       diffuseColor.rgb*=mix(vec3(.72,.88,.91),vec3(1.12,1.05,.87),blade);`,
       )
   }

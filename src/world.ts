@@ -38,7 +38,7 @@ import {
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { groveGeometry, groveMaterial, planting } from './landscape.ts'
-import { flowerGeometry, plantGeometry, windInLeaves } from './planting.ts'
+import { crownCells, flowerGeometry, plantGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
 import { buildSiteworks } from './siteworks.ts'
 import { cutOpenings, nearOpening } from './crossings.ts'
@@ -2689,16 +2689,18 @@ export function campus(scene: T.Scene, editable = false) {
         tone = 205 + Math.floor(rand() * 50)
       c.fillStyle = `rgb(${tone},${tone},${tone})`
       c.beginPath()
-      c.ellipse(
-        128 + Math.cos(a) * r,
-        128 + Math.sin(a) * r,
-        3.5 + rand() * 8.1,
-        1.9 + rand() * 4.1,
-        a + rand(),
-        0,
-        Math.PI * 2,
-      )
+      const x=128+Math.cos(a)*r, y=128+Math.sin(a)*r
+      const length=3.5+rand()*8.1, width=1.9+rand()*4.1, heading=a+rand()
+      c.save(); c.translate(x,y); c.rotate(heading)
+      c.moveTo(-length,0)
+      c.quadraticCurveTo(-length*.2,-width*1.56,length,.6)
+      c.quadraticCurveTo(length*.2,width*1.28,-length,0)
+      c.closePath()
       c.fill()
+      c.fillStyle=`rgb(${tone*.83},${tone*.87},${tone*.81})`
+      c.beginPath();c.moveTo(-length,0);c.lineTo(length,.6)
+      c.quadraticCurveTo(length*.2,width*1.28,-length,0);c.fill()
+      c.restore()
     }
   })
   const leafMat = mat('#ffffff', stencil, { roughness: 0.88, metalness: 0 })
@@ -2760,7 +2762,9 @@ export function campus(scene: T.Scene, editable = false) {
     section = '绿化'
     const bark = '#684936'
     roots.push({x,z,y:baseY})
-    pole(bark, x, 0, z, h * 0.032, h * 0.78, h * 0.013)
+    const bole=plantGeometry('Trunk')
+    if(bole) part(bole.clone().rotateY(x*.22+z*.19).scale(h*.032,h*.78,h*.032),bark,x,0,z)
+    else pole(bark, x, 0, z, h * 0.032, h * 0.78, h * 0.013)
     pole('#dfdcd1', x, 0, z, h * 0.033, 1.04, h * 0.029)
     if (z < 0 && z > -124 && Math.abs(x) < 69) pole('#8e2320', x, 1.038, z, h * 0.0293, 0.13, h * 0.029)
     block(x, z, h * 0.073, h * 0.073, h * 0.77)
@@ -3054,6 +3058,11 @@ export function campus(scene: T.Scene, editable = false) {
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
+  const groves:Array<(eye:T.Vector3,quality:number)=>void>=[]
+  if(!editable) for(const [i,source] of [crowns,variedCrowns].entries()){
+    const distant=plantGeometry('CrownFar'+i)
+    if(source && distant && source.count) groves.push(crownCells(source,distant,scene))
+  }
   scene.userData.blenderPlanting = greenery
   treeWells(scene, roots)
   if (!editable) {
@@ -3203,6 +3212,7 @@ export function campus(scene: T.Scene, editable = false) {
   const gateSteps = new Map<T.Group, number>()
   function animate(t: number, eye: T.Vector3) {
     let shadowChanged = false
+    for(const select of groves) select(eye,detail.value)
     const altitude = eye.y
     // Open before either a first-person or trailing camera reaches the track.
     for (const { foldingGate } of gates) {
