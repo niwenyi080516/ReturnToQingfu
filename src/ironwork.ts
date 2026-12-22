@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { groundLevel, sideGrade, rearBank } from './layout.ts'
+import { groundLevel, sideGrade, rearBank, roadsideFenceZ, frontFenceSpans, roseWalk, northRearGate } from './layout.ts'
 import type { Block } from './motion.ts'
 
 const V = T.Vector3
@@ -150,7 +150,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     name: '攀援红蔷薇', vertexColors: true, side: T.DoubleSide, roughness: 0.66,
   })
   const boundaries: T.BufferGeometry[] = []
-  function span(from: number, to: number, axis: number, alongX: boolean, roadside = false, sloping = false) {
+  function span(from: number, to: number, axis: number, alongX: boolean, roadside = false, sloping = false, terminal = roadside) {
     const count = Math.max(sloping ? 6 : 1, Math.round((to - from) / bay)), stride = (to - from) / count
     const point = (u: number) => new V(alongX ? u : axis, 0, alongX ? axis : u)
     const yaw = alongX ? 0 : -Math.PI / 2
@@ -162,7 +162,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
       if (sloping) {
         boundaries.push(tint(new T.BoxGeometry(stride, 0.38, 0.31).translate(p.x, y - 0.22, p.z), '#92897c'))
       } else if (i > 0 && i < count - 1 &&
-        (roadside ? (i % 7 < 3 || Math.abs(p.x + 56) < 1.65) : i % 9 === 3)) {
+        (roadside ? (i % 7 < 3 || Math.abs(p.x - roseWalk.x) < 1.65) : i % 9 === 3)) {
         const slot = (i + count) % 3
         roses[slot].push(m.clone().multiply(new T.Matrix4().makeRotationY((i + slot) % 2 ? Math.PI : 0)))
       }
@@ -172,15 +172,23 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     blocks.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
       w: alongX ? to - from : 0.39, d: alongX ? 0.39 : to - from,
       bottom: Math.min(lo, hi) - 0.1, top: Math.max(lo, hi) + 2.4 })
-    if (roadside) boundaries.push(
-      tint(new T.BoxGeometry(.5,2.52,.5).translate(b.x,hi+1.26,b.z),'#a93620'),
-      tint(new T.BoxGeometry(.62,.1,.62).translate(b.x,hi+2.57,b.z),'#a5a6a5'))
+    if (terminal) {
+      // The first post belongs to the instanced bay. Add the final post and
+      // account for both end posts' full thickness in the pedestrian collision.
+      boundaries.push(
+        tint(new T.BoxGeometry(.5,2.52,.5).translate(b.x,hi+1.26,b.z),'#a93620'),
+        tint(new T.BoxGeometry(.62,.1,.62).translate(b.x,hi+2.57,b.z),'#a5a6a5'))
+      blocks.push(
+        {x:a.x,z:a.z,w:.5*stride/bay,d:.5,bottom:lo-.1,top:lo+2.62},
+        {x:b.x,z:b.z,w:.5,d:.5,bottom:hi-.1,top:hi+2.62})
+    }
   }
   for (const s of [-1, 1]) {
-    for (const [a, b] of [[-282, -211], [-197, -40], [40, 128]]) span(a, b, s * 9.7, true, true)
-    for (const x of [-282, 128]) span(s < 0 ? -248 : 9.7, s < 0 ? -9.7 : 248, x, false)
+    for (const [a, b] of frontFenceSpans(s)) span(a, b, s * roadsideFenceZ, true, true)
+    for (const x of [-282, 128]) span(s < 0 ? -248 : roadsideFenceZ, s < 0 ? -roadsideFenceZ : 248, x, false)
   }
-  span(-282, 128, -248, true)
+  span(-282,northRearGate.left,northRearGate.z,true,false,false,true)
+  span(northRearGate.right,128,northRearGate.z,true,false,false,true)
   const { inner, east } = sideGrade
   const breaks = [-282, -rearBank.outer, -inner, inner, east, 128]
   for (let i = 1; i < breaks.length; i++)

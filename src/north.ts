@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, yellowPaths, southPassage, southCourt, southMouth, southFoot } from './layout.ts'
+import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, yellowPaths, southPassage, southCourt, southMouth, southFoot, mainGate } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
 import type { TreeSite } from './orchard.ts'
 import { carveStatue } from './sage.ts'
@@ -686,10 +686,11 @@ export function northCampus({
     }
   }
   function gateLights(sign: number) {
-    const z = sign * 12.6
+    const z = sign * mainGate.lampZ
     for (const s of [-1, 1]) {
-      // Petal-shaped brass light standards and flower boxes at the main gate.
-      const x = s * 12.6
+      // Retain a forecourt light, but keep its base behind the curb.
+      const x = s * mainGate.lampX
+      lamps.push([x,z])
       part(new T.CylinderGeometry(0.096, 0.17, 7.3, 12), '#c19239', x, 3.65, z)
       block(x, z, 0.28, 0.28, 7.4)
       for (let k = 0; k < 7; k++) {
@@ -705,10 +706,12 @@ export function northCampus({
           z + dz,
         )
       }
-      for (let j = 0; j < 5; j++) {
-        box('#a74b23', s * 10.3, 0.24, sign * (11.5 + 1.3 * j), 0.68, 0.48, 1.25, true)
+      // The flower boxes flank the inner approach, beyond the rear piers.
+      for (let j = 0; j < mainGate.planterCount; j++) {
+        const px = s * mainGate.planterX, pz = sign * (mainGate.planterZ + mainGate.planterStride * j)
+        box('#a74b23', px, 0.24, pz, 0.68, 0.48, 1.25, true)
         for (let k = -2; k <= 2; k++)
-          part(new T.IcosahedronGeometry(0.22, 1), '#b93828', s * 10.3, 0.52, sign * (11.5 + j * 1.3) + k * 0.245)
+          part(new T.IcosahedronGeometry(0.22, 1), '#b93828', px, 0.52, pz + k * 0.245)
       }
     }
   }

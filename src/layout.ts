@@ -2,7 +2,44 @@ import { eastStreet, eastShift, garages, inside, onNewPaving, parking, onCourtDr
 // Local metres. The median is z = 0. The street runs about 8.5° north of east.
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 import { crossings, mouth, passageAt } from './crossings.ts'
-export const limits = { left: -279, right: 125, north: -245, south: 245 }
+export const limits = { left: -279, right: 125, north: -251.6, south: 245 }
+// Shared roadside datum, mirrored at the median. Move the complete gate rather
+// than skewing a roof, a pier, or its collision footprint independently.
+export const roadsideFenceZ = 9.7
+export const mainGate = {
+  sourceWallZ: 14.24,
+  wallX: 46.5, wallWidth: 18.8, wallDepth: .49,
+  // Seat the brick end post 0.05 m into the masonry (no visible seam or gap).
+  fenceJoinX: 56.10,
+  lampX: 12.6, lampZ: 10.8,
+  planterX: 10.3, planterZ: 22.2, planterStride: 1.3, planterCount: 5,
+  markingFront: 9.2, markingBack: 14.65, markingHalfWidth: 3,
+}
+export function entranceZ(sign: number, northPlanZ: number) {
+  return -sign * (northPlanZ + mainGate.sourceWallZ - roadsideFenceZ)
+}
+export const roadsideFenceSpans = [[-282, -211], [-197, -mainGate.fenceJoinX], [mainGate.fenceJoinX, 128]] as const
+// Viewed from inside the north campus toward the street (south): vehicle
+// opening is screen-left, RFID pedestrian lanes are middle, lodge screen-right.
+export const northWestGate = {
+  z:-roadsideFenceZ, westJoin:-212.15, eastJoin:-198.8,
+  boothX:-209.97, boothZ:-11.2, boothW:4.08, boothD:3,
+  readers:[-207.65,-206.35,-205.15], laneCenters:[-207,-205.75],
+  carLeft:-204.70, carRight:-199.27, carCenter:-201.985,
+  approachNorth:-19.1, approachSouth:-8.5,
+}
+export function frontFenceSpans(sign:number) {
+  return sign<0?[[ -282,northWestGate.westJoin],[northWestGate.eastJoin,-mainGate.fenceJoinX],[mainGate.fenceJoinX,128]]:roadsideFenceSpans
+}
+// The northern termination of the x=-204 internal street in the user's view.
+// A short exterior landing extends just beyond the new openable gate.
+export const northRearGate={name:'北区北侧小门',x:-204,z:-248,left:-205.6,right:-202.4,roadZ:-241.2,outerZ:-251.6,width:3.2}
+export function northWestGateClear(x:number,z:number,pad=0) {
+  return x>=northWestGate.westJoin-.25-pad&&x<=northWestGate.eastJoin+.25+pad&&z>=-16.8-pad&&z<=northWestGate.approachSouth+pad
+}
+export function rearGateClear(x:number,z:number,pad=0) {
+  return Math.abs(x-northRearGate.x)<=northRearGate.width/2+pad&&z>=northRearGate.outerZ-pad&&z<=northRearGate.roadZ+pad
+}
 export const ancientTree = { x: -69.5, z: -69 }
 // First U-court north of the west crossing. The arch faces the track.
 export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
@@ -22,7 +59,11 @@ export const courtTrees = [
   [39, -110.62],
 ]
 export const pools = [-1, 1].map((side) => ({ side, x: side * 29, z: -105, bridge: side * 35 }))
-export const flagCourt = { name: '北区升旗台', x: -195.8, z: -92, w: 6.4, d: 11.2 }
+// The original dais is replaced by a pair of trees and an open west access.
+export const oldFlagCourt = { x: -195.8, z: -92, w: 6.4, d: 11.2 }
+// 0.30 m inside the football touchline (x=-179.5), retaining the midfield axis.
+export const flagCourt = { name: '北区升旗台', x: -176, z: -92, w: 6.4, d: 11.2 }
+export const oldFlagTrees = [{x:-196.2,z:-96.7},{x:-196.2,z:-87.3}]
 // Separate tree pits inside the south plaza. Leave the gate apron open.
 export const plazaTrees = [
   [27, 38], [34, 38], [41, 38], [48, 38],
@@ -63,7 +104,7 @@ export const landmarks = [
   { name: '北区后院', x: 0, z: -162, heading: 0 },
   { name: '南梁古树', x: -68, z: -59, heading: -0.15 },
   { name: '北区网球场', x: -101, z: -56, heading: 0 },
-  { name: flagCourt.name, x: -175, z: flagCourt.z, heading: -Math.PI / 2 },
+  { name: flagCourt.name, x: flagCourt.x + flagCourt.w/2 + 2.2, z: flagCourt.z, heading: -Math.PI / 2 },
   { name: '北区拱廊', x: 0, z: -66, heading: 0 },
   { name: heritageGate.name, x: heritageGate.x + 14, z: heritageGate.z, heading: -Math.PI / 2 },
   { name: '孔子像', x: 4.6, z: -95, heading: -0.431 },
@@ -156,6 +197,8 @@ export const northRoads = [
   { l: 76, r: 82, n: -234.8, s: -14 },
   { l: -74, r: 76, n: -164.8, s: -158.2 },
   { l: -78, r: -74, n: -234.8, s: -13.3 },
+  // The independently split vehicle apron adjoins, rather than overlaps, the old road.
+  { l: -200.6, r: -199.2, n: -13.3, s: -8.5 },
 ]
 export const southRoads = [
   { l: -276.2, r: 82, n: 238.2, s: 244.2 },
@@ -168,16 +211,45 @@ export const southRoads = [
   { l: -74, r: 76, n: 154.2, s: 159.8 },
 ]
 export const campusRoads = [...northRoads, ...southRoads]
-export const fieldRise = .9
+// A single 1.54 m sports platform. The two requested east stairs align
+// with the clear space between sand pit / parallel bars and the tennis boundary.
+export const fieldRise = 1.54
 export const highRoad = .72
+export const gymRoadExtra = .54
 export const northDeck = {l:-191.5, r:-81.5, n:-158.2, s:-26}
-export const eastEntries = [-143, -118, -92, -62, -36]
+export const eastEntries = [-143, -121.1, -85.25, -62, -36] // keep the photographed entry; restore the adjacent verge
 export const southEntries = [-179, -151, -122, -96]
-export const entryWidth = 3.2
+export const westEntries = [-135, -92, -52]
+export const northEntries = [-112.5,-85.5]
+export const entryWidth = 3.6
+export type FieldSide = 'east'|'south'|'west'|'north'
+export type FieldAccess = {side:FieldSide; center:number; width:number; axisX:boolean; dir:number;
+  edge:number; road:number; foot:number; crest:number; steps:number; tread:number; low:number; rise:number}
+type DeckRect = {l:number;r:number;n:number;s:number}
+// Keep the west-side low edge rail where it does not cross a stair, and
+// remove only the east low rail between the north oval and ball courts.
+export function trackRailSegments(f:typeof fields[number]) {
+  const out:{x:number;lo:number;hi:number}[]=[]
+  for(const side of [-1,1]){
+    if((f.z<0&&side>0)||(f.z>0&&side<0))continue
+    const x=f.x+side*(f.w/2+1)
+    for(const offset of [-.27,.27]){
+      const center=f.z+f.d*offset,half=f.d*.09
+      let spans=[[center-half,center+half]]
+      if(f.z<0)for(const access of westEntries){
+        const a=access-entryWidth/2-.16,b=access+entryWidth/2+.16
+        spans=spans.flatMap(([lo,hi])=>b<=lo||a>=hi?[[lo,hi]]:[[lo,Math.min(a,hi)],[Math.max(b,lo),hi]].filter(([l,r])=>r-l>.1))
+      }
+      for(const [lo,hi] of spans)out.push({x,lo,hi})
+    }
+  }
+  return out
+}
 export function fieldVerge(x:number,z:number) {
   const {l,r,n,s} = northDeck
   if (x>r && x<-78 && z>=n && z<=s) return eastEntries.some(v=>Math.abs(z-v)<entryWidth/2) ? '石板路' : '草地'
-  if (x>=l && x<-78 && z>s && z<-19.1) return southEntries.some(v=>Math.abs(x-v)<entryWidth/2) ? '石板路' : '草地'
+  if (x>=-200.6 && x<-78 && z>s && z<-19.1) return southEntries.some(v=>Math.abs(x-v)<entryWidth/2) ? '石板路' : '草地'
+  if (x<l && x>-200.6 && z>=n && z<=s) return westEntries.some(v=>Math.abs(z-v)<entryWidth/2) ? '石板路' : '草地'
 }
 export const terrace = { l: -268.3, r: -218.8, n: -29.6, s: -17, height: 1.08 }
 export function onCampusRoad(x: number, z: number, margin = 0) {
@@ -196,9 +268,9 @@ export const fieldLinks = [
   { name: '南区广场石阶', z: 82, width: 5.4, steps: 4, rise: 0.15, start: 80.7, tread: 0.4, level: true },
 ]
 export const fieldEdge = fields[1].x + fields[1].w / 2
-export const roseWalk = { name: '临街蔷薇', x: -56, z: -12.6, heading: Math.PI }
+export const roseWalk = { name: '临街蔷薇', x: -70, z: -12.6, heading: Math.PI }
 export function clearApproach(x: number, z: number, pad: number) {
-  return (x <= spineRoad.x && x >= fieldEdge - pad &&
+  return northWestGateClear(x,z,pad)||rearGateClear(x,z,pad)||northFieldAccessAt(x,z,pad) || (x <= spineRoad.x && x >= fieldEdge - pad &&
     fieldLinks.some(l => Math.abs(z - l.z) < l.width / 2 + pad)) ||
     (Math.abs(x - flagCourt.x) <= flagCourt.w / 2 + pad && Math.abs(z - flagCourt.z) <= flagCourt.d / 2 + pad)
 }
@@ -211,15 +283,28 @@ function eased(t: number) {
   return (t-a/2) / (1-a)
 }
 // Break lines shared by the ground mesh and walkable road profile.
-export const gradeX = [-280,-269.8,-218,-209,-207.4,-200.6,-195,-194.65,-191.5,-81.5,-78,-74,-70]
-export const gradeZ = [-184,-169,-158.2,-26,-19.1,-13.3,-10.04,16.4,17,19.1,50,63,225,238.2]
+// Keep asphalt, planted banks, and physical ground on the same sampled profile.
+export const gradeX = [-280,-269.8,-218,-209,-207.4,-200.6,-199.35,-195,-194.65,-192.6,-191.5,
+  ...Array.from({length:13},(_,i)=>-190+i*8),-81.5,-78,-74,-70].sort((a,b)=>a-b)
+export const gradeZ = [-184,-169,-158.2,-156.2,-28,-26,-19.1,-13.3,-10.04,16.4,17,19.1,50,63,225,238.2,
+  ...westEntries.flatMap(z=>[z-3,z-entryWidth/2,z+entryWidth/2,z+3])].sort((a,b)=>a-b)
 const ramp = (v:number, a:number, b:number) => Math.min(1,Math.max(0,(v-a)/(b-a)))
 export function groundLevel(x: number, z: number) {
   if (z < -10.04 && z > -184 && x > -209 && x < -70) {
     // The two streets climb away from the same southeast corner.
-    const rise = Math.max(ramp(-x,78,191.5),ramp(-z,19.1,158.2))
-    return highRoad * rise * ramp(x,-209,-200.6) * ramp(x,-70,-74)
-      * ramp(z,-184,-169) * ramp(z,-10.04,-13.3)
+    const eastGrade = ramp(-z,19.1,158.2), westGrade = ramp(-x,78,191.5)
+    // At the gym the road climbs gently westward; the 54 cm extra rise
+    // eases in and out over the 122.6 m block, rather than tilting a rigid road.
+    const extra = gymRoadExtra * eased(ramp(-x,78,200.6)) * eased(eastGrade)
+    const road = (highRoad * Math.max(westGrade,eastGrade) + extra)
+      * ramp(x,-209,-200.6) * ramp(x,-70,-74) * ramp(z,-184,-169) * ramp(z,-10.04,-13.3)
+    if(x>-200.6&&x<northDeck.l&&z>northDeck.n&&z<northDeck.s){
+      const shoulders=eased((x+200.6)/1.25)*eased((northDeck.l-x)/1.1)
+      const ends=eased((z-northDeck.n)/2)*eased((northDeck.s-z)/2)
+      const paths=Math.min(...westEntries.map(v=>eased((Math.abs(z-v)-entryWidth/2)/1.2)))
+      return road+Math.max(0,Math.min(.36,fieldRise-.08-road))*shoulders*ends*paths
+    }
+    return road
   }
   if (x < -194.65 && x > -280 && z>16.4 && z<238.2) {
     // The west road climbs from the gate beside the raised building foundations.
@@ -245,7 +330,62 @@ export function walkGrade(x:number,z:number) {
   const t=(z-g.n)/(g.s-g.n)
   return (1-t)*groundLevel(x,g.n)-t*g.depth
 }
+// Shared staircase geometry, collision and map footprints. The north pair
+// is inset into the green apron to avoid extending onto the gym street.
+function makeFieldAccess(side:FieldSide,center:number):FieldAccess {
+  const axisX=side==='east'||side==='west', dir=side==='east'||side==='south'?-1:1
+  const edge=side==='east'?northDeck.r:side==='west'?northDeck.l:side==='south'?northDeck.s:northDeck.n
+  const road=side==='east'?-78:side==='west'?-200.6:side==='south'?-19.1:northDeck.n
+  const low=groundLevel(axisX?road:center,axisX?center:road)
+  const steps=Math.ceil((fieldRise-low)/.17), tread=.36, rise=(fieldRise-low)/steps
+  const foot=side==='north'?edge:edge-dir*steps*tread
+  return {side,center,width:entryWidth,axisX,dir,edge,road,foot,crest:foot+dir*steps*tread,steps,tread,low,rise}
+}
+export const northFieldAccesses:FieldAccess[]=[
+  ...eastEntries.map(z=>makeFieldAccess('east',z)), ...southEntries.map(x=>makeFieldAccess('south',x)),
+  ...westEntries.map(z=>makeFieldAccess('west',z)), ...northEntries.map(x=>makeFieldAccess('north',x)),
+]
+export function fieldAccessRect(a:FieldAccess,from=a.road,to=a.crest):DeckRect {
+  const lo=Math.min(from,to),hi=Math.max(from,to),left=a.center-a.width/2,right=a.center+a.width/2
+  return a.axisX?{l:lo,r:hi,n:left,s:right}:{l:left,r:right,n:lo,s:hi}
+}
+export function northFieldAccessAt(x:number,z:number,pad=0) {
+  return northFieldAccesses.some(a=>{
+    const b=fieldAccessRect(a)
+    return x>=b.l-pad&&x<=b.r+pad&&z>=b.n-pad&&z<=b.s+pad
+  })
+}
+export function fieldStairTreads(a:FieldAccess) {
+  return Array.from({length:a.steps},(_,i)=>{
+    const along=a.foot+a.dir*(i+.5)*a.tread
+    return {x:a.axisX?along:a.center,z:a.axisX?a.center:along,w:a.axisX?a.tread:a.width,d:a.axisX?a.width:a.tread,
+      top:a.low+a.rise*(i+1),bottom:-.05}
+  })
+}
+export function fieldStairGrade(x:number,z:number) {
+  for(const a of northFieldAccesses){
+    const along=a.axisX?x:z,cross=a.axisX?z:x,dist=(along-a.foot)*a.dir
+    if(Math.abs(cross-a.center)<=a.width/2&&dist>=0&&dist<a.steps*a.tread)
+      return a.low+a.rise*Math.min(a.steps,1+Math.floor(dist/a.tread))
+  }
+}
+export function northDeckPieces() {
+  let pieces:DeckRect[]=[northDeck]
+  for(const a of northFieldAccesses.filter(a=>a.side==='north')){
+    const cut=fieldAccessRect(a,a.foot,a.crest)
+    pieces=pieces.flatMap(b=>{
+      if(cut.r<=b.l||cut.l>=b.r||cut.s<=b.n||cut.n>=b.s)return [b]
+      const lo=Math.max(b.l,cut.l),hi=Math.min(b.r,cut.r),n=Math.max(b.n,cut.n),s=Math.min(b.s,cut.s)
+      return [
+        {...b,r:lo},{...b,l:hi},{l:lo,r:hi,n:b.n,s:n},{l:lo,r:hi,n:s,s:b.s}
+      ].filter(q=>q.r>q.l&&q.s>q.n)
+    })
+  }
+  return pieces
+}
 export function yardGrade(x: number, z: number) {
+  const step=fieldStairGrade(x,z)
+  if(step!==undefined)return step
   if (onPitch(x, z)) return fieldRise
   const b = bleachers[0]
   if (inSportDeck(x,z,b)) return westRise * Math.min(b.tiers,1+Math.floor((b.x+b.w/2-x)*b.tiers/b.w))/b.tiers
@@ -278,7 +418,7 @@ export const westGardens = westLinks.map(link => ({
 }))
 export const crabapples = westGardens.flatMap(g =>
   [-260, -251.5, -243, -234.5].flatMap(x => [-1, 1].map(side => ({x, z: g.walk + side * 5.45}))))
-export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].flatMap(x => [{x,z:-11.03}, {x,z:11.03}])
+export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].flatMap(x => [{x,z:-11.03}, {x,z:11.03}]).filter(p=>!northWestGateClear(p.x,p.z,.7))
 export function inWestGarden(x: number, z: number, pad = 0) {
   return westGardens.some(g => x >= g.l - pad && x <= g.r + pad && z >= g.n - pad && z <= g.s + pad)
 }
@@ -452,8 +592,10 @@ for (const sign of [-1, 1]) {
 gardens.push(
   { x: -191, z: -202, w: 5.4, d: 55 },
   { x: -86.5, z: -201, w: 4.6, d: 54 },
-  { x: -197.5, z: -57, w: 3.5, d: 34 },
-  { x: -197.5, z: -130, w: 3.5, d: 39 },
+  // Split the former continuous west beds at the new access paths. The
+  // former flag court is planted on either side of the midfield crossing.
+  ...[[-149.5,-137.35],[-132.65,-110.5],[-74,-54.35],[-49.65,-40]].map(([a,b])=>({x:-197.5,z:(a+b)/2,w:3.5,d:b-a})),
+  ...oldFlagTrees.map(p=>({...p,w:4.2,d:4.0})),
   { x: -87, z: 119.5, w: 4.4, d: 61 },
   { x: -87, z: 184, w: 4.4, d: 43 },
   { x: -198.4, z: 95, w: 2.4, d: 18 },
@@ -504,9 +646,11 @@ export function locationName(x: number, z: number, y = 0) {
   if (x < -207.4 && z > 12 && z < 17 && onCampusRoad(x, z)) return '南区临街校道'
   if (x < -207.4 && z > -17 && z < -12 && onCampusRoad(x, z)) return '临街校道'
   if (x < -150 && x > -201 && z < -158 && z > -165 && onCampusRoad(x, z)) return '体育馆前路'
+  if (Math.abs(x-northRearGate.x)<5.2 && Math.abs(z-northRearGate.z)<9.5) return northRearGate.name
+  if (northWestGateClear(x,z) && z<-11) return '北区西便门'
   if (inTraining(x,z)) return training.name
   if (Math.hypot(x - venus.x, z - venus.z) < 10.5) return venus.name
-  if (Math.abs(z - flagCourt.z) <= 6 && x >= -201 && x <= -174) return flagCourt.name
+  if (Math.abs(z-flagCourt.z)<=flagCourt.d/2+1.5 && Math.abs(x-flagCourt.x)<=flagCourt.w/2+4.5) return flagCourt.name
   if (Math.abs(z - roseWalk.z) <= 2.8 && Math.abs(x - roseWalk.x) < 6) return roseWalk.name
   for (const link of fieldLinks)
     if (x >= fieldEdge && x <= spineRoad.x + 2 && Math.abs(z - link.z) < link.width / 2) return link.name
@@ -544,6 +688,8 @@ export function surface(x: number, z: number, y = 0) {
   // The street deck shares its map coordinates with the two stone passages.
   // Keep the existing hard footfall at the two painted crossings.
   if (Math.abs(z) < 8.5 && Math.abs(x) > 5 && Math.abs(x + 204) > 4.5) return '柏油路'
+  if(rearGateClear(x,z)||northFieldAccessAt(x,z)||inSportDeck(x,z,flagCourt))return '石板路'
+  if(northWestGateClear(x,z)&&x<northWestGate.readers[2]-.02)return '石板路'
   if (inTraining(x,z) || inSportDeck(x,z,northTrackWalk)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (onCampusRoad(x, z)) return '柏油路'
@@ -602,6 +748,7 @@ export function nearestSchoolmate(x: number, z: number) {
 
 landmarks.push({ name: classmate.name, x: classmate.x + .70, z: classmate.z + 2.07, heading: -.32 })
 landmarks.push({ name: wang.name, x: wang.x - .64, z: wang.z + 2.07, heading: .30 })
+landmarks.push({name:northRearGate.name,x:northRearGate.x,z:northRearGate.roadZ-1.8,heading:0})
 
 // The camera looks toward -Z: smaller X projects to the left. Keep the
 // resting positions for both free roam and the photo (no actor teleport).

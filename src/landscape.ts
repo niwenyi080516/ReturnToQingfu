@@ -3,7 +3,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  westAisles, fieldVerge, eastEntries, southEntries, clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
+  westAisles, fieldVerge, eastEntries, southEntries, entryWidth, clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
 } from './layout.ts'
 import { nearOpening } from './crossings.ts'
 
@@ -180,8 +180,8 @@ export function shrubLayout() {
   }
   // Layer clipped boxwood along the retaining edge. Leave each flight unobstructed.
   for (const east of [true,false]) {
-    for(let t=east?-157:-191;t<(east?-26:-79);t+=.69) {
-      if((east?eastEntries:southEntries).some(v=>Math.abs(v-t)<2.2))continue
+    for(let t=east?-157:-200;t<(east?-26:-79);t+=.69) {
+      if((east?eastEntries:southEntries).some(v=>Math.abs(v-t)<entryWidth/2+.65))continue
       for(const offset of [.91,1.66]) {
         const x=east?-81.5+offset:t,z=east?t:-26+offset
         if(fieldVerge(x,z)==='草地')bush(x,z,.05,.54,.52+rand()*.13,rand()>.5?0:3)
