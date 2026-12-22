@@ -20,7 +20,8 @@ export function soundProfile(surface:string,contact:StepContact,mode:StepMode,ha
   const run=clamp((mode.speed-2.75)/3.25)
   const strength=contact==='land'?.66+.17*clamp(mode.impact):mode.crouching?.26:
     (.43+.12*clamp(mode.speed/2.75)+.14*run)
-  const gain=strength*(grass?.85:rubber?.80:asphalt?.92:1)
+  // Footfall mix trim (-6.02 dB); keep the saved volume and material balance intact.
+  const gain=.5*strength*(grass?.85:rubber?.80:asphalt?.92:1)
   // Leave a texture's actual attack intact; never turn a shoe into bass/noise.
   const cutoff=(grass?11200:rubber?3550:asphalt?6200:11700)*(mode.crouching?.78:1)
   const rate=(contact==='land'?.97:mode.crouching?.965:1+.025*run)*(rubber?.98:1)

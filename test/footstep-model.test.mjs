@@ -43,6 +43,8 @@ test('surface and exertion change tone and loudness without fake repeated impuls
  assert.equal(p('草地').group,'grass');assert.equal(p('草地',m,'land').group,'grass')
  assert.equal(p('石板路',m,'land').group,'land')
  const h=p('石板路'), road=p('柏油路'), rubber=p('跑道')
+ assert.ok(Math.abs(h.gain-.275)<1e-9,'walking reference: -6 dB at the event, independent of the slider')
+ assert.ok(Math.abs(p('石板路',{...m,impact:1},'land').gain-.415)<1e-9,'landing has the same mix trim')
  assert.ok(h.cutoff>road.cutoff&&road.cutoff>rubber.cutoff)
  assert.ok(h.gain>road.gain&&road.gain>rubber.gain)
  assert.ok(p('石板路',{...m,crouching:true,speed:1.45}).gain<h.gain*.6)
