@@ -1,0 +1,468 @@
+{
+  "students": {
+    "restored": {
+      "PlayerHead": {
+        "POSITION": "233402edf453e88d4cafe66bf13496c4bb7be3ddee5d14be2dd80c61e4d18ca0",
+        "NORMAL": "b8e1443414d38240c081526890868e6e376dc8ff8bc9fec724917107efc05505",
+        "COLOR_0": "5020c5e9008ccd132f786c378ec7d514ef07614e44d5a1c7febd69ea6ca9302b",
+        "indices": "0b6e2f4b8e4306abb433bc636440b64cb712d25ee35d4f462edc063bef441c40",
+        "material": {
+          "doubleSided": true,
+          "name": "PlayerHead",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7599999904632568
+          }
+        }
+      },
+      "PlayerHeadFar": {
+        "POSITION": "233402edf453e88d4cafe66bf13496c4bb7be3ddee5d14be2dd80c61e4d18ca0",
+        "NORMAL": "b8e1443414d38240c081526890868e6e376dc8ff8bc9fec724917107efc05505",
+        "COLOR_0": "5020c5e9008ccd132f786c378ec7d514ef07614e44d5a1c7febd69ea6ca9302b",
+        "indices": "0b6e2f4b8e4306abb433bc636440b64cb712d25ee35d4f462edc063bef441c40",
+        "material": {
+          "doubleSided": true,
+          "name": "PlayerHead",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7599999904632568
+          }
+        }
+      },
+      "NiHead": {
+        "POSITION": "e79178756dcfa1cd9ad743a77af8df7d731ef17f8b670d8bf85975bc40e39fd0",
+        "NORMAL": "87d361c066349eb76080836cd45c1f81c7737b16a993bcbd8e5b19597abdc991",
+        "COLOR_0": "048c95393131ec0b1a690f6ff7835d92b2ad57a9c9e3b3c27b414f636f1e7fac",
+        "indices": "f6f54dbe8f05de831c5c8e685135468cfd6414e5b044b8ccbd6a9ffefedc38bb",
+        "material": {
+          "doubleSided": true,
+          "name": "NiHead",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7599999904632568
+          }
+        }
+      },
+      "NiHeadFar": {
+        "POSITION": "048f4190d12627da215d06d163bd6d6852843f333e260e0015bdc33f95c30f69",
+        "NORMAL": "45de8fdb428103aa64b627c50ddc7416924928a8743edce419f0d3630ea90428",
+        "COLOR_0": "5749332f1bbe8b2e8d79e9b62e00051fd2e02b272342cf21ab73054f73ce8928",
+        "indices": "c2cb6289ee824cd44dc60d53bbe9a875653bcad2ba8175b3473332adf4cf173b",
+        "material": {
+          "doubleSided": true,
+          "name": "NiHead",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7599999904632568
+          }
+        }
+      }
+    },
+    "preserved": {
+      "Uniform": {
+        "POSITION": "537014514145566c2a54c253f71005281cd4b83394bdb923b815132f7ed5ff26",
+        "NORMAL": "f82538550bf825808ce827a037f45bb352aaf1f7a2adf22cd5d859e7e7e62c09",
+        "COLOR_0": "353bf9126c8a2f1f01cb8be59fabac721b8033e048f66b09d750d199f139856e",
+        "JOINTS_0": "6b7147333b26316679e5e46f4488a0404a005dbbdce7d76801fd4c9f61e6355b",
+        "WEIGHTS_0": "f07227c70f2e64349df48b4ee6560f34f76e4be22595334583d77534cccb8043",
+        "indices": "00dc4b0e36cfc05bb4b1c2bb9b520208d8a2ebc563f229f74dc7472ce5a9de8f",
+        "material": {
+          "doubleSided": true,
+          "name": "Uniform",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8199999928474426
+          }
+        }
+      },
+      "UniformFar": {
+        "POSITION": "7fbb4a8d9fd1697ae0a4d44e64ff3cf91c7a07fb153fa8b870d0146556ff2067",
+        "NORMAL": "da27592bd5af9d875514eaf803e3aa4d7d15aadb5a663f6c24da5fa895e03eef",
+        "COLOR_0": "2188ba60644581d33c6a72300e63803cfd05d79b181208fba5f072562c095e30",
+        "JOINTS_0": "7e83b1954360e1b40d8c4a59632403077e53b48f6177b017faa20df0c584a512",
+        "WEIGHTS_0": "0958e5f047ae5b98fa7dd0caa76badbd3509dd11d0ae28107c25571b65bab4dc",
+        "indices": "164f48c23696c8cff64b0099be8d7622a083df696495274ea1d999788cb9fd8d",
+        "material": {
+          "doubleSided": true,
+          "name": "Uniform",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8199999928474426
+          }
+        }
+      },
+      "SchoolCrest": {
+        "POSITION": "37edd8dcbd3c1753caa8b7db36f75ad08de73aaea07837001a20176cab124c03",
+        "NORMAL": "6788676e90bd90dc502a699cdb4f4b309bf57b40c8d8f69f8c2f27231bc99030",
+        "TEXCOORD_0": "bcc125bda8c5e8234bc19b0e8edc83e18bac8113b6e7a963ee5f17f125b8c27a",
+        "indices": "a0bfd50c87b61dc62ca6634cd9d01a895d2b87d3d23e980c475d83826adb1d2d",
+        "material": {
+          "alphaMode": "MASK",
+          "doubleSided": true,
+          "name": "School crest • stitched",
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8700000047683716
+          }
+        }
+      },
+      "PlayerHair": {
+        "POSITION": "f0409e384daf06557fc1dfc7f1e6d65ff165f78c5657f09b84d516cbfc084719",
+        "NORMAL": "3c86acabebf1d474421adcb7dd0079b81417469a97dcc7e2ba01d57cd605e2b1",
+        "COLOR_0": "3a2b27f993b9c51623d60046148d119ceed77efb66104148f7b5ce00f28eb1a4",
+        "indices": "293267fbc4f87b36b09f25036ea6ce59bf8f74d1d7cb6eee5e67e84f3dde2bac",
+        "material": {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_specular": {
+              "specularFactor": 0.47999998927116394
+            }
+          },
+          "name": "PlayerHair",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6100000143051147
+          }
+        }
+      },
+      "PlayerHairFar": {
+        "POSITION": "c89a4b7cab696e7e9fbb69bb69591f634988495b13376614c9c6788e082c4e45",
+        "NORMAL": "c9b478513e9d614058995d3806ff3c889565495327843bb3c9bad664ba84212c",
+        "COLOR_0": "4d7a1499774166c44dc6808f9dd99253b949341a46722c7474acce7940157c74",
+        "indices": "209e05b85e3eef3338953282535fcd49415c11dd4251e03b56de2d63d34a1e4f",
+        "material": {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_specular": {
+              "specularFactor": 0.47999998927116394
+            }
+          },
+          "name": "PlayerHair",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6100000143051147
+          }
+        }
+      },
+      "NiHair": {
+        "POSITION": "a6c2c2a5095ea925c4530a244569754d144ea069d9919fe429beca2358e19288",
+        "NORMAL": "7d7fa0fc954990d5d5355041e36dde07ce73e694f85476a5c5ae3051b784a2b2",
+        "COLOR_0": "a69a236cb53e06c18526e4ac6f26de99295112c627cd65688d691ea23eff1835",
+        "indices": "6633316d832397c35fe0d883c6d2f033c03a1fdbdfff7bd1039cee37b9571042",
+        "material": {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_specular": {
+              "specularFactor": 0.47999998927116394
+            }
+          },
+          "name": "NiHair",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6100000143051147
+          }
+        }
+      },
+      "NiHairFar": {
+        "POSITION": "c429c2717207d9c4afa460b8a3c3530a23fcef866884e6748a3754e00f22bc13",
+        "NORMAL": "9913fabf1f9193a4710a1823b862e13fa96f331d53abd0b7f4f9200583b741b3",
+        "COLOR_0": "73c8ac3c07d37adf8373a0f0fa1e649b986a91c730f07640cebaa4f68b3b6548",
+        "indices": "2690a1e1f2147dbab1ecfcfd101a012dcd678548bb1b6fa90bbda46ceb84a893",
+        "material": {
+          "doubleSided": true,
+          "extensions": {
+            "KHR_materials_specular": {
+              "specularFactor": 0.47999998927116394
+            }
+          },
+          "name": "NiHair",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6100000143051147
+          }
+        }
+      },
+      "NiFrames": {
+        "POSITION": "6632f0cd32c3dcbc4427b9c28a30157e099f0359acb3f5afc5b2199adb6e65dd",
+        "NORMAL": "622641ae6538ad9c8cfece6a6325cf8cb51a209497595700d0582f078dd7687b",
+        "COLOR_0": "45ec8aea9188ced92b50e8bd5670abd492c5f04ed0ca5623a27dfd7a7500d0af",
+        "indices": "e15d52e4d1d0a865386480df07985b70d83efc75df9e40598134a4f84feb2ece",
+        "material": {
+          "doubleSided": true,
+          "name": "NiFrames",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0.2199999988079071,
+            "roughnessFactor": 0.3799999952316284
+          }
+        }
+      },
+      "NiFramesFar": {
+        "POSITION": "69e39faa075f933d6bb6c16810d3e52a4f6f8c4a1014353cb0d2776e6ae0cd0d",
+        "NORMAL": "1b7cce8f2731aba5f4fcb3f7f1d9f78ec4540c0ec4f2b888f9f437f0f32c9ce5",
+        "COLOR_0": "5d7d7a916ad968947e9a5f450735ad1ae005c3b750bfa024b8ae93bd6b167054",
+        "indices": "fe5a2d33697d1ec2509dab1fa6c644b6c8d7cc890352749e93fea8c7e050c04a",
+        "material": {
+          "doubleSided": true,
+          "name": "NiFrames",
+          "pbrMetallicRoughness": {
+            "metallicFactor": 0.2199999988079071,
+            "roughnessFactor": 0.3799999952316284
+          }
+        }
+      }
+    }
+  },
+  "wang": {
+    "restored": {
+      "WangSkin": {
+        "POSITION": "975ed5139261bcbd8a5aca164c921166740fb6de58934caa875914830ee07eae",
+        "NORMAL": "c8441af28955ccc651ec84c1aa54275190be5a10dca47b2e89015a05bbfd8443",
+        "TEXCOORD_0": "28f4a3aaf51c81fa0061168f8d8dd521d569a9e3bc78e70d9ffc4feba52cc8c7",
+        "indices": "12a1ac7ce6ef0b657be88f4052f038116f02c999b575439689433c0d2475175d",
+        "material": {
+          "doubleSided": true,
+          "name": "WangSkin",
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7099999785423279
+          }
+        }
+      },
+      "WangSkinFar": {
+        "POSITION": "593490eb46b946b126971f265f6cf4fcda89945ee83084618d507f01e7e1e705",
+        "NORMAL": "18f973d425a464b369e06d04c688f70c34d95f60a0e5919f6fa4e997aedb6292",
+        "TEXCOORD_0": "9921d9f870d8a71479fc69ccb667deffbc5681f5250244a1eb6a124fac9beb85",
+        "indices": "acf00b888dd2270e1e4b99db96f1bc504bcf905683235275e8e26eede2b2f1c8",
+        "material": {
+          "doubleSided": true,
+          "name": "WangSkin",
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7099999785423279
+          }
+        }
+      },
+      "WangEar": {
+        "POSITION": "d00f4eef2f66ec0d49cf1760d8d8500eec78f63fe19b939fe6f1e3ce11114419",
+        "NORMAL": "14753cc4a3230fcc87506720f22694e23afd9f57ffb92fbb63a5c46d77ea31ee",
+        "indices": "8c4a22683bd736918e971ec76eb2a4b0890fe5a47c8d3d36db38e91b13f10ea4",
+        "material": {
+          "doubleSided": true,
+          "name": "WangEar",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.577580451965332,
+              0.25015828013420105,
+              0.18782077729701996,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6000000238418579
+          }
+        }
+      },
+      "WangEarFar": {
+        "POSITION": "35f9642b445683f9ccf601035b42a5c541f33211592925e401109cf1136f5f70",
+        "NORMAL": "98813d920efad269b4a68a4c55bd8d67706aa671b060fec9e3ac366c903858f1",
+        "indices": "e7399c1fbef04291701882f5301a51697e0ddf9e244f31eec736f62d354f70dd",
+        "material": {
+          "doubleSided": true,
+          "name": "WangEar",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.577580451965332,
+              0.25015828013420105,
+              0.18782077729701996,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6000000238418579
+          }
+        }
+      },
+      "WangBrows": {
+        "POSITION": "9a2b7b3ad5afc4e0c189518ea13d9f46a76652afaebdbef88b4b03b508021530",
+        "NORMAL": "4b71261a659a3daebbb1377f5638a3c6f98c5d40e3b7ac98c20ab73e818e7e5f",
+        "indices": "8fc27a7c38358b13735c389667ed1d37a6f9f250b9da81d5c48337da175fcd73",
+        "material": {
+          "doubleSided": true,
+          "name": "WangBrows",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.04817182570695877,
+              0.02955683507025242,
+              0.03189603239297867,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6399999856948853
+          }
+        }
+      }
+    },
+    "preserved": {
+      "WangHair": {
+        "POSITION": "5c41d677ef308f2d727630bd2e2e8eb21e6bd15ad1358dece36960333d0ee8b0",
+        "NORMAL": "d9aeda58f6a06cbe34eb9ec4dbfbb29c2c2892514d75eaebff6f421b1470ae46",
+        "TEXCOORD_0": "d097b266851e66f51bc03a1a5687497da05f184e1ed8646589c6b04b4c47ab3f",
+        "indices": "6b49b4dd9d0d864a7119ee02f04497575cd5efedb8fa1b1d2c01c9cf115c38fc",
+        "material": {
+          "doubleSided": true,
+          "name": "WangHair",
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.47999998927116394
+          }
+        }
+      },
+      "WangHairFar": {
+        "POSITION": "219498617f30cde000c5761b79c47624433f978af307e261275456ab89499913",
+        "NORMAL": "0cec8ee0f136695ad977e7de22f510e4c1e4958b1d6045d8825dd286d5b33db5",
+        "TEXCOORD_0": "5b658ea5b8ca1cb2a68b83f3950304465a271e85bc9c42b8882ecd7137d1b84f",
+        "indices": "63b40aaa384467590a6fae8d2799c25ef5aa44d4fb410c06b74f6acbaf7ea7a6",
+        "material": {
+          "doubleSided": true,
+          "name": "WangHair",
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.47999998927116394
+          }
+        }
+      },
+      "WangLocks": {
+        "POSITION": "1343e57a8a056126253392d38a17316a2ad2ea3d94d02b949590379981a67bc2",
+        "NORMAL": "fd5d0fab1a085c8f4cd1f95133846a4d8c8b1e9c69fbd2d9d75286f5173eab7a",
+        "indices": "4ced06be67413c1fd298c65a5aba5416eda331595033da31f8eae72ba7a608c9",
+        "material": {
+          "doubleSided": true,
+          "name": "WangLocks",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.017000000923871994,
+              0.014000000432133675,
+              0.017999999225139618,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.47999998927116394
+          }
+        }
+      },
+      "WangLens": {
+        "POSITION": "51f42ae423851c6075d62de6c49d440529ef9d1bdfb43f9b9a98f35259b51bf7",
+        "NORMAL": "0895b58af06e00eb556a1edef97e02604dbfddef79355b479b8b53b4adfab2d2",
+        "indices": "edf648497eb39943d8b9d19009f2455544bc0ecabffc64aa68fedee95f47f653",
+        "material": {
+          "alphaMode": "BLEND",
+          "doubleSided": true,
+          "name": "WangLens",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.2462013214826584,
+              0.30946892499923706,
+              0.40724021196365356,
+              0.024000000208616257
+            ],
+            "metallicFactor": 0.019999999552965164,
+            "roughnessFactor": 0.18000000715255737
+          }
+        }
+      },
+      "WangMetal": {
+        "POSITION": "a6aabf78779476d9de6f6f678dc091bddf962ab5528065f9b2797cf0cf87ddc9",
+        "NORMAL": "9be81f152318b96cccab463782406c9ee7cfee7c89c26311a534684f502fa859",
+        "indices": "2cfa1d130d8a8da4e2c5b5bec5222135a1f8a366ca4d599d6486498e8b97ca81",
+        "material": {
+          "doubleSided": true,
+          "name": "WangMetal",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.637596845626831,
+              0.6444796919822693,
+              0.6239603757858276,
+              1
+            ],
+            "metallicFactor": 0.44999998807907104,
+            "roughnessFactor": 0.3100000023841858
+          }
+        }
+      },
+      "WangMetalFar": {
+        "POSITION": "c41ee773f6c084af7a1e17446d432961aba44bc160387128155d9c3a85db6012",
+        "NORMAL": "0060dc44cc44e6025d0c492647ff19c9cbaa68b0bfea67f5782cc649dc0ada74",
+        "indices": "7ce36d2c41848ec59912c74224545b5ad17fbb4fcbb8babab7e969750ebc6548",
+        "material": {
+          "doubleSided": true,
+          "name": "WangMetal",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.637596845626831,
+              0.6444796919822693,
+              0.6239603757858276,
+              1
+            ],
+            "metallicFactor": 0.44999998807907104,
+            "roughnessFactor": 0.3100000023841858
+          }
+        }
+      },
+      "WangRim": {
+        "POSITION": "d1bdfc1343945c7e714ef6003a507ddd37465fbd5ba3ea4b9b811d9c60ac6b26",
+        "NORMAL": "19ac2ad6d2ec21f984a857658a1003447cbd44a64857cb1a82b0360b623ce622",
+        "indices": "a3a612be2ad4354121d010fc9eeddce050ba1d52c69763cf14be0897abd88a0f",
+        "material": {
+          "alphaMode": "BLEND",
+          "doubleSided": true,
+          "name": "WangRim",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.5099999904632568,
+              0.47999998927116394,
+              0.46000000834465027,
+              0.6000000238418579
+            ],
+            "metallicFactor": 0.20999999344348907,
+            "roughnessFactor": 0.25999999046325684
+          }
+        }
+      },
+      "WangRimFar": {
+        "POSITION": "73ccac7f86bef3bd569521e44740aab035acd1913e702a214f4387ffa19f0065",
+        "NORMAL": "7893cd6965cfeed658b68ddd248517ca601fec3cf836aaa937bf37b0bf7d62d8",
+        "indices": "29fcb31067caf6cc6848fd9a630d2fd8210bd357220ff40a66a854a401ab6a30",
+        "material": {
+          "alphaMode": "BLEND",
+          "doubleSided": true,
+          "name": "WangRim",
+          "pbrMetallicRoughness": {
+            "baseColorFactor": [
+              0.5099999904632568,
+              0.47999998927116394,
+              0.46000000834465027,
+              0.6000000238418579
+            ],
+            "metallicFactor": 0.20999999344348907,
+            "roughnessFactor": 0.25999999046325684
+          }
+        }
+      }
+    },
+    "skinImage": "86e11bdb45f914be24ac9faadeb1619d5dd15bf53eee8fd5e423b3a045699d73",
+    "hairImage": "73bb572b82bc35d9505c9fe29ed611e3f9e36fa2327c7493e6fff1587601f7f7"
+  }
+}

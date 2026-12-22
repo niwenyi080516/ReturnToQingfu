@@ -844,3 +844,15 @@ def runtime():
 stats()
 studio()
 runtime()
+
+
+# v1.17.1 face-only revision: exact published v1.16.0 runtime face islands.
+# The pinned asset can be read from Git, or supply an archived assets folder
+# with QINGFU_V116_ASSETS when generating from a shallow checkout.
+import os, sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from restore_faces import restore
+from restore_face_projects import update_project
+legacy=os.getenv('QINGFU_V116_ASSETS')
+restore(Path(legacy) if legacy else None,out,files=('students',))
+update_project('students',out)

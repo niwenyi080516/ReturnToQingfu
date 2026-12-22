@@ -21,7 +21,6 @@ function mountWang(portrait: T.Group) {
     for (const source of portrait.children) {
       if (!(source instanceof T.Mesh) || source.name.endsWith('Far') !== far) continue
       const part = source.clone()
-      if (/^Wang(Skin|Ear)/.test(source.name)) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'wang')
       if (/^Wang(Hair|Locks)/.test(source.name)) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
       const mat = part.material as T.MeshStandardMaterial
       part.castShadow = part.receiveShadow = !mat.transparent
@@ -30,6 +29,13 @@ function mountWang(portrait: T.Group) {
         mat.opacity = .68
       }
       if (mat.transparent) mat.depthWrite = false
+      if (/^Wang(Skin|Ear)/.test(source.name)) {
+        // v1.16 portrait finish: restore the original face light response.
+        mat.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight = mix(diffuseColor.rgb * vec3(1.02, 0.96, 0.90), outgoingLight, 0.40);\n#include <opaque_fragment>')
+        }
+      }
       group.add(part)
     }
     detail.addLevel(group, far ? 5.8 : 0, .1)
@@ -104,9 +110,15 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
       if (!(source instanceof T.Mesh)) throw Error('Missing portrait part '+name)
       const part = source.clone()
       part.castShadow = part.receiveShadow = true
-      if (name.startsWith('NiHead')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'skin')
+      if (name.startsWith('NiHead')) {
+        const material = source.material.clone() as T.MeshStandardMaterial
+        material.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight = mix(diffuseColor.rgb * 0.87, outgoingLight, 0.56);\n#include <opaque_fragment>')
+        }
+        part.material = material
+      }
       if (name.startsWith('NiHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
-      if (name.startsWith('PlayerHead')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'skin')
       if (name.startsWith('PlayerHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
       return part
     }
