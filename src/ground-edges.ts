@@ -3,13 +3,13 @@ import { plantGeometry } from './planting.ts'
 
 export type Bounds = {l:number;r:number;n:number;s:number}
 export const rectAt=(x:number,z:number,w:number,d:number):Bounds=>({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2})
-type Kind = 'road' | 'walk' | 'bed' | 'solid' | 'existing' | 'clear' | 'cross'
+type Kind = 'road' | 'walk' | 'bed' | 'solid' | 'rubber' | 'existing' | 'clear' | 'cross'
 type Surface={kind:Kind; rect:Bounds; y:(x:number,z:number)=>number}
 const flat=()=>0
 const inside=(x:number,z:number,b:Bounds)=>x>=b.l&&x<=b.r&&z>=b.n&&z<=b.s
 type Edge={ax:number;az:number;bx:number;bz:number;ay:number;by:number;style:'bed'|'road'|'walk'|'flush'}
 const top={bed:.104,road:.090,walk:.077,flush:.012}
-const order={road:1,bed:2,walk:3,solid:4,cross:5,clear:6,existing:7}
+const order={road:1,bed:2,walk:3,solid:4,rubber:4,cross:5,clear:6,existing:7}
 
 export function groundSurvey() {
   const faces:Surface[]=[]
@@ -35,7 +35,7 @@ export function groundSurvey() {
     add('existing',rect)
     replacements.push({rect,y})
   }
-  const meadow=(x:number,z:number)=>!has(x,z,'road','walk','bed','solid','existing','clear')
+  const meadow=(x:number,z:number)=>!has(x,z,'road','walk','bed','solid','rubber','existing','clear')
   function trace(bounds:Bounds,exclude:(x:number,z:number)=>boolean=()=>false) {
     const out:Edge[]=[]
     const used=new Set<string>()

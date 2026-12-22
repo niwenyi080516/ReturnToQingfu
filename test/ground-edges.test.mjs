@@ -72,3 +72,11 @@ test('Blender edge is a bevelled concrete mesh and supports matching slope', asy
  const v=new Vector3().setFromMatrixPosition({elements:batch.instanceMatrix.array})
  assert.deepEqual(v.toArray().map(x=>Math.round(x*1000)),[500,75,-2000])
 })
+
+test('rubber stops grass but does not erase the curb along the road',()=>{
+  const survey=groundSurvey()
+  survey.add('road',rectAt(0,0,12,4))
+  survey.add('rubber',rectAt(0,5,12,6))
+  assert.equal(survey.meadow(0,5),false)
+  assert.ok(survey.trace(bounds).some(e=>e.az===2&&e.bz===2&&e.style==='road'))
+})

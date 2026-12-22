@@ -327,3 +327,15 @@ test('rubber surrounds the oval and covers the planted walkway, not the pitch', 
   assert.equal(surface(-76,-70),'柏油路')
   assert.equal(surface(-199,-70),'草地')
 })
+
+test('north basketball forecourt joins the green deck without changing the gym road', async () => {
+  const { sportDeckAt, surface } = await import('../src/layout.ts')
+  for (const x of [-118.4,-113,-101,-92,-86,-80]) {
+    for (const z of [-158.1,-155,-151]) {
+      assert.ok(sportDeckAt(x,z),`${x},${z}`)
+      assert.equal(surface(x,z),'跑道')
+    }
+    assert.equal(surface(x,-161.5),'柏油路')
+  }
+  assert.equal(surface(-155,-92),'草地')
+})
