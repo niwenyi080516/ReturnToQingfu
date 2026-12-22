@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { roomPlateShader,weather } from './outdoor-light.ts'
+import { pitchSize,pitchGLSL } from './pitch.ts'
 import { fields, yardGrade, southCourt, sideGrade, rearBank, southPassage, southMouth, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
@@ -7,6 +8,13 @@ import type { Block } from './motion.ts'
 // wall keeps its grain across a doorway; maps are linear data, never sRGB.
 const neutral = new T.DataTexture(new Uint8Array([128,128,128,255]),1,1)
 neutral.needsUpdate=true
+export const sward={value:neutral as T.Texture}
+export function installSward(t:T.Texture) {
+  t.wrapS=t.wrapT=T.RepeatWrapping
+  t.anisotropy=8
+  t.colorSpace=T.NoColorSpace
+  sward.value=t
+}
 const finishTile:{value:T.Texture}={value:neutral}
 export function installFinishTile(texture:T.Texture){
   texture.colorSpace=T.NoColorSpace
@@ -323,7 +331,7 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
 
 // Static occlusion from the same ground footprints as movement. A single
 // inexpensive, linearly sampled atlas also holds the light pools after dusk.
-export function siteLight(blocks: Block[], lamps: number[][]) {
+export function siteLight(blocks: Block[], lamps: number[][], shrubs?:Map<string,number[][]>) {
   const size = 2048,
     scale = size / 640
   const data = new Uint8Array(size * size * 2)
@@ -355,6 +363,12 @@ export function siteLight(blocks: Block[], lamps: number[][]) {
     stamp(x, z, w, d, broad ? 1.35 : 0.55, 170, 0)
   }
   for (const [x, z] of lamps) stamp(x, z, 0.22, 0.22, 5.6, 255, 1)
+  // Reuse the contact channel for persistent shade beneath the foliage.
+  // Elevated planters have their own soil, which shields the pavement.
+  if(shrubs)for(const group of shrubs.values())for(const [x,y,z,w,h,d] of group){
+    if(y-h*.32-yardGrade(x,z)>.28)continue
+    stamp(x,z,w*.57,d*.57,Math.max(.54,(w+d)*.51),207,0)
+  }
   const atlas = new T.DataTexture(data, size, size, T.RGFormat)
   atlas.magFilter = atlas.minFilter = T.LinearFilter
   atlas.needsUpdate = true
@@ -497,8 +511,11 @@ export function stoneFinish(
     shader.uniforms.halls = halls
     shader.uniforms.yard = yard
     shader.uniforms.detail = detail
-    if (pitch)
+    if (surface===2||surface===4) shader.uniforms.sward=sward
+    if (pitch) {
       shader.uniforms.pitchBounds = { value: new T.Vector4(pitch.x, pitch.z, pitch.w * 0.5, pitch.d * 0.5) }
+      shader.uniforms.pitchRect={value:pitchSize(pitch)}
+    }
     shader.fragmentShader =
       `
       #define SURFACE ` +
@@ -512,6 +529,11 @@ export function stoneFinish(
       uniform float detail;
       uniform float lampPower;
       uniform vec4 pitchBounds;
+      #if SURFACE == 4
+        ${pitchGLSL}
+      #elif SURFACE == 2
+        uniform sampler2D sward;
+      #endif
       float seedValue(vec2 q){
         vec3 v=fract(q.xyx*vec3(.143,.187,.397));
         v+=dot(v,v.zxy+39.31);
@@ -559,6 +581,20 @@ export function stoneFinish(
           variation=mix(1.,variation,grassGrade);
           reliefDepth*=grassGrade;
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain),grassGrade);
+          vec2 pitchP=p-pitchRect.xy;
+          float footprint=max(fwidth(pitchP.x),fwidth(pitchP.y));
+          float insidePitch=1.-smoothstep(.065,.107+footprint*.45,pitchEdge(pitchP));
+          float paint=markings(pitchP,footprint);
+          float row=rowDirection(pitchP);
+          vec3 cutGrass=texture2D(sward,pitchP*.52).rgb;
+          vec3 fineGrass=texture2D(sward,mat2(.87,.5,-.5,.87)*pitchP*.29).rgb;
+          float clippings=(cutGrass.r-.5)*1.14+(fineGrass.r-.5)*.78;
+          clippings+=.39*speckle+.085*(field(p*vec2(3.,13.))-.5);
+          vec3 turf=pitchColor(pitchP,row,paint,grain)*max(.27,.98+clippings);
+          diffuseColor.rgb=mix(diffuseColor.rgb,turf,insidePitch);
+          variation=mix(variation,1.,insidePitch);
+          reliefDepth*=1.-insidePitch;
+          coating.xy=(cutGrass.gb+fineGrass.gb-1.)*.68*insidePitch;
         #else
           diffuseColor.rgb*=mix(vec3(.79,.9,.94),vec3(1.15,1.05,.9),grain);
         #endif
@@ -656,6 +692,9 @@ export function stoneFinish(
         // broad, slightly irregular, and in the same palette as living leaves.
         float swath=sin(p.x*1.43+p.y*.44+grain*.85);
         float sunPatch=smoothstep(.25,.76,field(p*.23+vec2(29.7,11.3))*.66+grain*.34);
+        vec3 meadow=texture2D(sward,p*.36).rgb;
+        variation*=1.+(meadow.r-.5)*.87;
+        coating.xy=(meadow.gb-.5)*.76;
         variation*=(.90+.13*sunPatch)*(.98+.042*swath);
         diffuseColor.rgb*=mix(vec3(.82,.95,.96),vec3(1.08,1.00,.84),sunPatch);
         diffuseColor.rgb*=mix(vec3(.86,.96,.98),vec3(1.07,1.,.91),grain);
@@ -702,6 +741,9 @@ export function stoneFinish(
           roughnessFactor=clamp(.89+.16*(grain-.5)-.25*coating.w,.69,.99);
         #else
           roughnessFactor=clamp(roughnessFactor+.32*(grain-.5)+.21*speckle,.13,.99);
+        #endif
+        #if SURFACE == 4
+          roughnessFactor=mix(roughnessFactor,.95,insidePitch);
         #endif
         #if SURFACE != 2 && SURFACE != 4
           // The metal family includes bare metal and painted steel; retain

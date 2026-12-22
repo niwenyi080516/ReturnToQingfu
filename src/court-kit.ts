@@ -11,7 +11,14 @@ import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
 import finishTile from '../assets/campus-finish.png'
-import { installFinishTile, installPhysicalSurfaces } from './surfaces.ts'
+import { installFinishTile, installPhysicalSurfaces, installSward } from './surfaces.ts'
+import swardAsset from '../assets/sward.webp'
+import { registerUnderstory } from './understory.ts'
+import understoryAsset from '../assets/understory.glb'
+import willow from '../assets/willow.webp'
+import privet from '../assets/privet.webp'
+import bermuda from '../assets/bermuda.webp'
+import canopy from '../assets/canopy.webp'
 import physicalSurfaceAsset from '../assets/physical-surfaces.png'
 import facilitiesAsset from '../assets/facilities.glb'
 import { registerFacilities } from './facilities.ts'
@@ -56,8 +63,13 @@ export async function decode(archive: Uint8Array<ArrayBuffer>) {
 }
 
 export async function loadCourt() {
+  const loader=new T.TextureLoader()
   const [scene, sculpture, street] = await Promise.all([
     decode(archive), decode(venusAsset), decode(streetAsset),
+    loader.loadAsync(swardAsset).then(installSward).catch(error=>console.warn('未加载草地纹理',error)),
+    Promise.all([decode(understoryAsset),loader.loadAsync(willow),loader.loadAsync(privet),
+      loader.loadAsync(bermuda),loader.loadAsync(canopy)]).then(parts=>registerUnderstory(...parts))
+      .catch(error=>console.warn('未加载灌木和草丛',error)),
     new T.TextureLoader().loadAsync(physicalSurfaceAsset).then(installPhysicalSurfaces).catch(error=>console.warn('未加载物理表面样板',error)),
     decode(facilitiesAsset).then(registerFacilities).catch(error=>console.warn('未加载设施模型',error)),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),

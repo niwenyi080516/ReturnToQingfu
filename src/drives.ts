@@ -229,10 +229,10 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       rows.push(mesh)
     }
   }
-  planting('常青黄杨', boxwood(), green)
+  if(editable)planting('常青黄杨', boxwood(), green)
   flowers.forEach((list, i) => planting('花境宿根花卉' + (i + 1), flowerGeometry(i), list))
   function updatePlanting(eye: T.Vector3, level: number) {
     for (const row of rows) row.visible = row.boundingSphere!.distanceToPoint(eye) < [40, 85, 140][level]
   }
-  return { granite, updatePlanting }
+  return { granite, updatePlanting,green }
 }

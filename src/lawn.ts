@@ -2,6 +2,28 @@ import * as T from 'three'
 import { plantGeometry } from './planting.ts'
 
 type Rect = {l: number; r: number; n: number; s: number}
+type Root = {x:number;z:number}
+
+// Encode distances to planted trees on the same 640 m grid as siteLight.
+// Interpolate squared distances and compensate the sub-texel bias in the
+// shader. This leaves round, clean soil collars even on sloping lawns.
+export function collarMap(roots:Root[]){
+  const size=1024,step=640/size
+  const data=new Uint8Array(size*size).fill(255)
+  for(const root of roots){
+    const cx=(root.x+336)/step-.5,cz=(root.z+320)/step-.5
+    for(let z=Math.ceil(cz-3);z<=cz+3;z++)for(let x=Math.ceil(cx-3);x<=cx+3;x++){
+      if(x<0||x>=size||z<0||z>=size)continue
+      const d2=((x-cx)**2+(z-cz)**2)*step*step
+      const i=z*size+x
+      data[i]=Math.min(data[i],Math.round(d2*64))
+    }
+  }
+  const map=new T.DataTexture(data,size,size,T.RedFormat)
+  map.minFilter=map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
 type Sample = {x: number; y: number; z: number; width: number; depth: number; height: number; variant: number; yaw: number; dx:number; dz:number}
 const tile = .64
 export const openStep = .87
@@ -75,21 +97,31 @@ export function lawnKit() {
       else stats.openSouth++
     }
   }
-  function mount(scene:T.Scene,editable:boolean) {
+  function mount(scene:T.Scene,editable:boolean,atlas?:T.Texture,roots:Root[]=[]) {
     scene.add(parent)
     const material=editable
       ? new T.MeshStandardMaterial({name:'Lawn blades', vertexColors:true, side:T.DoubleSide, roughness:.94})
       : new T.MeshLambertMaterial({name:'Lawn blades', vertexColors:true, side:T.DoubleSide})
+    const collars=editable ? null : collarMap(roots)
     if (!editable) material.onBeforeCompile=shader=>{
       shader.uniforms.lawnClock=gust
       shader.uniforms.lawnReach=reach
-      shader.vertexShader='varying float grassHeight; varying float grassPatch;\nuniform float lawnClock;\nuniform float lawnReach;\n'+shader.vertexShader.replace(
+      shader.uniforms.lawnLight={value:atlas}
+      shader.uniforms.collars={value:collars}
+      const varyings='varying float grassHeight, grassPatch, grassShade;\n'
+      shader.vertexShader=varyings+'uniform sampler2D lawnLight,collars; uniform float lawnClock,lawnReach;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec3 grassOrigin=(modelMatrix*instanceMatrix[3]).xyz;
         float weight=1.0-smoothstep(lawnReach*.73,lawnReach,distance(grassOrigin,cameraPosition));
         grassHeight=clamp(transformed.y*13.,0.,1.);
-        grassPatch=.5+.5*sin(grassOrigin.x*.69+sin(grassOrigin.z*.72)*1.4+grassOrigin.z*.31);
+        vec2 bladeSite=(instanceMatrix*vec4(position,1.)).xz;
+        vec2 lawnUv=(bladeSite+vec2(336.,320.))/640.;
+        vec2 f=fract(lawnUv*1024.-.5);
+        float d2=texture2D(collars,lawnUv).r*(255./64.)-dot(f,1.-f)*.625*.625;
+        weight*=smoothstep(.77*.77,.87*.87,d2);
+        grassShade=1.-.86*texture2D(lawnLight,lawnUv).r;
+        grassPatch=.5+.5*sin(bladeSite.x*.69+sin(bladeSite.y*.72)*1.4+bladeSite.y*.31);
         float wave=sin(grassOrigin.x*.64+grassOrigin.z*.38+lawnClock*1.7)
                   +.32*sin(grassOrigin.z*1.81-grassOrigin.x*.7+lawnClock*2.6);
         transformed.x+=wave*transformed.y*.16*weight;
@@ -99,10 +131,10 @@ export function lawnKit() {
       // Thin, translucent leaves receive light on both sides. Redirect a
       // portion of the diffuse normal upward rather than turning away-facing
       // ground cover black or making it self-lit at night.
-      shader.fragmentShader='varying float grassHeight; varying float grassPatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <color_fragment>',
         `#include <color_fragment>
           float tip=smoothstep(.05,.82,grassHeight);
-          diffuseColor.rgb*=mix(vec3(.66,.77,.69),vec3(1.04,1.06,.92),tip);
+          diffuseColor.rgb*=mix(vec3(.61,.75,.68),vec3(1.03,1.06,.92),tip)*grassShade;
           diffuseColor.rgb*=mix(vec3(.87,.94,1.00),vec3(1.12,1.02,.90),grassPatch);
         `).replace('#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>

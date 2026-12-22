@@ -2,6 +2,8 @@ import { aerialDetails } from './aerial-model.ts'
 import { eastStreet, eastShift, eastWing, onNewPaving } from './aerial.ts'
 import { groundSurvey, mountEdges, rectAt } from './ground-edges.ts'
 import { lawnKit } from './lawn.ts'
+import { footballGrass, pitchLevel } from './pitch.ts'
+import { bermudaClump, understory } from './understory.ts'
 import { rubberFinish, rubberRoughness } from './rubber.ts'
 import { motto } from './inscriptions.ts'
 import {
@@ -41,7 +43,7 @@ import {
 } from './layout.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { groveGeometry, groveMaterial, planting } from './landscape.ts'
+import { groveGeometry, groveMaterial, planting, shrubLayout } from './landscape.ts'
 import { crownCells, flowerGeometry, plantGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
 import { buildSiteworks } from './siteworks.ts'
@@ -65,7 +67,7 @@ import { paverMaterial } from './paver-material.ts'
 import { taperedBough, broadleafSpray, broadleafTrunk } from './tree-detail.ts'
 import { season } from './season.ts'
 import { spatialInstances } from './scene-batches.ts'
-import { classrooms, glazing, siteLight, stoneFinish } from './surfaces.ts'
+import { classrooms, glazing, siteLight, stoneFinish, sward } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
 function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, linear = false) {
@@ -463,7 +465,7 @@ export function campus(scene: T.Scene, editable = false) {
   // Gym forecourt & perimeter connector linking west road, north track, and east road (above track apron corner).
   sitePlane(paving,-138, -166.9, 104, 4.2, 0.008)
   const roots: TreeSite[] = []
-  const {granite, updatePlanting} = buildDrives({scene, part, box, block, paint, grain: grainBump, roots,
+  const {granite, updatePlanting,green} = buildDrives({scene, part, box, block, paint, grain: grainBump, roots,
     groundCover, coverLawn:turfBed, existingCurb:b=>survey.add('existing',b), editable, section: name => { section = name }})
   buildUnderpasses({part,box,block,paint,grain:grainBump,section:name=>{section=name}})
   section = '场地与道路'
@@ -506,7 +508,11 @@ export function campus(scene: T.Scene, editable = false) {
         box('#c7bea9', cx, 0.07, s * 8.65, cw, 0.14, 0.34, true)
       }
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
-    for (const x of [215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
+    for (const x of [215, 222, 229]) {
+      if(editable)box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
+      else for(let j=-4;j<=4;j++)green.push(new T.Matrix4().makeRotationY(j*2.4)
+        .scale(new T.Vector3(.92,.7,.92)).setPosition(x+.71*j,0,s*12))
+    }
     // North west access is rebuilt below; the southern gate stays as it was.
     if(s>0){
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
@@ -1495,15 +1501,17 @@ export function campus(scene: T.Scene, editable = false) {
   const blossoms = [0, 1, 2, 3].map(i => plantGeometry('Flower' + i) ?? flowerGeometry(i))
   const petals = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.89 })
   const flowerRows: T.Mesh[] = []
-  const blades = [plantGeometry('Grass0'), plantGeometry('Grass1')]
+  const blades = understory ? [bermudaClump(understory,0),bermudaClump(understory,1)] :
+    [plantGeometry('Grass0'), plantGeometry('Grass1')]
   const grassMaterial = new T.MeshStandardMaterial({
-    name: 'Blender meadow grass', vertexColors: true, side: T.DoubleSide, roughness: .95,
+    name:'Meadow grass',vertexColors:!understory,side:T.DoubleSide,roughness:.95,
+    map:understory?.bermuda??null,alphaTest:understory ? .32 : 0,alphaToCoverage:true,
   })
   const greenery = { north: 0, south: 0, crowns: 0 }
   function grasses(x: number, y: number, z: number, i: number) {
     const tuft = blades[Math.abs(i) % 2]
     if (!tuft) return
-    const k = .74 + .26 * (1 + Math.sin(i * 3.17))
+    const k = .88 + .31 * (1 + Math.sin(i * 3.17))
     part(tuft.clone().scale(k, k, k).rotateY(i * 2.39996), grassMaterial, x, y, z)
     if (z < 0) greenery.north++
     else greenery.south++
@@ -1520,7 +1528,21 @@ export function campus(scene: T.Scene, editable = false) {
       const v = (i%2 ? 1 : -1) * width * (.25+.1*Math.sin(i*3.18+z))
       const gx = x + (alongX ? u : v), gz = z + (alongX ? v : u)
       const sloped = Math.abs(x)>sideGrade.inner && Math.abs(x)<sideGrade.east && z>sideGrade.start
-      grasses(gx, .066 + (sloped ? yardGrade(gx,gz) : yardGrade(x,z)), gz, i+Math.round(z))
+      const soil=.066 + (sloped ? yardGrade(gx,gz) : yardGrade(x,z))
+      grasses(gx,soil,gz,i+Math.round(z))
+      // Repeat small, staggered drifts along the sunny face of the plaza
+      // gardens. Preserve the existing paths, rear doors and bare tree pits.
+      if(alongX && width>=3 && Math.abs(x)<67 && Math.abs(z)<=70 && i%5===1){
+        const side=z<0?1:-1
+        for(let k=0;k<9;k++){
+          const a=k*2.4+i,r=.12*Math.sqrt(k)
+          const fx=gx+r*Math.cos(a),fz=z+side*(width*.34+r*Math.sin(a))
+          const scale=.62+.26*Math.sin(i+k*1.36)**2
+          const flower=blossoms[(i+k)%5===0?3:0].clone().scale(scale,scale,scale)
+          flower.rotateY(a).rotateZ(.19*Math.sin(a))
+          part(flower,petals,fx,soil,fz)
+        }
+      }
     }
   }
   function florets(x: number, y: number, z: number) {
@@ -1650,13 +1672,13 @@ export function campus(scene: T.Scene, editable = false) {
           box(graniteCap, x + dx, 0.45, cz + dz, 0.22, 0.08, 0.22)
       // Dark soil and layered clipped hedge core inside the curb.
       box('#5b4a3a', x, 0.36, cz, w - 0.32, 0.08, len - 0.32)
-      box('#5c8535', x, 0.46, cz, w - 0.38, 0.16, len - 0.42)
-      box('#6e973e', x, 0.55, cz, w - 0.58, 0.1, len - 0.72)
+      box('#404825', x, 0.46, cz, w - 0.54, 0.16, len - 0.58)
+      if(editable)box('#6e973e', x, 0.55, cz, w - 0.58, 0.1, len - 0.72)
       block(x, cz, w + 0.04, len + 0.04, 0.58)
       for (let j = 0; j < 40; j++) {
         const fz = cz - (len / 2 - 0.6) + (j / 39) * (len - 1.2) + (rand() - 0.5) * 0.24
         const fx = x + (rand() - 0.5) * 0.68
-        part(new T.IcosahedronGeometry(0.22, 1), '#446837', fx, 0.58, fz)
+        if(editable)part(new T.IcosahedronGeometry(0.22, 1), '#446837', fx, 0.58, fz)
         florets(fx, 0.65, fz)
         if (j % 2 === 0) grasses(x + (j % 4 ? .31 : -.31), .58, fz, j + (s < 0 ? 1 : 0))
       }
@@ -1774,6 +1796,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   // Two unequal oval tracks, with regulation-style pitch markings sized to each field.
+  const updateTurf=editable ? undefined : footballGrass(scene,sward.value)
   for (const f of fields) {
     const { x, z, w, d, fw, fd, lanes } = f
     section = z < 0 ? '北区运动场' : '南区运动场'
@@ -1799,6 +1822,13 @@ export function campus(scene: T.Scene, editable = false) {
       c.strokeStyle = '#ffded0'
       for (let i = 0; i <= lanes; i++) oval(r - 0.2 - i * 1.12, '')
       oval(r - lanes * 1.12 - 0.32, z < 0 ? '#698c5b' : '#a74e47')
+      // The GLB export needs flat paint. In WebGL, pitchGLSL draws the
+      // lines in metres, so avoid a second blurred outline under the paint.
+      if (!editable) {
+        for (const s of [-1, 1])
+          for (let j=0;j<lanes;j++) c.strokeRect(r-(j+1)*1.12,s*a,1.12,.11)
+        return
+      }
       for (let i = 0; i < 16; i++) {
         c.fillStyle = i % 2 ? '#6d8d55' : '#557c4c'
         c.fillRect(-fw / 2, -fd / 2 + (i * fd) / 16, fw, fd / 16 + 0.02)
@@ -1822,7 +1852,7 @@ export function campus(scene: T.Scene, editable = false) {
     const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron' })
     tracks.set(pitch, f)
     baseY = 0
-    part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, z < 0 ? fieldRise : 0.029, z)
+    part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, pitchLevel(f), z)
     if (z < 0) {
       // All north athletics fixtures use the same raised deck.
       baseY = fieldRise
@@ -2256,7 +2286,8 @@ export function campus(scene: T.Scene, editable = false) {
           box('#908579',x,.55,edge-3.34,1.9,1.1,2.03)
           box(iron,x,.52,edge-5.1,1.1,.64,1.1,true)
           pole('#64554a',x,.78,edge-5.1,.56,.12,.66)
-          part(new T.IcosahedronGeometry(.65,1).scale(1,.83,1),'#637b3c',x,1.07,edge-5.1)
+          if(editable)part(new T.IcosahedronGeometry(.65,1).scale(1,.83,1),'#637b3c',x,1.07,edge-5.1)
+          else green.push(new T.Matrix4().makeScale(1.03,.82,1.03).setPosition(x,baseY+.89,edge-5.1))
           for (let j=0;j<7;j++) pole('#74818a',dir*4.32,.17*j,edge-4.4+.4*j,.034,.94)
           for(const y of [.42,.93]) part(new T.CylinderGeometry(.042,.042,2.65,12)
             .rotateX(Math.atan2(2.4,1.02)),'#99a6b3',dir*4.32,y+.51,edge-3.2)
@@ -2699,8 +2730,14 @@ export function campus(scene: T.Scene, editable = false) {
   const breeze = windInLeaves(leafMat)
   leafMat.alphaTest = 0.42
   leafMat.side = T.DoubleSide
-  const crownMat = groveMaterial()
-  const shrubs = editable ? undefined : planting(scene, crownMat)
+  const crownMat = groveMaterial(understory?.canopy)
+  const shrubPlan=editable ? undefined : shrubLayout()
+  // The roadside boxwood kit has its origin on the soil, while the common
+  // LOD system uses a pivot one third of the way up each shrub.
+  shrubPlan?.sets.set('boxwood',green.map(({elements:e},i)=>{
+    const r=Math.hypot(e[0],e[2])*.62,h=e[5]*.89
+    return [e[12],e[13]+h*.32,e[14],r,h,r,i%5,Math.atan2(e[8],e[0])]
+  }))
   const crownShape = plantGeometry('Crown0')
   const crowns = new T.InstancedMesh(crownShape ?? groveGeometry(true), crownMat, 7500)
   const variedShape = plantGeometry('Crown1')
@@ -2783,16 +2820,22 @@ export function campus(scene: T.Scene, editable = false) {
       )
       return
     }
-    // Shared crown across distances, with extra leaf sprays close to the camera.
+    // Rotate the branch system as a unit. Spreading elms, rounded courtyard
+    // trees and ascending leaders reuse the same two resident canopy meshes.
+    const habit=Math.abs(Math.round(x*3.73+z*1.17))%3
+    const spread=[1.14,.92,.76][habit]
+    const turn=x*3.173+z*1.87
+    const tones=[['#486637','#54713b','#6d893c','#8a9d4f'],
+      ['#355b42','#4b7546','#638549','#829953'],['#485c39','#5b7842','#718d44','#889f5e']]
     for (let j = 0; j < 4; j++) {
-      const a = j * 2.4
+      const a = j * 2.4+turn,reach=(j===3?.07:.21)*spread
       o.position.set(
-        x + Math.cos(a) * h * 0.16,
-        baseY + h * (0.71 + rand() * 0.24),
-        z + Math.sin(a) * h * 0.16,
+        x + Math.cos(a) * h * reach,
+        baseY + h * (.715+.062*j+rand()*.116+habit*.023),
+        z + Math.sin(a) * h * reach,
       )
-      o.scale.set(h * 0.25, h * 0.307, h * 0.263)
-      o.rotation.set(0, a, 0.16)
+      o.scale.set(h*.292*spread,h*(.241+.045*habit),h*.265*spread)
+      o.rotation.set(.13*Math.cos(a),a,.28*Math.sin(a))
       o.updateMatrix()
       const batch = variedCrowns && ((Math.round(x+z)+j) & 1) ? variedCrowns : crowns
       batch.setMatrixAt(batch.count, o.matrix)
@@ -2806,38 +2849,44 @@ export function campus(scene: T.Scene, editable = false) {
                   ? '#ae6e3d'
                   : '#b69352'
                 : '#c3a55d'
-              : ['#718951', '#647c44', '#526c42', '#8b9b56'][j],
+              : tones[habit][j],
           )
           .multiplyScalar(0.82 + rand() * 0.54),
       )
     }
     if (x <= -276 || x === 119 || Math.abs(z) >= 244 || x > 125) return
     for (let j = 0; j < 8; j++) {
-      const a = j * 2.4,
-        dx = Math.cos(a) * h * 0.24,
-        dz = Math.sin(a) * h * 0.24,
-        dy = h * (0.22 + rand() * 0.19)
-      const len = Math.hypot(dx, dy, dz),
-        base = h * (0.38 + j * 0.025)
+      const a = j * 2.4+turn,
+        dx = Math.cos(a) * h * .258*spread,
+        dz = Math.sin(a) * h * .258*spread,
+        dy = h * (.255 + rand() * .13+habit*.023)
+      const base = h * (.355 + j * .025)
       // Curved, tapering branches visibly connect the leaf clusters. The
       // foliage end point and collision layout remain the original ones.
       const g=taperedBough([
-        new T.Vector3(0,base,0),new T.Vector3(dx*.31,base+dy*.46,dz*.31),
-        new T.Vector3(dx*.70,base+dy*.75,dz*.70),new T.Vector3(dx,base+dy,dz)
-      ],[h*.019,h*.014,h*.0085,.028],8)
+        new T.Vector3(0,base,0),new T.Vector3(dx*.27-dz*.11,base+dy*.46,dz*.27+dx*.11),
+        new T.Vector3(dx*.68-dz*.06,base+dy*.75,dz*.68+dx*.06),new T.Vector3(dx,base+dy,dz)
+      ],[h*.016,h*.010,h*.005,.018],6)
       part(g,bark,x,0,z)
+      // Fork the primary bough into a fine upturned lateral below the leaves.
+      const hand=j%2?1:-1
+      part(taperedBough([
+        new T.Vector3(dx*.27-dz*.11,base+dy*.46,dz*.27+dx*.11),
+        new T.Vector3(dx*.57-dz*hand*.38,base+dy*.69,dz*.57+dx*hand*.38),
+        new T.Vector3(dx*.78-dz*hand*.59,base+dy*.89,dz*.78+dx*hand*.59)
+      ],[h*.007,h*.004,.012],4),bark,x,0,z)
       const shade = autumn
         ? ['#b77b3d', '#c9a056', '#ddaf5e', '#e0bb6e']
         : ['#486139', '#68864c', '#80964d', '#a5ad6b']
       for (let k = 0; k < (Math.abs(x) < 67 && Math.abs(z) < 70 ? 26 : 12); k++) {
         const p = rand() * 6.28,
-          r = Math.sqrt(rand()) * h * 0.195,
+          r = Math.sqrt(rand()) * h * .166*spread,
           v = rand()
         tuft(
           x + dx + Math.sin(p) * r,
-          base + dy + (v - 0.45) * h * 0.33,
+          base + dy + (v - 0.36) * h * .253,
           z + dz + Math.cos(p) * r,
-          h * (0.17 + rand() * 0.15),
+          h * (.11 + rand() * .136),
           shade[Math.floor(v * 4)],
         )
       }
@@ -2889,7 +2938,7 @@ export function campus(scene: T.Scene, editable = false) {
           k % 2 ? '#52733a' : '#7c9942',
         )
   }
-  for (let j = 0; j < 40; j++) {
+  if(editable)for (let j = 0; j < 40; j++) {
     const a = j * 2.4,
       rad = 2 + rand() * 1.64
     part(
@@ -3100,6 +3149,13 @@ export function campus(scene: T.Scene, editable = false) {
   }
   scene.userData.blenderPlanting = greenery
   const updateTreeWells=treeWells(scene,roots,editable)
+  // Reserve room for the circular soil collars in the planting islands.
+  if(shrubPlan)for(const [key,samples] of shrubPlan.sets){
+    if(key==='boxwood')continue
+    shrubPlan.sets.set(key,samples.filter(([x,,z,r])=>!roots.some(p=>
+      Math.abs(p.x-x)<2 && (p.x-x)**2+(p.z-z)**2 < (.61+r*.37)**2)))
+  }
+  const shrubs=shrubPlan && planting(scene,groveMaterial(),shrubPlan)
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
     const detailed=broadleafSpray()
@@ -3128,8 +3184,9 @@ export function campus(scene: T.Scene, editable = false) {
     sprays.clear()
   }
   const updateSeason=editable?undefined:season(scene)
-  if (!editable) {
-    const finishes = { atlas: siteLight(blocks, lamps), glow: windowGlow, detail }
+  const atlas=editable ? undefined : siteLight(blocks,lamps,shrubPlan?.sets)
+  if (atlas) {
+    const finishes = { atlas, glow: windowGlow, detail }
     for (const m of lawn) stoneFinish(m, finishes, 'grass')
     for (const [m, field] of tracks) {
       stoneFinish(m, finishes, 'track', field)
@@ -3226,7 +3283,7 @@ export function campus(scene: T.Scene, editable = false) {
     survey.add('solid',rectAt(b.x,b.z,b.w+.18,b.d+.18))
   const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
   lawnMesh.coverExposed(grounds,(x,z)=>groundLevel(x,z)-.014,canGrass)
-  lawnMesh.mount(scene,editable)
+  lawnMesh.mount(scene,editable,atlas,roots)
   mountEdges(scene,survey.trace(grounds,(x,z)=>(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)||noEdge(x,z)||onYellowPath(x,z,.21)),editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
@@ -3281,6 +3338,7 @@ export function campus(scene: T.Scene, editable = false) {
     updateSeason?.(eye,detail.value)
     pines.update(eye,detail.value)
     shrubs?.(detail.value,eye)
+    updateTurf?.(eye,detail.value)
     if (!editable) lawnMesh.animate(t, eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)

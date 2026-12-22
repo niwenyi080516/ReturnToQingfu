@@ -1,9 +1,10 @@
 import { eastWing } from './aerial.ts'
 import * as T from 'three'
 import {weather} from './outdoor-light.ts'
+import {clippedShrub, shrubMaterial, understory} from './understory.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
-  venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
+  venus, ancientTree, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
   westAisles, fieldVerge, eastEntries, southEntries, entryWidth, clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
 } from './layout.ts'
 import { nearOpening } from './crossings.ts'
@@ -75,8 +76,8 @@ function fallbackSpray() {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-export function groveMaterial() {
-  const map=weather.foliage.value??fallbackSpray()
+export function groveMaterial(atlas?:T.Texture) {
+  const map=atlas??weather.foliage.value??fallbackSpray()
   const mat = new T.MeshStandardMaterial({
     map,
     alphaTest: 0.31,
@@ -124,7 +125,7 @@ export function groveMaterial() {
 // axes. These clumps are visual ground cover, never extra solid barriers.
 export function shrubLayout() {
   const sets = new Map<string, number[][]>()
-  const colors = ['#567344', '#6c824b', '#85965a', '#39553a', '#67784a', '#81784c', '#ad8b54', '#99a466']
+  const colors = ['#467344', '#728844', '#80914a', '#345d40', '#577546', '#5d7541', '#a8854d', '#91a658']
   let seed = 8125
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function bush(x: number, z: number, ground: number, r: number, h: number, tone: number) {
@@ -154,30 +155,28 @@ export function shrubLayout() {
     for (let i = 0; i < n; i++) {
       const u = ((i - (n - 1) / 2) * length) / n
       const v = (rand() - 0.5) * radius * 0.8
-      const rad = radius * (0.74 + rand() * 0.59)
+      const rad = radius * (0.68 + rand() * 0.5)
+      const rhythm=.88+.18*Math.sin(i*1.92+x*.41)
       bush(
         x + (horizontal ? u : v),
         z + (horizontal ? v : u),
         ground,
         rad,
-        h * (0.6 + rand() * 0.61),
+        h * (.94 + rand() * .47) * rhythm,
         i % 9 < 2 ? 5 : Math.floor(rand() * 5),
       )
     }
   }
   for (const { sign: s } of campuses) {
     for (const side of [-1, 1]) {
-      if (s < 0) {
-        for (const [u,v] of [[22,45],[27,52],[33,39],[41,41],[43,59],[55,53],[59,47]])
-          row(side * u, -v, 4.8, true, .04, 1.16, .55)
-      }
       row(side * 6.85, 54.5 * s, 15.4, false, 0.39, 0.59, 0.5)
     }
     for (const { z, half } of westCourts) {
       row(-278, s * z, half * 2 + 10, false, 0.01, 1.65, 0.92)
     }
-    // Keep the lettering on both gate walls free of shrubs.
-    row(76, s * 15, 34, true, .01, 1, .8)
+    // The gate apron and the fans of yellow paving are hardscape. Group
+    // their low plantings on the planted strip east of the two plazas.
+    for(const z of [38,50,65])row(72.3,s*z,8.5,false,.012,.85,.56)
     row(85, s * 120, 30, false, 0.01, 1.34, 1.76)
     row(-277, s * 134, 210, false, 0, 1.6, 1.25)
     row(-88, s < 0 ? -242 : 244.5, 366, true, 0, 1.4, 0.92)
@@ -205,7 +204,7 @@ export function shrubLayout() {
       w > d,
       0.065,
       Math.min(1.58, Math.min(w, d) * 0.34),
-      0.67,
+      Math.min(.96,.54 + Math.min(w,d)*.087),
     )
     if (Math.min(w, d) > 4)
       row(
@@ -252,6 +251,13 @@ export function shrubLayout() {
         }
       }
     }
+  }
+  // Underplant the raised soil of the ancient tree with a broken ring.
+  for(let i=0;i<30;i++){
+    const a=i*2.39996, r=2.05+1.57*rand()
+    const dx=r*Math.cos(a),dz=r*Math.sin(a)
+    if(Math.hypot(dx-1.62,dz-3.25)<1.5)continue
+    bush(ancientTree.x+dx,ancientTree.z+dz,.245,.54+rand()*.29,.48+rand()*.41,i%5)
   }
   return { sets, colors }
 }
@@ -309,42 +315,67 @@ export function shrubLeaves() {
   g.setIndex(idx);g.computeVertexNormals()
   return mergeGeometries([g.toNonIndexed(),...core])
 }
-export function planting(scene: T.Scene, material: T.MeshStandardMaterial) {
-  const geometry = groveGeometry(), detailed=shrubLeaves()
-  const leafMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91})
-  const { sets, colors } = shrubLayout()
+export function planting(scene: T.Scene, material: T.MeshStandardMaterial, {sets,colors}:ReturnType<typeof shrubLayout>) {
+  const geometry=groveGeometry()
+  const variants=understory ? [clippedShrub(),...understory.shrubs,clippedShrub(55)] : [shrubLeaves()]
+  const loose=understory && shrubMaterial(understory.willow,false)
+  const clipped=understory && shrubMaterial(understory.privet,true)
+  const materials=understory ? [clipped!,loose!,loose!,clipped!] :
+    [new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91})]
+  const baseTint=new T.Color(.13,.26,.13), balance=new T.Color(4.85,3.92,5.63)
   const temp = new T.Object3D(), tint = new T.Color()
   const cells=new Map<string,number[][]>()
   for(const entries of sets.values()) for(const sample of entries){
-    const key=[Math.floor(sample[0]/26),Math.floor(sample[2]/26)].join('/')
+    const key=[Math.floor(sample[0]/21),Math.floor(sample[2]/21)].join('/')
     if(!cells.has(key))cells.set(key,[])
     cells.get(key)!.push(sample)
   }
-  const groups: {far:T.InstancedMesh,near:T.InstancedMesh}[]=[]
+  const groups: {far:T.InstancedMesh,near:T.InstancedMesh[]}[]=[]
   for (const entries of cells.values()) {
     const far=new T.InstancedMesh(geometry,material,entries.length)
-    const near=new T.InstancedMesh(detailed,leafMaterial,entries.length)
+    const near=variants.map((g,i)=>new T.InstancedMesh(g,materials[i],entries.length))
+    for(const mesh of near)mesh.count=0
     for (const [i, [x,y,z,w,h,d,c,a]] of entries.entries()) {
       temp.position.set(x,y,z);temp.rotation.y=a;temp.scale.set(w,h,d);temp.updateMatrix()
       tint.set(colors[c])
-      for(const mesh of [far,near]){
-        mesh.setMatrixAt(i,temp.matrix);mesh.setColorAt(i,tint)
+      far.setMatrixAt(i,temp.matrix);far.setColorAt(i,tint)
+      // Narrow, clipped beds stay compact. Mix loose sprays in broader ones.
+      const variant=!understory ? 0 : w<=.66 ? 3 : a<2.75 ? (a<1.36?1:2) : 0
+      const mesh=near[variant]
+      if(understory)tint.lerp(baseTint,.33).multiply(balance)
+      if(variant===1||variant===2){
+        // The scanned shoots are open at their base. Nest them in lower
+        // foliage, keeping the lowest buds on the same soil plane.
+        temp.position.y=y-h*.105
+        temp.scale.set(w*.82,h*.68,d*.82)
+        temp.updateMatrix()
+        const lower=near[3]
+        lower.setMatrixAt(lower.count,temp.matrix)
+        lower.setColorAt(lower.count++,tint)
+        tint.multiplyScalar(1.34)
+        temp.position.y=y
+        temp.scale.set(w*.9,h,d*.9)
+        temp.updateMatrix()
       }
+      mesh.setMatrixAt(mesh.count,temp.matrix)
+      mesh.setColorAt(mesh.count++,tint)
     }
-    for(const mesh of [far,near]){
+    const used=near.filter(mesh=>mesh.count>0)
+    for(const mesh of [far,...used]){
       mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
+      mesh.visible=mesh===far
       scene.add(mesh)
     }
     far.castShadow=true
-    near.visible=false
-    groups.push({far,near})
+    groups.push({far,near:used})
   }
   scene.userData.shrubCells=groups.length
   return (quality:number,eye:T.Vector3) => {
     for(const {far,near} of groups){
       const distance=far.boundingSphere!.distanceToPoint(eye)
-      near.visible=quality>0 && distance<[0,17,29][quality] && eye.y<18
-      far.visible=!near.visible && distance<[115,330,680][quality]
+      const close=distance<[2,10,18][quality]+(near[0].visible?1.4:0) && eye.y<18
+      for(const mesh of near)mesh.visible=close
+      far.visible=!close && distance<[115,330,680][quality]
     }
   }
 }
