@@ -1,7 +1,7 @@
 import type { Bounds } from './ground-edges.ts'
 import * as T from 'three'
 import type { lawnKit } from './lawn.ts'
-import { groundLevel, highRoad, westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
+import { groundLevel, westEntries, entryWidth, westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
 import { boxwood, crabapple, instances, type TreeSite } from './orchard.ts'
 import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
@@ -84,8 +84,17 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       .scale(new T.Vector3(scale, scale * stretch, scale)).setPosition(x, y, z)
   }
   function border(left: number, right: number, z: number, tall = false) {
-    const y = tall ? 0.625 : highRoad+0.108, w = right - left, d = tall ? 2.8 : 1.26
-    box(soil, (left + right) / 2, y / 2, z, w, y, d)
+    const w = right - left, d = tall ? 2.8 : 1.26
+    const soilTop=(x:number)=>tall?.625:groundLevel(x,z)+.108
+    if(tall)box(soil,(left+right)/2,.625/2,z,w,.625,d)
+    else {
+      const cells=Math.ceil(w/1.2)
+      for(let j=0;j<cells;j++){
+        const cell=w/cells,x=left+(j+.5)*cell,y=soilTop(x),base=groundLevel(x,z)-.08
+        box(soil,x,(y+base)/2,z,cell,y-base,d)
+        block(x,z,cell,d,y+.042,base)
+      }
+    }
     for (const side of [-1, 1]) {
       const edge = z + side * d / 2
       if (tall) {
@@ -101,20 +110,21 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
         box(coping, end, 0.681, z, 0.225, 0.087, d - 0.26)
       } else {
         curb(left, right, edge, 0.115, 0.155)
-        box(coping, side === 1 ? right : left, highRoad+0.077, z, 0.11, 0.154, d - 0.12)
+        const x=side===1?right:left
+        box(coping,x,groundLevel(x,z)+.077,z,.11,.154,d-.12)
       }
     }
-    block((left + right) / 2, z, w, d, tall ? 0.72 : highRoad+0.15)
+    if(tall)block((left+right)/2,z,w,d,.72)
     const spacing = tall ? 0.76 : 0.46
     for (let x = left + spacing * 0.65; x < right - spacing * 0.5; x += spacing) {
       const size = tall ? 0.85 + rand() * 0.47 : 0.45 + rand() * 0.25
-      green.push(plant(x, y, z - (tall ? 0.48 : 0.19), size, tall ? 1.15 : 0.72))
-      if (tall) green.push(plant(x + 0.15, y, z + 0.25, 0.65 + rand() * 0.27, 0.7))
+      green.push(plant(x, soilTop(x), z - (tall ? 0.48 : 0.19), size, tall ? 1.15 : 0.72))
+      if (tall) green.push(plant(x + 0.15, soilTop(x), z + 0.25, 0.65 + rand() * 0.27, 0.7))
     }
     for (let x = left + 0.23; x < right - 0.16; x += 0.148) {
       for (let row = 0; row < (tall ? 3 : 2); row++) {
         const k = (Math.floor((x - left) * 0.49) + Math.floor(rand() * 1.3)) % 4
-        flowers[k].push(plant(x + rand() * 0.092, y - 0.012, z + (tall ? 1.08 : 0.41) - 0.174 * row - rand() * 0.105,
+        flowers[k].push(plant(x + rand() * 0.092, soilTop(x)-.012, z + (tall ? 1.08 : 0.41) - 0.174 * row - rand() * 0.105,
           0.68 + rand() * 0.59 + row * 0.18))
       }
     }
@@ -135,7 +145,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
     curb(sign < 0 ? west.n : front.s + 0.2, sign < 0 ? front.n - 0.2 : west.s, west.l - 0.095, 0.19, 0.145, true)
     // Leave breaks at junctions and pedestrian approaches.
     const spans = sign < 0
-      ? [[spine.n, cross.n - 0.2], [cross.s + 0.2, -95], [-89, east.n - 0.2]]
+      ? [[spine.n, cross.n - 0.2], ...[cross.s+.2,...westEntries.map(z=>z+entryWidth/2+.18)].map((a,i)=>[a,i<westEntries.length?westEntries[i]-entryWidth/2-.18:east.n-.2])]
       : [[east.s + 0.2, 78], [86, 146], [158, spine.s]]
     for (const [a, b] of spans) curb(a, b, spine.r + 0.095, 0.19, 0.14, true)
     for (const road of [front, east]) {

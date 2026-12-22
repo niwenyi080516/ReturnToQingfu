@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { kitPlugin } from '../bundle.mjs'
+import { chromium } from 'playwright-core'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// The same campus, Blender kits, daylight, materials and physics as the game;
+// only the inspection camera is externally positioned to match the reference.
+const program=await build({stdin:{resolveDir:process.cwd(),contents:`
+import * as T from 'three'
+import {loadCourt} from './src/court-kit.ts'
+import {inscriptionsReady} from './src/inscriptions.ts'
+import {campus} from './src/world.ts'
+import {daylight} from './src/light.ts'
+import {backdrop} from './src/backdrop.ts'
+import {Walker} from './src/motion.ts'
+import {fieldRise,flagCourt,groundLevel,oldFlagTrees,northFieldAccesses,trackRailSegments,fields} from './src/layout.ts'
+window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.065,2000)
+  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+  renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace
+  renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=1.04
+  renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFSoftShadowMap
+  const lighting=daylight(scene),world=campus(scene)
+  backdrop(scene);world.quality(1);lighting.shadowSize(1024)
+  world.illuminate(lighting.select(renderer,0))
+  document.body.append(renderer.domElement)
+  const cases={
+    'terrace-tennis-overview': [[-70.6,5,-84.0],[-81.25,1.35,-85.25],56],
+    'terrace-training-overview': [[-70.6,5.15,-120.3],[-81.25,1.5,-121.1],56],
+    'terrace-tennis': [[-75,3.38,-85.25],[-87,1.3,-85.25],62],
+    'terrace-training': [[-75,3.68,-121.1],[-87,1.55,-121.1],62],
+    'flag-touchline': [[-150,fieldRise+3,-92],[flagCourt.x,fieldRise+5.2,flagCourt.z],60],
+    'west-trees': [[-196.7,4.6,-154.3],[-196.5,2.3,-91],64],
+    'gym-rising-road': [[-111,3.6,-161.5],[-199,2.7,-161.5],60],
+    'open-track-verge': [[-124,fieldRise+2.8,-120],[-108,fieldRise+1.3,-73],62],
+    'south-greenbelt': [[-200.2,4.15,-20.2],[-125,1.5,-23.2],65],
+    'football-flag-old-trees': [[-185,13.2,-72],[-186,2,-92],56],
+  }
+  window.shotNames=Object.keys(cases)
+  window.draw=name=>{
+    const [pos,target,fov]=cases[name];camera.position.fromArray(pos);camera.lookAt(...target)
+    camera.fov=fov;camera.updateProjectionMatrix()
+    lighting.follow(camera);world.animate(2.2,camera.position);renderer.shadowMap.needsUpdate=true
+    renderer.render(scene,camera)
+    return renderer.domElement.toDataURL('image/png').split(',')[1]
+  }
+  window.verify=()=>{
+    function check(ok,msg){if(!ok)throw Error(msg)}
+    const steps=[]
+    // Actual colliders from campus(scene), rather than only test fixtures.
+    for(const z of [-85.25,-121.1])for(const run of [false,true]){
+      const a=northFieldAccesses.find(a=>a.side==='east'&&a.center===z)
+      const w=new Walker(world.blocks,world.seats)
+      check(w.restore({x:-76.8,z,y:groundLevel(-76.8,z),heading:-Math.PI/2,pitch:0}),'east stair start blocked '+z)
+      const start={x:w.x,y:w.y,z:w.z}
+      const input={right:0,forward:1,run,low:false,up:false}
+      for(let i=0;i<900&&w.x>a.crest-1.05;i++)w.step(1/120,input)
+      check(w.x<=a.crest-1.05&&Math.abs(w.y-fieldRise)<.002,'ascend failed '+JSON.stringify([z,run,w.x,w.y]))
+      const top={x:w.x,y:w.y,z:w.z}
+      w.heading=Math.PI/2
+      for(let i=0;i<900&&w.x<a.road+.8;i++)w.step(1/120,input)
+      for(let i=0;i<120;i++)w.step(1/120,{...input,forward:0})
+      check(w.x>a.road+.8&&Math.abs(w.y-groundLevel(w.x,w.z))<.02,'descend failed '+JSON.stringify([z,run,w.x,w.y]))
+      steps.push({z,run,start,top,end:{x:w.x,y:w.y,z:w.z}})
+    }
+    const road=new Walker(world.blocks,world.seats),startX=-110,z=-161.5
+    check(road.restore({x:startX,z,y:groundLevel(startX,z),heading:-Math.PI/2,pitch:0}),'gym road start')
+    const startY=road.y
+    for(let i=0;i<4000&&road.x>-195;i++)road.step(1/120,{right:0,forward:1,run:true,low:false,up:false})
+    check(road.x<=-195&&road.y-startY>.2,'actual road climb failed '+JSON.stringify([road.x,road.y]))
+    const flag=scene.getObjectByName('五星红旗');check(flag&&Math.abs(flag.position.x-flagCourt.x)<1e-6,'flag not at field edge')
+    check(Math.abs(flag.position.y-(13.3+fieldRise))<1e-6,'flag cloth detached from pole')
+    for(const p of oldFlagTrees)check(world.blocks.some(b=>Math.abs(b.x-p.x)<.03&&Math.abs(b.z-p.z)<.03&&b.top>4),'old flag tree missing')
+    check(!world.blocks.some(b=>Math.abs(b.x-(fields[0].x+fields[0].w/2+1))<.02&&b.w<.1&&b.d>5&&b.top<fieldRise+1.1),'old court-side rail collision still present')
+    check(world.blocks.some(b=>Math.abs(b.x+109.8)<.01&&b.d>20&&b.top>fieldRise+3),'court high net missing')
+    return {steps,road:{startX,startY,endX:road.x,endY:road.y},flag:{x:flag.position.x,y:flag.position.y,z:flag.position.z},assets:scene.userData.blenderPlanting}
+  }
+})
+`},plugins:[kitPlugin],bundle:true,write:false,format:'iife',target:'es2022'})
+const chrome=process.env.QINGFU_CHROMIUM, out=process.env.QINGFU_CAPTURES||'../qingfu-field-delivery'
+mkdirSync(out,{recursive:true})
+const browser=await chromium.launch({...(chrome?{executablePath:chrome}:{channel:'chrome'}),headless:true,args:['--enable-unsafe-swiftshader',...(chrome?['--no-zygote','--in-process-gpu','--use-angle=swiftshader','--disable-dev-shm-usage']:[])]})
+const errors=[]
+try{
+  const page=await browser.newPage({viewport:{width:1160,height:652},reducedMotion:'reduce'})
+  page.setDefaultTimeout(180000)
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('console',m=>{if(m.type()==='error'||/使用内置中庭模型|题字贴图加载失败/.test(m.text()))errors.push(m.text())})
+  await page.addScriptTag({content:program.outputFiles[0].text})
+  await page.evaluate(()=>window.ready)
+  const result=await page.evaluate(()=>window.verify())
+  writeFileSync(join(out,'actual-collision-qa.json'),JSON.stringify(result,null,2))
+  console.log('Actual campus renderer/walker verification:',JSON.stringify(result))
+  for(const name of (await page.evaluate(()=>window.shotNames)).filter(n=>!process.env.QINGFU_FIELD_SHOTS||process.env.QINGFU_FIELD_SHOTS.split(',').includes(n))){
+    const png=await page.evaluate(name=>window.draw(name),name)
+    writeFileSync(join(out,name+'.png'),Buffer.from(png,'base64'))
+    console.log('Captured real campus scene:',name)
+  }
+  assert.deepEqual(errors,[])
+}finally{await browser.close()}

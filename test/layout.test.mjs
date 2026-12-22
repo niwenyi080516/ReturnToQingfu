@@ -105,12 +105,15 @@ test('south approaches line up with the road and never fall below the bank', () 
     if (!level) assert.equal(base + steps * rise, 0)
   }
 })
-test('the north dais replaces only the north stand and leaves the track clear', () => {
+test('the north dais stands just inside the football touchline, keeps the running lanes clear and retains the map destination', () => {
   assert.deepEqual(bleachers.map(b => b.name), ['南区操场看台'])
-  assert.equal(landmarks[14].name, flagCourt.name)
-  assert.equal(flagCourt.z, fields[0].z)
-  assert(!intersects(flagCourt,fields[0]))
-  assert.equal(surface(flagCourt.x, flagCourt.z), '石板路')
+  assert.equal(landmarks[14].name,flagCourt.name)
+  assert.equal(flagCourt.z,fields[0].z)
+  const north=fields[0],line=north.x-north.fw/2
+  assert.ok(Math.abs(flagCourt.x-flagCourt.w/2-line-.3)<1e-8)
+  assert.ok(flagCourt.x+flagCourt.w/2<north.x)
+  assert.equal(surface(flagCourt.x,flagCourt.z),'石板路')
+  assert.equal(locationName(landmarks[14].x,landmarks[14].z),flagCourt.name)
 })
 test('Venus is between the south pools and faces the flat approach', () => {
   assert.equal(venus.x, 0)
@@ -331,11 +334,11 @@ test('rubber surrounds the oval and covers the planted walkway, not the pitch', 
 })
 
 test('north basketball forecourt joins the green deck without changing the gym road', async () => {
-  const { sportDeckAt, surface } = await import('../src/layout.ts')
+  const { sportDeckAt, surface, northFieldAccessAt } = await import('../src/layout.ts')
   for (const x of [-118.4,-113,-101,-92,-86,-81.6]) {
     for (const z of [-158.1,-155,-151]) {
       assert.ok(sportDeckAt(x,z),`${x},${z}`)
-      assert.equal(surface(x,z),'跑道')
+      assert.equal(surface(x,z),northFieldAccessAt(x,z)?'石板路':'跑道')
     }
     assert.equal(surface(x,-161.5),'柏油路')
   }

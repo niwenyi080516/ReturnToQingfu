@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { entranceZ, roseWalk, roadsideFenceZ } from './layout.ts'
+import { entranceZ, roseWalk, roadsideFenceZ, flagCourt, fieldRise, groundLevel } from './layout.ts'
 
 export const seconds = 7
 type Shot = {
@@ -60,8 +60,8 @@ export const shots: Shot[] = [
   { name: '后院登场', start: [-73.2, -0.65, 158.7], end: [-77.2, -0.86, 157.1], target: [-84, -0.98, 157], fov: 47, light: 1 },
   { name: '广场石阶', start: [-74.3, 1.59, 79.2], end: [-78.3, 2.19, 81.3], target: [-85.3, 0.76, 82], fov: 48, light: 1 },
   { name: '南场斜阳', start: [-225, 84, 239], end: [-188, 78, 245], target: [-81, 0, 83], fov: 53, light: 1 },
-  { name: '北场国旗', start: [-171, 2.6, -83], end: [-177, 3.3, -90], target: [-195.8, 7.55, -93.4], fov: 46, light: 1 },
-  { name: '体育馆花径', start: [-190, 2.1, -161.9], end: [-181, 1.36, -163.6], target: [-157, 1.52, -162], fov: 50, light: 0 },
+  { name: '北场国旗', start: [-147, fieldRise+3, -83.8], end: [-164, fieldRise+2.1, -92], target: [flagCourt.x, fieldRise+7.4, flagCourt.z], fov: 46, light: 1 },
+  { name: '体育馆花径', start: [-110, groundLevel(-110,-161.9)+2.1, -161.9], end: [-126, groundLevel(-126,-161.9)+1.66, -161.9], target: [-196, groundLevel(-196,-161.9)+1.3, -161.9], fov: 50, light: 0 },
   { name: '临街校道', start: [-266, 2.86, -14.2], end: [-257, 2.15, -14.5], target: [-236, 1.45, -14.5], fov: 51, light: 0 },
   { name: '海棠映窗', start: [-265.7, 1.68, -86.5], end: [-262.6, 2.49, -86.05], target: [-254, 2.44, -93.1], fov: 48, light: 0 },
   { name: '海棠庭院', start: [-268, 3.07, -156.3], end: [-261, 1.78, -157], target: [-227, 2.49, -157], fov: 56, light: 0 },
@@ -71,8 +71,8 @@ export const shots: Shot[] = [
   { name: '南区缓坡', start: [79, 2.48, 92], end: [78, 1.8, 104], target: [79, -.72, 138], fov: 51, light: 1 },
   {
     name: '跑道尽头',
-    start: [-178, 2.5, -62],
-    end: [-169, 4.1, -65],
+    start: [-178, fieldRise+1.6, -62],
+    end: [-169, fieldRise+3.2, -65],
     target: [-138, 7.7, -164],
     fov: 28,
     light: 1,

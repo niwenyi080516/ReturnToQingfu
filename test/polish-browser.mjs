@@ -34,7 +34,7 @@ async function launch(mobile){
  assert.ok(stats.crownCells>10 && stats.shrubCells>10 && stats.seasonLeaves>1200)
  await tick()
  assert.equal(await page.locator('#loading').isVisible(),false)
- assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.1')
+ assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.2')
  await snap(mobile?'mobile-home':'final-home')
  console.log('scene ready',mobile?'mobile':'desktop',stats)
  return {page,tick,click,snap,reply}
