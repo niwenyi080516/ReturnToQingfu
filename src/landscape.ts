@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
-  clearApproach, onCampusRoad, inWestGarden, onTerrace,
+  clearApproach, onCampusRoad, inWestGarden, onTerrace, sportDeckAt,
 } from './layout.ts'
 import { nearOpening } from './crossings.ts'
 
@@ -225,7 +225,9 @@ export function shrubLayout() {
         for (let i = 0; i < 13; i++) {
           const angle = 0.34 + 0.064 * i
           const radius = w / 2 + 2
-          bush(x + side * Math.cos(angle) * radius, start + along * Math.sin(angle) * radius, 0, 1.3, 0.46, 2)
+          const bx=x+side*Math.cos(angle)*radius,bz=start+along*Math.sin(angle)*radius
+          // Foliage at oval ends belongs only on soil beyond the hard deck.
+          if(!sportDeckAt(bx,bz,.75))bush(bx,bz,0,1.3,.46,2)
         }
       }
     }
