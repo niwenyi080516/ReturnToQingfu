@@ -87,7 +87,12 @@ function inSportDeck(x: number, z: number, f: {x:number;z:number;w:number;d:numb
 }
 // Road-facing sports aprons: east of the north practice strip and west
 // of the south courts. Keep the road itself and landscaping past the ends.
+// North basketball forecourt, looking east from the green track deck:
+// the gym cross street (-158.2) is to the left and the north fence (-149)
+// to the right. Join, but never overlap, the two existing green strips.
+export const northBasketballApron = {x:-100,z:-153.6,w:37,d:9.2}
 export const trackRoadAprons = [
+  northBasketballApron,
   {x:-79.75,z:-101.6,w:3.5,d:113.2}, // training edge (-81.5) to spine road (-78)
   {x:-84.75,z:-38.75,w:13.5,d:12.5}, // short link south of the training pad
   {x:-196.55,z:39.45,w:8.1,d:34.1}, // west road (-200.6) to court (-192.5)

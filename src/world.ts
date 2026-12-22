@@ -297,7 +297,8 @@ export function campus(scene: T.Scene, editable = false) {
   survey.add('solid',terrace)
   survey.add('solid',rectAt(0,(southCourt.back+southCourt.front)/2,southCourt.half*2,southCourt.back-southCourt.front))
   survey.add('solid',rectAt(0,-105,116,44))
-  for(const f of [...fields,northTrackWalk,...trackRoadAprons])survey.add('solid',rectAt(f.x,f.z,f.w,f.d))
+  for(const f of [...fields,northTrackWalk])survey.add('solid',rectAt(f.x,f.z,f.w,f.d))
+  for(const p of trackRoadAprons)survey.add('rubber',rectAt(p.x,p.z,p.w,p.d))
   for(const c of courts)survey.add('walk',rectAt(c.x,c.z,c.w,c.d),()=>.031)
   survey.add('walk',rectAt(training.x,training.z,training.w,training.d),()=>.039)
   function registerWalk(b:ReturnType<typeof rectAt>,y:(x:number,z:number)=>number) {
