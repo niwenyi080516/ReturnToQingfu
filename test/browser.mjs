@@ -1,3 +1,4 @@
+import { releaseVersion } from './release-version.mjs'
 import { southCourt, southMouth, yardGrade, landmarks } from '../src/layout.ts'
 import { mouth } from '../src/crossings.ts'
 import { chromium } from 'playwright-core'
@@ -26,7 +27,7 @@ async function launch(mobile) {
   // Compiling the first frame on software WebGL can exceed the interaction timeout.
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal(await page.locator('#game').getAttribute('data-court'), 'blender')
-  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.16.0')
+  assert.equal(await page.locator('#home footer span').first().innerText(), releaseVersion)
   const detail = JSON.parse(await page.locator('#game').getAttribute('data-site-detail'))
   assert.ok(detail.north > 100 && detail.south > 100 && detail.total === detail.north + detail.south)
   const planting = JSON.parse(await page.locator('#game').getAttribute('data-blender-planting'))
