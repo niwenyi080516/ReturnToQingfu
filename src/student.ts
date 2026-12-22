@@ -1,9 +1,43 @@
 import { ankle, runWeight, stepScale, jumpPose } from './gait.ts'
-import { yardGrade } from './layout.ts'
+import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
 
-function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'PlayerHead') {
+const wangBuild = new T.Vector3(.94, 1.03, .95)
+
+function mountWang(portrait: T.Group) {
+  const detail = new T.LOD()
+  // Portrait coordinates are in metres relative to the eyes. The uniform faces -Z.
+  detail.rotation.y = Math.PI
+  detail.position.set(0, .071, -.005)
+  detail.scale.set(1.035, .98, 1).divide(wangBuild)
+  for (const far of [false, true]) {
+    const group = new T.Group()
+    for (const source of portrait.children) {
+      if (!(source instanceof T.Mesh) || source.name.endsWith('Far') !== far) continue
+      const part = source.clone()
+      const mat = part.material as T.MeshStandardMaterial
+      part.castShadow = part.receiveShadow = !mat.transparent
+      if (source.name === 'WangLocks') {
+        mat.transparent = true
+        mat.opacity = .62
+      }
+      if (mat.transparent) mat.depthWrite = false
+      if (/^Wang(Skin|Ear)/.test(source.name)) {
+        // Preserve the soft portrait lighting when under the fringe or in campus shade.
+        mat.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight = mix(diffuseColor.rgb * vec3(1.02, 0.96, 0.90), outgoingLight, 0.40);\n#include <opaque_fragment>')
+        }
+      }
+      group.add(part)
+    }
+    detail.addLevel(group, far ? 5.8 : 0, .1)
+  }
+  return detail
+}
+
+function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'PlayerHead' | T.Group) {
   const root = new T.Group()
   scene.add(root)
   function joint(parent: T.Object3D, name: string, x: number, y: number) {
@@ -60,7 +94,18 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
     crest.position.y=-.92
     crest.castShadow=false
     chest.add(crest)
-    if (face === 'PlayerHead') {
+    if (typeof face !== 'string') {
+      // Fit this uniform locally, leaving the other students' rest meshes untouched.
+      mesh.geometry = uniform.geometry.clone()
+      const position = mesh.geometry.getAttribute('position')
+      const color = mesh.geometry.getAttribute('color')
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) > 1.48 && color.getY(i) > .15 && Math.abs(position.getX(i)) < .065)
+          color.setXYZ(i, .46, .21, .16)
+      }
+      head.add(mountWang(face))
+      root.scale.copy(wangBuild)
+    } else if (face === 'PlayerHead') {
       const playerHead = mount(face)
       playerHead.castShadow = false
       playerHead.position.y = -1.56
@@ -98,6 +143,35 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   return { root, hips, chest, head, limbs, shadow }
 }
 
+
+export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
+  const { root, chest, head, limbs, shadow } = rig(scene, models, portrait)
+  const { x, z } = wang
+  root.name = wang.name
+  const turn = .22
+  root.position.set(x, .018, z)
+  shadow.position.set(x, .026, z)
+  root.rotation.y = Math.PI - turn
+  for (const {s,arm,forearm,shoe} of limbs) {
+    arm.rotation.z = s*.062
+    arm.rotation.x = -.085 + s*.023
+    forearm.rotation.x = .22 + s*.06
+    shoe.rotation.y = -s*.105
+  }
+  return (p: Walker, t: number, talking: boolean, posing = false) => {
+    t += 1.73
+    const dx = x-p.x, dz = p.z-z
+    const near = Math.max(0,Math.min(1,(8-Math.hypot(dx,dz))/4))
+    const yaw = posing ? .16 : talking ? 0 : T.MathUtils.clamp(Math.atan2(dx,dz),-1.05,1.05)
+    chest.position.y = .04 + .003*Math.sin(t*2.7)
+    chest.rotation.y = talking ? turn*.54 : -.29*yaw*near
+    head.rotation.y = turn - chest.rotation.y - near*yaw + .021*Math.sin(t*1.7)
+    limbs[0].forearm.rotation.x = talking ? .50 + .17*Math.sin(t*2.8) : .23
+    limbs[1].arm.rotation.z = .075 + .012*Math.sin(t*2.1)
+    head.rotation.x = -.018 + (talking ? .035 : .009)*Math.sin(t*3.7)
+    head.rotation.z = .023*Math.sin(t*1.3)
+  }
+}
 
 export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'PlayerHead' = 'PlayerHead') {
   const { root, hips, chest, head, limbs, shadow } = rig(scene, models, face)

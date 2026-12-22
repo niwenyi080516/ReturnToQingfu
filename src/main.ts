@@ -26,13 +26,13 @@ import {
   southTrees,
   passages,
   yardGrade,
-  statue, venus, training, classmate,
+  statue, venus, training, classmate, wang, schoolmates,
 } from './layout.ts'
 import * as T from 'three'
 import { campus } from './world.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
-import { models } from './court-kit.ts'
-import { student } from './student.ts'
+import { models, wangPortrait } from './court-kit.ts'
+import { student, wangZhinan } from './student.ts'
 import { Companion, stops } from './companion.ts'
 import { Footsteps } from './audio.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
@@ -59,8 +59,10 @@ const lighting = daylight(scene)
 const world = campus(scene),
   hero = student(scene, models),
   ni = student(scene, models, 'NiHead'),
-  companion = new Companion(world.blocks, load('companion-stamps')),
-  player = new Walker(world.blocks, world.seats)
+  updateWang = wangZhinan(scene, models, wangPortrait),
+  blocks = [...world.blocks, wang],
+  companion = new Companion(blocks, load('companion-stamps')),
+  player = new Walker(blocks, world.seats)
 canvas.dataset.court = scene.userData.court ? 'blender' : 'procedural'
 if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.userData.siteDetail)
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
@@ -98,8 +100,8 @@ if (saved && !player.restore(saved)) {
     saved = { ...saved, z: Math.sign(saved.z)*(mouth+2.4) }
   if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z)) && saved.y === 0)
     saved = { ...saved, y: yardGrade(saved.x, saved.z) }
-  if (Math.hypot(saved.x-classmate.x, saved.z-classmate.z) < .8)
-    saved = { ...saved, z: classmate.z + 2, y: 0 }
+  const npc = schoolmates.find(site => Math.hypot(saved.x-site.x, saved.z-site.z) < .8)
+  if (npc) saved = { ...saved, z: npc.z + 2, y: 0 }
   // The former lane along the northern dining room is now inside a dorm.
   if (saved.y === 0 && saved.z >= -193 && saved.z < -184 && saved.x >= -67 && saved.x <= 72)
     saved = { ...saved, z: -198.5 }
@@ -381,7 +383,7 @@ function button(name: string, fn: () => void, primary = false) {
 function guide() {
   body.innerHTML =
     '<p>鼠标转动视角，滚轮调整跟随距离。按 Esc 暂停或返回。点击按键可改绑，重复按键会互换。蹲行建议用切换键，避免浏览器截获 Ctrl + W 关闭标签页。</p>'
-  body.innerHTML += '<p>到北区校训石旁找倪文一，靠近后按互动键或点屏幕上的互动按钮。邀请他同行，或在「同行手帐」标记目的地、看收藏的足迹。</p>'
+  body.innerHTML += '<p>在北区校训石旁走近王志楠或倪文一，按互动键或点互动按钮。可以找王志楠拍双人合影，邀请倪文一同行，或在「同行手帐」标记目的地、看收藏的足迹。</p>'
   if (mobile) body.innerHTML += '<p>横握手机。左手摇杆移动，右手滑动转向。点按奔跑或蹲下切换状态。航拍时长按升降。</p>'
   for (const [action, code] of Object.entries(binds)) {
     const row = document.createElement('div')
@@ -583,6 +585,7 @@ function map() {
   const anchors: Record<string, number[]> = {
     [heritageGate.name]: [-225, -48],
     倪文一: [86, -78],
+    王志楠: [93, -42],
     北区长椅: [-46, -39],
     南区连廊: [0, 92],
     北区食堂: [32, -202],
@@ -767,7 +770,16 @@ el('mapBtn').onclick = () => openMenu('map')
 el('pauseBtn').onclick = () => openMenu('pause')
 el('camBtn').onclick = switchView
 el('buddyBtn').onclick = () => openMenu('companion')
-function canChat() { return companion.close(player) }
+function canChat() {
+  const mate = companion.walker
+  const distance = Math.hypot(player.x-wang.x, player.z-wang.z)
+  const niClose = companion.close(player)
+  if (player.grounded && !player.fly && !player.seat && player.y < .4 && distance <= 2.9 &&
+      (!niClose || distance < Math.hypot(player.x-mate.x, player.z-mate.z)) &&
+      armFraction({x:wang.x, y:1.1, z:wang.z}, {x:player.x, y:1.1, z:player.z}, world.blocks) > .97)
+    return wang
+  if (niClose) return classmate
+}
 function inviteCompanion() {
   if(!companion.invite(player))return
   resume()
@@ -781,18 +793,12 @@ function claimTogether() {
   toast('足迹 +1 · '+stop.name+'（已收入手帐）')
 }
 
-let met = false
-function chat(topic: 'hello' | 'photo' | 'court' | 'memory') {
-  const replies = el('replies')
-  replies.replaceChildren()
-  function reply(label: string, next: () => void) {
-    const btn = document.createElement('button')
-    const key = document.createElement('b')
-    key.textContent = String(replies.childElementCount + 1)
-    btn.append(key, label)
-    btn.onclick = next
-    replies.append(btn)
-  }
+let met = false, metWang = false, pair = false
+let speaker = classmate
+type Reply = (label: string, next: () => void) => void
+type WangTopic = 'wang' | 'last' | 'wait' | 'pair'
+
+function niChat(topic: 'hello' | 'photo' | 'court' | 'memory', reply: Reply) {
   const lines = {
     hello: met ? '又碰到了！今天是去打球，还是来这儿拍照？' : '嘿，我是倪文一！刚才远远看你往这边走，我还以为是来找我打球的。',
     court: '走啊！背对校门往左看，跑道旁边就是篮球场。咱俩先说好，最后一球，谁投丢了谁去捡。',
@@ -816,13 +822,59 @@ function chat(topic: 'hello' | 'photo' | 'court' | 'memory') {
     if (topic !== 'memory') reply('你最怀念这里的什么？', () => chat('memory'))
     reply('再聊点别的。', () => chat('hello'))
   }
+}
+
+function wangChat(topic: WangTopic, reply: Reply) {
+  const mate = companion.walker
+  // Only offer the shared shot when Ni is actually standing next to Wang.
+  const together = Math.hypot(mate.x-classmate.x, mate.z-classmate.z) < .12 && mate.grounded && !mate.crouch
+  const lines = {
+    wang: metWang ? '回来了？刚才聊到哪儿了？对了，倪文一那句「再投最后一个」。'
+      : '嗨，我是王志楠。倪文一跟你说过「再投最后一个」吗？上回他说完，我就去操场跑了一圈。你猜怎么着？',
+    last: '我跑回来，球正好滚到我脚边。他就喊了一声「传一下」……结果我俩打到路灯都亮了。',
+    wait: '其实我也没想走。以前放学总在这块石头旁边等人，谁先到，谁就替大伙儿看着书包。',
+    pair: '倪文一，看镜头！',
+  }
+  el('line').textContent = lines[topic]
+  if (topic === 'pair') {
+    reply('保存合影', () => { view(0); shot() })
+    reply('继续聊天', () => chat('wang'))
+  } else {
+    if (topic === 'wang') reply('他还在投？', () => chat('last'))
+    if (topic === 'last') reply('你不是要回去吗？', () => chat('wait'))
+    if (together) reply('给你俩拍张合影吧。', () => chat('pair'))
+    if (topic === 'wait') reply('再聊聊。', () => chat('wang'))
+  }
+}
+
+function chat(topic: WangTopic | 'hello' | 'photo' | 'court' | 'memory') {
+  pair = topic === 'pair'
+  el('talk').classList.toggle('pair', pair)
+  const replies = el('replies')
+  replies.replaceChildren()
+  function reply(label: string, next: () => void) {
+    const btn = document.createElement('button')
+    const key = document.createElement('b')
+    key.textContent = String(replies.childElementCount + 1)
+    btn.append(key, label)
+    btn.onclick = next
+    replies.append(btn)
+  }
+  if (topic === 'wang' || topic === 'last' || topic === 'wait' || topic === 'pair') {
+    wangChat(topic, reply)
+  } else {
+    niChat(topic, reply)
+  }
   reply('回头见！', resume)
   replies.querySelector('button')!.focus({preventScroll: true})
 }
 
 function interact() {
   if (!playing) return
-  if (!canChat()) return player.interact()
+  const nearby = canChat()
+  if (!nearby) return player.interact()
+  speaker = nearby
+  el('speaker').textContent = speaker.name
   resetInput()
   playing = false
   dialog = 'talk'
@@ -830,9 +882,15 @@ function interact() {
   if (document.pointerLockElement) document.exitPointerLock()
   el('toast').hidden = true
   el('talk').hidden = false
-  el('speakerPlace').textContent=companionStatus()
-  chat('hello')
-  met = true
+  if (speaker === wang) {
+    el('speakerPlace').textContent = '北区广场 · 校训石旁'
+    chat('wang')
+    metWang = true
+  } else {
+    el('speakerPlace').textContent = companionStatus()
+    chat('hello')
+    met = true
+  }
   renderer.shadowMap.needsUpdate = true
 }
 el('actBtn').onclick = interact
@@ -934,7 +992,7 @@ function updateHUD() {
     if (el(id).textContent !== text) el(id).textContent = text
   }
   const place = locationName(p.x, p.z, p.y)
-  display('loc', place === '倪文一' ? '校训石旁' : place)
+  display('loc', schoolmates.some(site => site.name === place) ? '校训石旁' : place)
   display(
     'mode',
     player.fly
@@ -948,9 +1006,10 @@ function updateHUD() {
             : '第一人称',
   )
   el('dot').hidden = prefs.third && !player.fly
-  const nearbyNi = canChat()
-  const stop=nearbyNi&&companion.nearbyStop(player)
-  const interaction = nearbyNi ? (stop?'倪文一 · 可打卡':'和倪文一互动') : player.seat ? '起身' : player.nearby ? '坐下' : ''
+  const nearby = canChat()
+  const interaction = nearby === wang ? '和王志楠对话'
+    : nearby ? (companion.nearbyStop(player) ? '倪文一 · 可打卡' : '和倪文一互动')
+    : player.seat ? '起身' : player.nearby ? '坐下' : ''
   const active=companion.mode!=='idle'
   el('buddyBtn').hidden=!active || !!player.fly
   const destination=companion.destination
@@ -961,14 +1020,14 @@ function updateHUD() {
   display('buddyBtn','倪文一 · '+detail)
   display('tip', interaction ? keyLabel(binds.坐下起身) + ' · ' + interaction : '')
   el('actBtn').hidden = !interaction
-  hud.classList.toggle('nearStudent', nearbyNi)
+  hud.classList.toggle('nearStudent', !!nearby)
   display('actBtn', interaction)
   display('lowBtn', player.fly ? '下降' : '蹲下')
   display('jumpBtn', player.fly ? '上升' : '跳跃')
   display('camBtn', player.fly ? '返回' : '视角')
   const key = (action: string) => '<kbd>' + keyLabel(binds[action]) + '</kbd>'
   const hint =
-    showHints <= 0 || nearbyNi
+    showHints <= 0 || nearby
       ? ''
       : player.fly
         ? key('跳跃') + '上升 ' + key('蹲下') + '下降 ' + key('全校俯瞰') + '全景 ' + key('自由航拍') + '返回'
@@ -1014,18 +1073,27 @@ const anchor = new T.Vector3(),
   end = new T.Vector3(),
   forward = new T.Vector3()
 const namePoint = new T.Vector3()
+const tags = [[companion.walker, el('nameTag')], [wang, el('wangTag')]] as const
 function showName() {
-  const tag = el('nameTag')
-  tag.hidden = true
-  const mate=companion.walker
-  if (hud.hidden || player.fly || Math.hypot(player.x-mate.x,player.z-mate.z)>12) return
-  if(armFraction(camera.position,{x:mate.x,y:mate.y+1.55,z:mate.z},world.blocks)<.95) return
-  camera.updateMatrixWorld()
-  const {x,y,z} = namePoint.set(mate.x,mate.y+1.96,mate.z).project(camera)
-  if (Math.abs(x) > .9 || y > .83 || y < -.86 || Math.abs(z)>1) return
-  tag.style.left = (1+x)*50 + '%'
-  tag.style.top = (1-y)*50 + '%'
-  tag.hidden = false
+  for (const [, tag] of tags) tag.hidden = true
+  if (hud.hidden || player.fly) return
+  let previous: { x: number, distance: number, tag: HTMLElement } | undefined
+  for (const [site, tag] of tags) {
+    const distance = Math.hypot(player.x-site.x, player.z-site.z)
+    if (distance > 12) continue
+    if (armFraction(camera.position, {x:site.x,y:site.y+1.55,z:site.z}, world.blocks) < .95) continue
+    camera.updateMatrixWorld()
+    const { x, y, z } = namePoint.set(site.x,site.y+(site === wang ? 2.01 : 1.96),site.z).project(camera)
+    if (Math.abs(x) > .9 || y > .83 || y < -.86 || Math.abs(z)>1) continue
+    if (previous && Math.abs(x - previous.x) * canvas.clientWidth < 152) {
+      if (distance > previous.distance) continue
+      previous.tag.hidden = true
+    }
+    tag.style.left = (1+x)*50 + '%'
+    tag.style.top = (1-y)*50 + '%'
+    tag.hidden = false
+    previous = { x, distance, tag }
+  }
 }
 function view(dt: number) {
   const p = player
@@ -1040,16 +1108,35 @@ function view(dt: number) {
   const portrait = camera.aspect < 1
   const talking=dialog==='talk'
   const matePoint=playing&&companion.mode==='following'?mate.sample(clamp(accumulator*120,0,1)):mate
-  ni.pose(mate,reduced?0:clock,dt,matePoint.y,matePoint,mate.grounded?mate.y:mate.floor,
-    talking||gesturing||(mate.speed<.15&&Math.hypot(p.x-mate.x,p.z-mate.z)<4)?p:undefined,gesture)
-  if (dialog === 'talk') {
+  const wangTalking = talking && speaker === wang
+  updateWang(p, reduced ? 0 : clock, wangTalking, wangTalking && pair)
+  const look = talking || gesturing || (mate.speed<.15 && Math.hypot(p.x-mate.x,p.z-mate.z)<4) ? p : undefined
+  ni.pose(mate,reduced?0:clock,dt,matePoint.y,matePoint,mate.grounded?mate.y:mate.floor,look,gesture)
+  ni.root.visible = !wangTalking || pair
+  if (!ni.root.visible) ni.shadow.visible = false
+  if (wangTalking) {
+    hero.root.visible = hero.shadow.visible = false
+    if (pair) {
+      // Face the lens immediately, even when saving on the first frame.
+      ni.root.rotation.y = Math.PI + .16
+      const x = (mate.x + wang.x)/2
+      camera.fov = 34
+      camera.position.set(x, 1.60, wang.z + Math.max(2.04, 2.65/camera.aspect))
+      camera.lookAt(x, 1.31, wang.z)
+    } else {
+      camera.fov = portrait ? 48 : 27
+      camera.position.set(wang.x, 1.68, wang.z+1.32)
+      const offset = portrait ? 0 : .15*camera.aspect
+      camera.lookAt(wang.x+offset, portrait ? 1.28 : 1.58, wang.z)
+    }
+  } else if (talking) {
     hero.root.visible = hero.shadow.visible = false
     camera.fov = portrait ? 48 : 27
     const dx=p.x-mate.x,dz=p.z-mate.z,d=Math.max(.1,Math.hypot(dx,dz))
     const x=dx/d,z=dz/d
     anchor.set(mate.x,mate.y+1.58,mate.z)
     end.set(mate.x+x*1.44,mate.y+1.62,mate.z+z*1.44)
-    camera.position.copy(anchor).lerp(end,Math.max(.14,armFraction(anchor,end,world.blocks)-.025))
+    camera.position.copy(anchor).lerp(end,Math.max(.14,armFraction(anchor,end,blocks)-.025))
     const offset=portrait?0:.14*camera.aspect
     camera.lookAt(mate.x+z*offset,mate.y+(portrait?1.24:1.53),mate.z-x*offset)
   } else if (home) {
@@ -1077,7 +1164,7 @@ function view(dt: number) {
     } else {
       anchor.y -= 0.16
       end.copy(anchor).addScaledVector(forward, -zoom)
-      const limit = zoom * armFraction(anchor, end, world.blocks)
+      const limit = zoom * armFraction(anchor, end, blocks)
       arm = Math.min(limit, T.MathUtils.damp(arm, limit, 10, dt))
       camera.position.copy(anchor).addScaledVector(forward, -arm)
       const {x, z} = camera.position

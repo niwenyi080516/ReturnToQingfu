@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import students from '../assets/students.glb'
+import wangAsset from '../assets/wang.glb'
 import venusAsset from '../assets/venus.glb'
 import { venus } from './layout.ts'
 import archive from '../assets/north.glb'
@@ -18,9 +19,26 @@ let parts: Map<Family, Piece[]> | undefined
 
 let cast: [Piece, Piece] | undefined
 
-export let models: T.Group
+export let models: T.Group, wangPortrait: T.Group
 export async function loadStudents() {
-  models = await decode(students)
+  const [uniforms, portrait] = await Promise.all([decode(students), decode(wangAsset)])
+  // Tuck the shared white sleeves into the ribbed cuffs after Blender decimation.
+  const uniform = uniforms.getObjectByName('Uniform')
+  if (uniform instanceof T.SkinnedMesh) {
+    const position = uniform.geometry.getAttribute('position')
+    const color = uniform.geometry.getAttribute('color')
+    const joints = uniform.geometry.getAttribute('skinIndex')
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      if (y < .825 || y > .876 || color.getY(i) < .48) continue
+      if (!uniform.skeleton.bones[joints.getX(i)].name.startsWith('Elbow')) continue
+      const wrist = Math.sign(x)*.182
+      const fit = Math.max(1, Math.hypot((x-wrist)/.041, z/.045))
+      position.setXYZ(i, wrist+(x-wrist)/fit, y, z/fit)
+    }
+  }
+  models = uniforms
+  wangPortrait = portrait
 }
 
 export async function decode(archive: Uint8Array<ArrayBuffer>) {

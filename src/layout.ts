@@ -435,7 +435,8 @@ export function locationName(x: number, z: number, y = 0) {
   const crossing = passageAt(x,z,y) ?? crossings.find(c =>
     Math.abs(x-c.x) < 2.8 && Math.abs(Math.abs(z)-mouth) < 3)
   if (crossing) return crossing.name
-  if (Math.hypot(x - classmate.x, z - classmate.z) <= 2.9) return '倪文一'
+  const student = nearestSchoolmate(x, z)
+  if (student) return student.name
   if (inWestGarden(x, z)) return '西楼海棠庭院'
   if (x < -207.4 && z > 12 && z < 17 && onCampusRoad(x, z)) return '南区临街校道'
   if (x < -207.4 && z > -17 && z < -12 && onCampusRoad(x, z)) return '临街校道'
@@ -516,5 +517,22 @@ export function surface(x: number, z: number, y = 0) {
     : '草地'
 }
 
-export const classmate = { x: 4.85, z: -50.4, w: .48, d: .36, bottom: 0, top: 1.76 }
-landmarks.push({ name: '倪文一', x: classmate.x - 1.94, z: classmate.z + 1.89, heading: .32 })
+export const classmate = { name: '倪文一', x: 4.2, z: -50.4, w: .48, d: .36, bottom: 0, top: 1.76 }
+export const wang = { name: '王志楠', x: 5.03, y: 0, z: -50.4, w: .46, d: .37, bottom: 0, top: 1.82 }
+export const schoolmates = [classmate, wang]
+
+export function nearestSchoolmate(x: number, z: number) {
+  let closest: typeof classmate | undefined
+  let distance = 2.9
+  for (const site of schoolmates) {
+    const d = Math.hypot(x-site.x, z-site.z)
+    if (d <= distance) {
+      distance = d
+      closest = site
+    }
+  }
+  return closest
+}
+
+landmarks.push({ name: classmate.name, x: classmate.x - 1.94, z: classmate.z + 1.89, heading: .32 })
+landmarks.push({ name: wang.name, x: wang.x + .58, z: wang.z + 2.18, heading: .025 })

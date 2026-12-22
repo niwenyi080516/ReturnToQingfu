@@ -766,7 +766,7 @@ body.rotated {
   .mobile .sites { max-height: min(340px, calc(94vmin - 55px)); }
 }
 
-#nameTag {
+.studentTag {
   position: absolute;
   transform: translate(-50%, -100%);
   background: #102331df;
@@ -777,7 +777,7 @@ body.rotated {
   letter-spacing: .06em;
   box-shadow: 0 2px 9px #10192340;
 }
-#nameTag::after {
+.studentTag::after {
   content: '';
   position: absolute;
   top: 100%;
@@ -833,6 +833,16 @@ body.rotated {
   body:not(.mobile) .conversation { width: 100%; max-height: 56%; }
 }
 
+#talk.pair {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 2vh;
+  background: linear-gradient(transparent 80%, #101f2b59);
+}
+.pair .conversation { width: auto; padding: 5px; border-radius: 14px; }
+.pair :is(.speakerLine, #line), .pair #replies button::after { display: none; }
+.pair #replies { display: flex; gap: 4px; }
+.pair #replies button { padding: 0 10px; justify-content: center; }
 .nearStudent #tip, .nearStudent #actBtn {
   bottom: var(--bottom, 5%);
   background: #132932ed;
