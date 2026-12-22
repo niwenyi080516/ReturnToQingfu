@@ -307,3 +307,23 @@ test('south entrance is paved and the teaching wings meet the planted plaza edge
   }
   assert.equal(south.front + south.depth/2, southCourt.front)
 })
+
+test('rubber surrounds the oval and covers the planted walkway, not the pitch', async () => {
+  const { fields, northTrackWalk, trackRoadAprons, sportDeckAt, surface } = await import('../src/layout.ts')
+  for (const f of fields) {
+    const x = f.x + f.w/2 - 1, z = f.z + f.d/2 - 1
+    assert.equal(sportDeckAt(x,z), true)
+    assert.equal(surface(x,z), '跑道')
+    assert.equal(surface(f.x,f.z), '草地')
+    assert.equal(sportDeckAt(f.x-f.w/2-2,f.z), false)
+  }
+  assert.equal(sportDeckAt(northTrackWalk.x,northTrackWalk.z),true)
+  assert.equal(surface(northTrackWalk.x,northTrackWalk.z),'跑道')
+  for(const p of trackRoadAprons) {
+    assert.equal(sportDeckAt(p.x,p.z),true)
+    assert.equal(surface(p.x,p.z),'跑道')
+  }
+  assert.equal(surface(-204,40),'柏油路')
+  assert.equal(surface(-76,-70),'柏油路')
+  assert.equal(surface(-199,-70),'草地')
+})
