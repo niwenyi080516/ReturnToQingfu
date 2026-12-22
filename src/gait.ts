@@ -1,6 +1,6 @@
 import clips from '../assets/locomotion.json' with {type:'json'}
 
-// 33 samples per clip: a duplicate endpoint for the two loops and a held
+// 33 samples per clip: a duplicate endpoint for cyclic actions and a held
 // endpoint for the jump. Exported from the actual Blender pose curves.
 export const groundChannel={shoulder:0,elbow:1,twist:2,roll:3,pitch:4,
   abduction:5,pronation:6,headPitch:7,headYaw:8,headRoll:9} as const
@@ -8,7 +8,24 @@ export const airChannel={hip:0,knee:2,shoulder:4,elbow:6,foot:8,pitch:10} as con
 export function clipAngle(clip:keyof typeof clips,phase:number,channel:number){
   const table=clips[clip], frame=Math.max(0,Math.min(1,phase))*(table.length-1)
   const row=Math.min(table.length-2,Math.floor(frame)), a=table[row][channel]
-  return a+(table[row+1][channel]-a)*(frame-row)
+  const b=table[row+1][channel], last=table.length-1
+  if(frame===last) return b
+  // Monotone Hermite slopes preserve the contact poses without introducing
+  // a velocity step at each sample or at the seam of a loop.
+  const cyclic=clip==='Walk'||clip==='Run'||clip==='Idle'||clip==='Talk'||clip==='CrouchWalk'
+  const prev=table[row>0?row-1:cyclic?last-1:0][channel]
+  const next=table[row+1<last?row+2:cyclic?1:last][channel]
+  return curve(frame-row,1,a,b,slope(a-prev,b-a),slope(b-a,next-b))
+}
+function slope(a:number,b:number){
+  return a*b>0 ? 2*a*b/(a+b) : 0
+}
+
+export function blinkWeight(t:number){
+  // Short closure, gentler reopening. Unequal intervals avoid a ticking rhythm.
+  const phase=t%12.7
+  const elapsed=phase-(phase>=10.2?10.2:phase>=5.6?5.6:2.35)
+  return ease(elapsed/.068)*(1-ease((elapsed-.082)/.115))
 }
 export type Performance = 'Idle' | 'CrouchWalk' | 'Sit' | 'HighFive' | 'Talk' | 'Photo'
 export const performanceChannel={chestPitch:0,chestYaw:1,chestRoll:2,headPitch:3,headYaw:4,headRoll:5,

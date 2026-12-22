@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { FootPlant, performanceAngle as sample, performanceChannel as c } from '../src/gait.ts'
+import { clipAngle, FootPlant, performanceAngle as sample, performanceChannel as c } from '../src/gait.ts'
 import { Walker } from '../src/motion.ts'
 import { student } from '../src/student.ts'
 
@@ -109,4 +109,15 @@ test('a landing rapidly re-establishes the sole contact without jolting the join
     }
   }
   assert.ok(jumpSeen&&settled)
+})
+
+test('cyclic Blender channels cross the seam without a speed discontinuity',()=>{
+  const h=1e-6
+  for(const action of ['Walk','Run','Idle','CrouchWalk','Talk']){
+    for(let i=0;i<(action==='Run'||action==='Walk'?10:15);i++){
+      const value=t=>clipAngle(action,t,i)
+      assert.equal(value(0),value(1))
+      assert.ok(Math.abs((value(1)-value(1-h))-(value(h)-value(0)))/h<.003,action+' channel '+i)
+    }
+  }
 })

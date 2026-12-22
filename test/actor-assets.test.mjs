@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Box3, Scene, PerspectiveCamera } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { Walker } from '../src/motion.ts'
 import { student } from '../src/student.ts'
 
 globalThis.self=globalThis
@@ -50,4 +51,56 @@ test('player facial topology and hair are independent Blender meshes with matchi
   assert.ok(body.levels[1].object.visible,'hysteresis suppresses toggling around threshold')
   camera.position.set(0,1.1,2.0);camera.updateMatrixWorld();body.update(camera)
   assert.ok(body.levels[0].object.visible,'portrait zoom resolves near mesh')
+})
+
+test('both levels flex the fingers together without moving the torso or another actor',async()=>{
+  const models=await assets(),scene=new Scene(),player=student(scene,models),ni=student(scene,models,'NiHead')
+  const walker=new Walker([],[])
+  const uniforms=actor=>actor.root.getObjectByName('WeightedUniformLOD').levels.map(l=>l.object)
+  ni.pose(walker,0,1/60,0)
+  for(let i=0;i<90;i++){
+    walker.step(1/120,{forward:1,right:0,run:true,low:false,up:false})
+    player.pose(walker,i/120,1/120,0)
+  }
+  for(const mesh of uniforms(player)){
+    const {Grip,Tailoring}=mesh.morphTargetDictionary
+    assert.ok(mesh.morphTargetInfluences[Grip]>.76)
+    assert.equal(mesh.morphTargetInfluences[Tailoring],1)
+    const shifts=mesh.geometry.morphAttributes.position[Grip],pos=mesh.geometry.getAttribute('position')
+    let bent=0
+    for(let i=0;i<shifts.count;i++){
+      const d=Math.hypot(shifts.getX(i),shifts.getY(i),shifts.getZ(i))
+      if(!d)continue
+      assert.ok(pos.getY(i)<.816 && pos.getY(i)>.64 && Math.abs(pos.getX(i))>.12)
+      if(d>.02)bent++
+    }
+    assert.ok(bent>50)
+  }
+  for(const mesh of uniforms(ni))assert.equal(mesh.morphTargetInfluences[mesh.morphTargetDictionary.Grip],.25)
+  const idle=new Walker([],[])
+  player.pose(idle,2.42,1,0,idle,0,undefined,.68)
+  for(const mesh of uniforms(player))assert.equal(mesh.morphTargetInfluences[mesh.morphTargetDictionary.Grip],0)
+})
+
+test('blink drives only eye islands, with both eyes open for a photo',async()=>{
+  const models=await assets()
+  for(const face of ['NiHead','PlayerHead']){
+    const actor=student(new Scene(),models,face),p=new Walker([],[])
+    const t=face==='NiHead'?.95:2.42
+    for(const photo of [false,true]){
+      actor.pose(p,t,1,0,p,0,undefined,0,false,photo)
+      for(const suffix of ['','Far']){
+        const mesh=actor.root.getObjectByName(face+suffix)
+        const index=mesh.morphTargetDictionary.Blink,weight=mesh.morphTargetInfluences[index]
+        assert.ok(photo?weight<.001:weight>.99)
+        const pos=mesh.geometry.getAttribute('position'),delta=mesh.geometry.morphAttributes.position[index]
+        const sides=new Set()
+        for(let i=0;i<pos.count;i++)if(delta.getY(i)){
+          assert.ok(Math.abs(pos.getY(i)-1.622)<.01 && pos.getZ(i)<-.058)
+          sides.add(Math.sign(pos.getX(i)))
+        }
+        assert.equal(sides.size,2)
+      }
+    }
+  }
 })

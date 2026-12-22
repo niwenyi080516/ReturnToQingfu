@@ -1,4 +1,14 @@
-# 重返庆附 · v1.19.0 林荫与球场
+# 重返庆附 · v1.20.0 人物动作与材质
+
+[打开离线校园](dist/index.html) · [Blender 动作工程](assets/Locomotion.blend)
+
+走跑时，人物会随支撑脚转移重心，跑步时逐渐收拢手指，击掌时张开。主角和倪文一会错时眨眼，合影时保持睁眼。三人的脸部、手和颈部增加了随视距淡出的皮肤纹理，校服肩线、肘部和裤腿也做了调整。
+
+用 Blender 5.3 打开 `assets/Locomotion.blend`，保留同目录下的 `Schoolmates.blend`。NLA 编辑器中单独启用要预览的动作轨道。原地动作按 30 fps 制作，游戏按实际移动距离采样，脚底接触由游戏实时求解。校服的 Tailoring 和 Grip、主角的 Blink 是独立形态键，游戏按状态驱动。
+
+从源码重建时运行 `blender -b --factory-startup --python-exit-code 1 -P art/locomotion.py`，会重建动作工程、动作表和 `students.glb` 的附加形态。只重采样手动编辑后的动作可运行 `blender -b assets/Locomotion.blend -P art/locomotion.py -- --rebake`。最后运行 `npm run build`。
+
+## v1.19.0 林荫与球场
 
 [打开离线校园](dist/index.html) · [拖动查看七组实景对照](docs/green/index.html) · [模型来源与构建说明](art/GREENERY.md)
 

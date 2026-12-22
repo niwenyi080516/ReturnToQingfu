@@ -13,7 +13,8 @@
             "metallicFactor": 0,
             "roughnessFactor": 0.7599999904632568
           }
-        }
+        },
+        "_IRIS": "38eb502b1754ac85790fedf2775c5e03d2fe9906d5d3a3ee98c56e0e1b3b3df4"
       },
       "PlayerHeadFar": {
         "POSITION": "233402edf453e88d4cafe66bf13496c4bb7be3ddee5d14be2dd80c61e4d18ca0",
@@ -27,7 +28,8 @@
             "metallicFactor": 0,
             "roughnessFactor": 0.7599999904632568
           }
-        }
+        },
+        "_IRIS": "38eb502b1754ac85790fedf2775c5e03d2fe9906d5d3a3ee98c56e0e1b3b3df4"
       },
       "NiHead": {
         "POSITION": "e79178756dcfa1cd9ad743a77af8df7d731ef17f8b670d8bf85975bc40e39fd0",
@@ -41,7 +43,8 @@
             "metallicFactor": 0,
             "roughnessFactor": 0.7599999904632568
           }
-        }
+        },
+        "_IRIS": "918d9790d8b99f5d5a0f4e5e6fc43daef230337ae8446ec2079a75eead71ae57"
       },
       "NiHeadFar": {
         "POSITION": "048f4190d12627da215d06d163bd6d6852843f333e260e0015bdc33f95c30f69",
@@ -55,7 +58,8 @@
             "metallicFactor": 0,
             "roughnessFactor": 0.7599999904632568
           }
-        }
+        },
+        "_IRIS": "5c2e5f67948ed3285cc9a203addc183a88aeea6cacd2e8fad832057dc9cfba8a"
       }
     },
     "preserved": {

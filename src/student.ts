@@ -1,6 +1,6 @@
 import { sunActors,makeShadowRig } from './actor-sun.ts'
 import { makeFootContact } from './foot-contact.ts'
-import { TravelBalance,ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
+import { blinkWeight, TravelBalance,ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
 import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
@@ -30,13 +30,7 @@ function mountWang(portrait: T.Group) {
         mat.opacity = .68
       }
       if (mat.transparent) mat.depthWrite = false
-      if (/^Wang(Skin|Ear)/.test(source.name)) {
-        // v1.16 portrait finish: restore the original face light response.
-        mat.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight = mix(diffuseColor.rgb * vec3(1.02, 0.96, 0.90), outgoingLight, 0.40);\n#include <opaque_fragment>')
-        }
-      }
+      if (/^Wang(Skin|Ear)/.test(source.name)) part.material = portraitFinish(mat, 'wang')
       group.add(part)
     }
     detail.addLevel(group, far ? 5.8 : 0, .1)
@@ -68,6 +62,15 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
     const forearm = joint(arm, 'Elbow'+side, 0, -.303)
     return { s, thigh, calf, shoe, arm, forearm }
   })
+  const bodies: T.SkinnedMesh[] = [], eyes: T.Mesh[] = []
+  function expression(grip: number, blink = 0) {
+    // Update both LODs so crossing a camera threshold never resets the pose.
+    for (const mesh of bodies) {
+      const values = mesh.morphTargetInfluences!
+      values[mesh.morphTargetDictionary!.Grip] = grip
+    }
+    for (const mesh of eyes) mesh.morphTargetInfluences![mesh.morphTargetDictionary!.Blink] = blink
+  }
   if (models) {
     const uniform = models.getObjectByName('Uniform')
     const distant = models.getObjectByName('UniformFar')
@@ -98,6 +101,9 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
             color.setXYZ(i, .46, .21, .16)
         }
       }
+      mesh.morphTargetDictionary = source.morphTargetDictionary
+      mesh.morphTargetInfluences![mesh.morphTargetDictionary!.Tailoring] = 1
+      bodies.push(mesh)
       body.addLevel(mesh, distance, .12)
       root.add(body)
       root.updateMatrixWorld(true)
@@ -111,16 +117,11 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
       if (!(source instanceof T.Mesh)) throw Error('Missing portrait part '+name)
       const part = source.clone()
       part.castShadow = part.receiveShadow = true
-      if (name.startsWith('NiHead')) {
-        const material = source.material.clone() as T.MeshStandardMaterial
-        material.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight = mix(diffuseColor.rgb * 0.87, outgoingLight, 0.56);\n#include <opaque_fragment>')
-        }
-        part.material = material
+      if (/^(Ni|Player)Head/.test(name)) {
+        part.material = portraitFinish(source.material, name.startsWith('Ni') ? 'ni' : 'skin')
+        eyes.push(part)
       }
-      if (name.startsWith('NiHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
-      if (name.startsWith('PlayerHair')) part.material = portraitFinish(source.material as T.MeshStandardMaterial, 'hair')
+      if (/^(Ni|Player)Hair/.test(name)) part.material = portraitFinish(source.material, 'hair')
       return part
     }
     const crest=mount('SchoolCrest')
@@ -161,12 +162,12 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   const shadow = makeFootContact(limbs[0].shoe, limbs[1].shoe)
   scene.add(shadow)
   sunActors(scene).add(makeShadowRig(root,hips,chest,head,limbs))
-  return { root, hips, chest, head, limbs, shadow }
+  return { root, hips, chest, head, limbs, shadow, expression }
 }
 
 
 export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
-  const { root, chest, head, limbs, shadow } = rig(scene, models, portrait)
+  const { root, chest, head, limbs, shadow, expression } = rig(scene, models, portrait)
   const { x, z } = wang
   root.name = wang.name
   root.traverse(part=>{part.castShadow=false})
@@ -180,7 +181,7 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
     forearm.rotation.x = .22 + s*.06
     shoe.rotation.y = -s*.105
   }
-  let talkingWeight=0, photoWeight=0, previousT=0
+  let talkingWeight=0, photoWeight=0, previousT=0, gaze=0
   return (p: Walker, t: number, talking: boolean, posing = false) => {
     const raw=t
     const dt=previousT>0?T.MathUtils.clamp(raw-previousT,0,.1):1/60
@@ -197,11 +198,13 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
     const idle=(t/3.8)%1,talk=(t/3.15)%1
     const sample=(channel:number)=>T.MathUtils.lerp(T.MathUtils.lerp(perf('Idle',idle,channel),perf('Talk',talk,channel),talkingWeight),
       perf('Photo',1,channel),photoWeight)
-    chest.position.y = .04 + .003*Math.sin(t*2.7)
+    expression(.26-.16*talkingWeight-.09*photoWeight)
+    gaze=T.MathUtils.damp(gaze,near*yaw,8,dt)
+    chest.position.y = .04 + .003*Math.sin(2*Math.PI*idle)
     chest.rotation.x = sample(pc.chestPitch)*.64
-    chest.rotation.y = posing ? -.035 : talking ? turn*.54+sample(pc.chestYaw)*.36 : -.29*yaw*near+sample(pc.chestYaw)*.5
+    chest.rotation.y = posing ? -.035 : talking ? turn*.54+sample(pc.chestYaw)*.36 : -.29*gaze+sample(pc.chestYaw)*.5
     chest.rotation.z = sample(pc.chestRoll)
-    head.rotation.y = posing ? -.085 : turn - chest.rotation.y - near*yaw + sample(pc.headYaw)*.5
+    head.rotation.y = posing ? -.085 : turn - chest.rotation.y - gaze + sample(pc.headYaw)*.5
     head.rotation.x = sample(pc.headPitch)-.018
     head.rotation.z = sample(pc.headRoll)
     for(const {s,arm,forearm} of limbs){
@@ -215,7 +218,7 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
 }
 
 export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'PlayerHead' = 'PlayerHead') {
-  const { root, hips, chest, head, limbs, shadow } = rig(scene, models, face)
+  const { root, hips, chest, head, limbs, shadow, expression } = rig(scene, models, face)
   // Moving characters use a soft contact shadow; never bake them into the map.
   if (face === 'NiHead') root.traverse(object => { object.castShadow = false })
   let pace = 0,
@@ -325,10 +328,15 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       // and a restrained asymmetric seated pose, sampled as stand-up in reverse.
       return T.MathUtils.lerp(v,perf('Sit',seated,channel),Math.min(1,seated*4))
     }
-    hips.position.x=posture(pc.pelvisRoll,0)*.09*(1-inAir)
-    const sway = transfer * (0.023 - 0.012 * jog)
-    chest.position.x = sway
-    chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
+    const grip = .25 + .58*jog*pace + .11*low + .10*impact
+    expression(Math.min(1,grip)*(1-handBlend)*(1-.57*talkBlend)*(1-.4*photoBlend)*(1-.65*inAir),
+      blinkWeight(t+(face==='NiHead'?1.47:0))*(1-photoBlend))
+    // Transfer weight over the supporting foot. IK compensates for the
+    // lateral pelvis motion, while the upper body follows a moment later.
+    const sway = transfer * (.022-.010*jog)*(1-inAir)*(1-seatWeight)
+    hips.position.x=posture(pc.pelvisRoll,0)*.35*(1-inAir)+sway*.73
+    chest.position.x = -.006*Math.sin(p.stride-.15)*carry
+    chest.position.y = .04 + .0035*Math.sin(2*Math.PI*idle)*(1-weight)
     chest.rotation.x = T.MathUtils.lerp(posture(pc.chestPitch,strideAngle(cycle,groundChannel.pitch,jog)),
         clipAngle('Jump',jumpPhase,airChannel.pitch)*(.63+.37*travel),inAir) - .17*impact - accelLean*(1-low*.62)
     chest.rotation.y = posture(pc.chestYaw,strideAngle(cycle,groundChannel.twist,jog))*(1-inAir)
@@ -337,7 +345,7 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       -chest.rotation.x*.63,inAir) - p.pitch*.34
     // Eyes/head lead a running turn, rather than the body turning as a block.
     // Do not disturb the authored portraits, gestures or two-person framing.
-    head.rotation.x+=accelLean*.52
+    head.rotation.x+=accelLean*.52+.093*impact
     head.rotation.y = posture(pc.headYaw,strideAngle(cycle,groundChannel.headYaw,jog)) - (!talking&&!photo ? turn*carry*.43:0)
     head.rotation.z = posture(pc.headRoll,strideAngle(cycle,groundChannel.headRoll,jog)) + turn*carry*.65
     for (let index=0;index<limbs.length;index++) {
@@ -394,6 +402,8 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       const channel=s<0 ? pc.leftArm : pc.rightArm
       const shoulder=posture(channel,strideAngle(armPhase,groundChannel.shoulder,jog))
       const elbow=posture(channel+2,strideAngle(armPhase,groundChannel.elbow,jog))
+      const swing=Math.sin(2*Math.PI*armPhase-.53)
+      arm.rotation.y=s*(.034+.081*jog)*swing*carry*(1-handBlend)
       arm.rotation.z = posture(channel+1,-s*strideAngle(armPhase,groundChannel.abduction,jog)) + s*(.14*tuck+.086*impact)
       arm.rotation.x=(inAir>.0001 ? T.MathUtils.lerp(shoulder,jumpAngle(jumpPhase,airChannel.shoulder,bias),inAir) : shoulder)-.21*impact
       forearm.rotation.x=(inAir>.0001 ? T.MathUtils.lerp(elbow,jumpAngle(jumpPhase,airChannel.elbow,bias),inAir) : elbow)+.21*impact

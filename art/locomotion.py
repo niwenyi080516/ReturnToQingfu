@@ -8,24 +8,35 @@ from pathlib import Path
 from math import pi
 out=Path(__file__).resolve().parents[1]/'assets'
 frames=32
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode=True
+import character_finish
+def curves(a):
+    return a.layers[0].strips[0].channelbag(a.slots[0]).fcurves
+def label(name):
+    return 'AN_Student_'+name+'_Campus'
+lengths=dict(Walk=30,Run=20,Idle=114,Jump=22,CrouchWalk=32,Sit=12,HighFive=41,Talk=95,Photo=12)
 if '--rebake' not in sys.argv:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version=0
     with bpy.data.libraries.load(str(out/'Schoolmates.blend'),link=True) as (src,dst):
-        dst.objects=['Tracksuit','Uniform','PlayerHead','SchoolCrest']
+        dst.objects=['Tracksuit','Uniform','PlayerHead','PlayerHair','SchoolCrest']
     linked={o.name:o for o in dst.objects}
     rig=linked['Tracksuit'].copy();rig.data=rig.data.copy();rig.name='Locomotion preview'
     bpy.context.collection.objects.link(rig)
-    for nm,bone in [('Uniform',None),('PlayerHead','Head'),('SchoolCrest','Chest')]:
+    for nm,bone in [('Uniform',None),('PlayerHead','Head'),('PlayerHair','Head'),('SchoolCrest','Chest')]:
         ob=linked[nm].copy();mx=ob.matrix_world.copy()
         bpy.context.collection.objects.link(ob);ob.parent=rig
+        ob.hide_render=False
+        ob.hide_set(False)
+        if nm in ('Uniform','PlayerHead'): character_finish.preview(ob)
         if bone:
             ob.parent_type='BONE';ob.parent_bone=bone
         else:
             for mod in ob.modifiers:
                 if mod.type=='ARMATURE':mod.object=rig
         bpy.context.view_layer.update();ob.matrix_world=mx
-    scene=bpy.context.scene;scene.render.fps=32;scene.frame_end=33
+    scene=bpy.context.scene;scene.render.fps=30;scene.frame_end=30
     rig.animation_data_create()
     def action(name):
         # Clear transforms so previewing any action never inherits a previous
@@ -33,7 +44,7 @@ if '--rebake' not in sys.argv:
         rig.animation_data.action=None
         for pb in rig.pose.bones:
             pb.rotation_mode='XYZ';pb.rotation_euler=(0,0,0);pb.location=(0,0,0)
-        a=bpy.data.actions.new(name);a.use_fake_user=True
+        a=bpy.data.actions.new(label(name));a.use_fake_user=True
         rig.animation_data.action=a
         return a
     def key(name,axis,values,phase=0):
@@ -42,21 +53,21 @@ if '--rebake' not in sys.argv:
             pb.rotation_euler[axis]=values[(i+phase)%8]
             pb.keyframe_insert('rotation_euler',index=axis,frame=1+i*4,group=name)
     def finish(a):
-        for fc in a.fcurves:
+        for fc in curves(a):
             for k in fc.keyframe_points:
-                k.interpolation='BEZIER';k.handle_left_type=k.handle_right_type='AUTO_CLAMPED'
+                k.interpolation='CONSTANT'
     for running in [False,True]:
         a=action('Run' if running else 'Walk')
         # Left heel strike is frame 1; elbow trails shoulder reversal.
-        shoulder=([-.66,-.83,-.56,-.03,.44,.52,.20,-.33] if running else
-            [-.43,-.47,-.31,-.05,.25,.30,.15,-.16])
-        elbow=([1.08,.91,.79,.98,1.32,1.45,1.39,1.25] if running else
-            [.36,.29,.27,.35,.49,.56,.53,.45])
+        shoulder=([-.80,-.94,-.66,-.12,.34,.44,.13,-.39] if running else
+            [-.39,-.435,-.33,-.09,.18,.235,.155,-.12])
+        elbow=([1.21,1.055,.94,1.04,1.32,1.49,1.46,1.36] if running else
+            [.38,.295,.23,.27,.38,.51,.535,.485])
         twist=([.158,.175,.077,-.058,-.158,-.175,-.077,.058] if running else
             [.103,.098,.051,-.043,-.103,-.098,-.051,.043])
         roll=([-.013,.017,.032,.026,.013,-.017,-.032,-.026] if running else
             [-.016,.017,.041,.029,.016,-.017,-.041,-.029])
-        pitch=([-.189,-.229,-.244,-.203]*2 if running else [-.051,-.080,-.067,-.044]*2)
+        pitch=([-.174,-.221,-.209,-.161]*2 if running else [-.044,-.067,-.062,-.037]*2)
         key('Chest',1,twist);key('Chest',2,roll);key('Chest',0,pitch)
         for side,phase in [('L',0),('R',4)]:
             key('Arm'+side,0,shoulder,phase);key('Elbow'+side,0,elbow,phase)
@@ -67,8 +78,8 @@ if '--rebake' not in sys.argv:
         # Restrained shoulder abduction, coronal roll and forearm pronation
         # accompany the sagittal swing. The head counter-rotates to keep the
         # gaze approximately level; feet are constrained to contact in game.
-        key('Head',0,[-v*.78+delta for v,delta in zip(pitch,[.015,.020,.010,.0]*2)])
-        key('Head',1,[-v*.74 for v in twist]);key('Head',2,[-v*.72 for v in roll])
+        key('Head',0,[-v*.84+delta for v,delta in zip(pitch,[.015,.020,.010,.0]*2)])
+        key('Head',1,[-v*.81 for v in twist]);key('Head',2,[-v*.80 for v in roll])
         for side,phase,sgn in [('L',0,-1),('R',4,1)]:
             key('Arm'+side,2,[sgn*v for v in ([.111,.129,.152,.139,.107,.091,.106,.125] if running else [.064,.070,.083,.079,.060,.052,.062,.071])],phase)
             key('Elbow'+side,1,[sgn*v for v in ([.16,.18,.11,.03,-.04,-.015,.065,.12] if running else [.06,.09,.08,.035,-.025,-.05,-.006,.039])],phase)
@@ -121,6 +132,13 @@ if '--rebake' not in sys.argv:
         [.011,.018,.012, -.012,-.016,-.008, -.093,-.066,.263,.034, -.107,.078,.283,-.019,-.008],
         [.018,.012,.006, -.019,-.006,-.005, -.081,-.070,.276,.041, -.098,.082,.297,-.025,-.004],
         [.012,-.006,-.006, -.016,.013,.005, -.088,-.068,.265,.037, -.099,.077,.292,-.025,.002]]
+    # A single longer breath. The shirt opens first, chin follows, arms settle last.
+    for i,row in enumerate(rest):
+        breath=[0,.42,.93,1,.69,.31,.08,0]
+        row[0]=.004+.022*breath[i]
+        row[3]=-.008-.018*breath[i-1]
+        row[6]+=.014*breath[i-1]
+        row[10]+=.013*breath[i-1]
     performance('Idle',rest+[rest[0]])
     low_rows=[]
     for i in range(8):
@@ -169,7 +187,7 @@ if '--rebake' not in sys.argv:
     for name,thigh,knee,hip in [
         ('CrouchWalk',[.95,.73,.62,.71,.93,.91,1.19,1.18],[-1.53,-1.36,-1.28,-1.40,-1.52,-1.86,-1.65,-1.56],-.34),
         ('Sit',[0,.21,.67,1.09,1.38,1.57,1.57,1.57],[-.1,-.39,-.99,-1.38,-1.54,-1.57,-1.57,-1.57],-.37)]:
-        rig.animation_data.action=bpy.data.actions[name]
+        rig.animation_data.action=bpy.data.actions[label(name)]
         for side,phase in [('L',0),('R',4 if name=='CrouchWalk' else 0)]:
             if name=='Sit':
                 for bone,seq in [('Thigh',thigh),('Knee',knee),('Foot',[-a-b for a,b in zip(thigh,knee)])]:
@@ -182,10 +200,53 @@ if '--rebake' not in sys.argv:
         for i in range(9):
             pb=rig.pose.bones['Hips'];pb.location[1]=hip*(min(i/5,1) if name=='Sit' else 1)
             pb.keyframe_insert('location',index=1,frame=1+i*4,group='Hips')
-        finish(bpy.data.actions[name])
-    rig.animation_data.action=bpy.data.actions['Walk']
+        finish(bpy.data.actions[label(name)])
+    rig.animation_data.action=None
+    for pb in rig.pose.bones:
+        pb.rotation_euler=(0,0,0)
+        pb.location=(0,0,0)
+    # Keep in-place actions at native duration. Match the endpoint slopes on
+    # looping curves, including the shoulder's reversal and chest countertwist.
+    for name,duration in lengths.items():
+        a=bpy.data.actions[label(name)]
+        loop=name in ('Walk','Run','CrouchWalk','Talk','Idle')
+        for fc in curves(a):
+            assert 'scale' not in fc.data_path
+            keys=fc.keyframe_points
+            for k in keys:
+                k.co.x=1+(k.co.x-1)*duration/frames
+                k.interpolation='BEZIER'
+                k.handle_left_type=k.handle_right_type='AUTO_CLAMPED'
+            if loop:
+                assert abs(keys[0].co.y-keys[-1].co.y)<1e-6
+                before=keys[0].co.y-keys[-2].co.y
+                after=keys[1].co.y-keys[0].co.y
+                dy=(after+before)/6 if before*after>0 else 0
+                for k in (keys[0],keys[-1]):
+                    k.handle_left_type=k.handle_right_type='FREE'
+                    k.handle_left=(k.co.x-duration/24,k.co.y-dy)
+                    k.handle_right=(k.co.x+duration/24,k.co.y+dy)
+            fc.update()
+        track=rig.animation_data.nla_tracks.new()
+        track.name=a.name
+        strip=track.strips.new(a.name,1,a)
+        strip.extrapolation='NOTHING'
+        strip.repeat=2 if loop else 1
+        track.mute=name!='Walk'
+    character_finish.bake(out/'students.glb')
     for lib in bpy.data.libraries: lib.filepath='//Schoolmates.blend'
+    scene.name='Qingfu • Student Motion'
     scene.frame_set(1)
+    bpy.context.view_layer.objects.active=rig
+    for area in bpy.context.screen.areas:
+        if area.type=='VIEW_3D':
+            from mathutils import Vector
+            space=area.spaces.active
+            space.overlay.show_overlays=False
+            space.shading.color_type='VERTEX'
+            space.region_3d.view_location=(0,0,.9)
+            space.region_3d.view_distance=2.95
+            space.region_3d.view_rotation=Vector((.62,-1,-.07)).to_track_quat('-Z','Y')
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Locomotion.blend'),compress=True)
 # Export only the channels used at runtime: no rig duplication or root motion.
 # Grounded legs are solved against the contacted floor rather than baked twice.
@@ -194,7 +255,7 @@ air=[(b+s,0) for b in ['Thigh','Knee','Arm','Elbow','Foot'] for s in ['L','R']]+
 table={}
 performance=[('Chest',axis) for axis in range(3)]+[('Head',axis) for axis in range(3)]+[(b+side,axis) for side in ['L','R'] for b,axes in [('Arm',[0,2]),('Elbow',[0,1])] for axis in axes]+[('Hips',2)]
 for name,channels in [('Walk',ground),('Run',ground),('Jump',air)]+[(name,performance) for name in ['Idle','CrouchWalk','Sit','HighFive','Talk','Photo']]:
-    a=bpy.data.actions[name]
-    curves=[a.fcurves.find('pose.bones["'+bone+'"].rotation_euler',index=index) for bone,index in channels]
-    table[name]=[[round(fc.evaluate(1+i),5) for fc in curves] for i in range(frames+1)]
+    a=bpy.data.actions[label(name)]
+    samples=[curves(a).find('pose.bones["'+bone+'"].rotation_euler',index=index) for bone,index in channels]
+    table[name]=[[round(fc.evaluate(1+i*lengths[name]/frames),5) for fc in samples] for i in range(frames+1)]
 (out/'locomotion.json').write_text(json.dumps(table,separators=(',',':'))+'\n')

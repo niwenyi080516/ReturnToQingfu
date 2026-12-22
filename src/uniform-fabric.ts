@@ -1,3 +1,4 @@
+import { dermis } from './portrait-finish.ts'
 import type { MeshStandardMaterial } from 'three'
 
 // Shared by all three actors. Coordinates are from the bind pose so the
@@ -5,16 +6,17 @@ import type { MeshStandardMaterial } from 'three'
 export function uniformFabric(source: MeshStandardMaterial) {
   const fabric = source.clone()
   fabric.name = 'School uniform · matte knit and ribbing'
-  fabric.customProgramCacheKey = () => 'qingfu-uniform-knit-v2'
+  fabric.customProgramCacheKey = () => 'qingfu-uniform-knit-v3'
   fabric.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 fabricRest;\nvarying vec3 fabricRestNormal;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 fabricRest;\nvarying vec3 fabricRestNormal; varying float armPanel;')
       .replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfabricRest = position;\nfabricRestNormal = normal;')
+        '#include <begin_vertex>\nfabricRest = position;\nfabricRestNormal = normal;\narmPanel = step(2.5,skinIndex.x)*(1.-step(6.5,skinIndex.x));')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 fabricRest;
-        varying vec3 fabricRestNormal;
+        varying vec3 fabricRestNormal; varying float armPanel;
+        ${dermis}
         float qfWeave(vec2 uv) {
           vec2 threads = uv * vec2(275.0, 230.0);
           vec2 fade = 1.0 - smoothstep(vec2(0.22), vec2(0.71), fwidth(threads));
@@ -26,19 +28,23 @@ export function uniformFabric(source: MeshStandardMaterial) {
         // Continuous pigment stripe in the rest coordinates of the weighted
         // shell. It bends with the sleeve/leg and never detaches or tears.
         float outer = abs(fabricRest.x);
-        float armShell=1.-smoothstep(.055,.069,length(vec2(outer-.182,fabricRest.z*.93)));
-        float cuff = armShell*smoothstep(.808,.820,fabricRest.y)*(1.-smoothstep(.877,.882,fabricRest.y));
-        float outsideSleeve=smoothstep(.187,.218,outer);
-        float sleeveWhite=outsideSleeve*smoothstep(.88,.887,fabricRest.y)*(1.-smoothstep(1.322,1.329,fabricRest.y));
-        float shoulderRed=outsideSleeve*smoothstep(1.325,1.332,fabricRest.y)*(1.-smoothstep(1.474,1.488,fabricRest.y));
-        // Keep the tiny contrasting bands stable even when Blender collapses
-        // distant mesh vertices across a pigment boundary. Preserve existing
-        // fold shading where the original baked pigment is already right.
-        float redBleed=1.-smoothstep(.09,.32,diffuseColor.g);
-        float whiteBleed=smoothstep(.055,.31,diffuseColor.g);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.325,.011,.040),max(cuff,shoulderRed)*whiteBleed);
+        // Tracksuit joints 3..6 are the two arm / elbow pairs. A spatial
+        // mask alone also paints the waist where the cuff meets the hips.
+        float sleeveMask = max(smoothstep(.32,.68,armPanel),
+          smoothstep(.147,.187,outer)*smoothstep(1.28,1.34,fabricRest.y));
+        float cuff = sleeveMask*smoothstep(.811,.82,fabricRest.y)*(1.-smoothstep(.877,.882,fabricRest.y));
+        float seam=1.329+.015*smoothstep(.01,.09,abs(fabricRest.z));
+        float upper=smoothstep(seam-.0015,seam+.0015,fabricRest.y);
+        float redBleed=1.-smoothstep(.09,.53,diffuseColor.g);
+        float whiteBleed=smoothstep(.04,.25,diffuseColor.g);
+        float sleeveWhite=sleeveMask*smoothstep(.878,.883,fabricRest.y)*(1.-upper);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.325,.011,.040),max(cuff,sleeveMask*upper)*whiteBleed);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.85,.81),sleeveWhite*redBleed);
-        float sleeve = smoothstep(.205,.231,outer) * smoothstep(.879,.9,fabricRest.y) * (1.-smoothstep(1.315,1.328,fabricRest.y));
+        float hipBand=(1.-sleeveMask)*smoothstep(.855,.869,fabricRest.y)*(1.-smoothstep(.91,.914,fabricRest.y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.023,.061),hipBand*whiteBleed);
+        float sleeve = sleeveWhite*smoothstep(.205,.231,outer);
+        float piping=1.-smoothstep(.0007,.0018+fwidth(fabricRest.y),abs(fabricRest.y-seam));
+        diffuseColor.rgb*=1.-.20*piping*sleeveMask;
         float sleeveStripe=0.;
         for(int q=-1;q<=1;q++) {
           float sd=abs(fabricRest.z-float(q)*.021)-.0032;
@@ -65,10 +71,13 @@ export function uniformFabric(source: MeshStandardMaterial) {
         float dye = 0.5 + 0.5 * sin(fabricRest.y * 51.0 + fabricRest.x * 23.0)
           * sin(fabricRest.z * 39.0 - fabricRest.x * 34.0);
         diffuseColor.rgb *= 1.0 + knit * (0.084 * yarn - 0.044 * dye);
-        float skinPore = qfWeave(fabricRest.xy*4.6);
+        vec2 skinGrain = qfSkin(fabricRest);
+        float skinPore = skinGrain.x;
+        float knuckle=warmSkin*exp(-pow(abs(fabricRest.y-.744)/.018,2.));
+        diffuseColor.rgb *= 1.+vec3(.056,-.11,-.08)*knuckle+.079*skinGrain.y*warmSkin;
         float leatherGrain = qfWeave(fabricRest.xz*2.5);
-        float knitHeight = knit * yarn * 0.000075 + warmSkin*skinPore*.000026 + shoe*leatherGrain*.000065;
-        diffuseColor.rgb *= 1.0 + warmSkin*skinPore*.022 + shoe*leatherGrain*.034;`)
+        float knitHeight = knit * yarn * 0.000075 + sleeveMask*piping*.00031 + warmSkin*skinPore*.000074 + shoe*leatherGrain*.000065;
+        diffuseColor.rgb *= 1.0 + warmSkin*skinPore*.056 + shoe*leatherGrain*.034;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float trackFabric = 1.0 - smoothstep(0.83, 0.96, fabricRest.y);
         roughnessFactor = mix(roughnessFactor, 0.57 + .036*skinPore, warmSkin);
