@@ -28,8 +28,15 @@ test('player facial topology and hair are independent Blender meshes with matchi
   for(const role of ['PlayerHead','PlayerHair']){
     const near=models.getObjectByName(role),far=models.getObjectByName(role+'Far')
     assert.ok(near?.isMesh && far?.isMesh)
-    assert.ok(near.geometry.index.count/3>10000)
-    assert.ok(far.geometry.index.count/3<near.geometry.index.count/3*.30)
+    if(role==='PlayerHead'){
+      // The exact original face-only mesh is cheaper than either v1.17 face
+      // LOD, so the original shape can remain identical at every distance.
+      assert.equal(near.geometry.index.count/3,2306)
+      assert.equal(far.geometry.index.count/3,2306)
+    }else{
+      assert.ok(near.geometry.index.count/3>10000)
+      assert.ok(far.geometry.index.count/3<near.geometry.index.count/3*.30)
+    }
     assert.ok(near.geometry.hasAttribute('color')&&far.geometry.hasAttribute('normal'))
   }
   const scene=new Scene(), actor=student(scene,models),body=actor.root.getObjectByName('WeightedUniformLOD')
