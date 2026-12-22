@@ -53,6 +53,7 @@ import { perimeter } from './ironwork.ts'
 import { buildAccessGates } from './access-gates.ts'
 import { streetModels } from './street.ts'
 import { siteDetail } from './site-detail.ts'
+import { facilityKit, type FacilityPlace } from './facilities.ts'
 import { courtKit } from './court-kit.ts'
 import { northCampus } from './north.ts'
 import { portico } from './portico.ts'
@@ -817,6 +818,8 @@ export function campus(scene: T.Scene, editable = false) {
   const lamps: number[][] = []
   const street = streetModels(() => section)
   const fittings = siteDetail()
+  const facility=facilityKit(()=>section)
+  const install:FacilityPlace=(name,x,y,z,angle=0,sx=1,sy=1,sz=1)=>facility.place(name,x,y+baseY,z,angle,sx,sy,sz)
   const kit = courtKit(() => section)
   const pines=cinematicPines(scene,editable)
   const north = northCampus({ attachPools: pavement.attachPools, place: kit.place, part, box, block, paint, roof, roofMat, lamps, roots, placePine:(x,y,z,h)=>pines.place(x,y+baseY,z,h) })
@@ -1197,6 +1200,7 @@ export function campus(scene: T.Scene, editable = false) {
       piece(pale, x, h/2, z, w, h, w, true)
       piece(foot, x, .48, z, w + .17, .96, w + .17)
       piece('#23344c', x, 1.02, z, w + .28, .16, w + .28)
+      install('PierSkirt',turn*x,0,zAt(z),angle,w+.26,1,w+.26)
       for (const side of [-1,1])
         piece('#fcf9f1', x + side*(w/2 - .11), (h+1)/2, z + w/2, .14, h-1, .09)
     }
@@ -1223,7 +1227,7 @@ export function campus(scene: T.Scene, editable = false) {
     piece(foot,0,11.28,-21.6,35,.98,2.8)
     piece(pale,0,11.86,-21.6,35.44,.21,3.14)
     for(let i=-8;i<=8;i++) piece(pale,i*2.16,11.31,-21.6,.13,1,2.99)
-    for(let i=-5;i<=5;i++) piece('#fff6c6',i*3.67,6.52,-21.6,1.1,.07,.25)
+    for(let i=-5;i<=5;i++) if(!install('CeilingLight',turn*i*3.67,6.50,zAt(-21.6),angle))piece('#fff6c6',i*3.67,6.52,-21.6,1.1,.07,.25)
     for (const side of [-1,1]) {
       for (const z of [-24.2,-18.62]) {
         pier(side*9.6,z,8.91,1.88)
@@ -1841,6 +1845,7 @@ export function campus(scene: T.Scene, editable = false) {
         gzBack = gz0 + s * 1.4
       for (const j of [-1, 1]) {
         pole(cream, x + 3.66 * j, 0, gz0, 0.075, 2.44)
+        install('GoalSocket',x+3.66*j,0,gz0)
         block(x + 3.66 * j, gz0, 0.15, 0.15, 2.44)
         pole(cream, x + 3.66 * j, 0, gzBack, 0.055, 2.38)
         box(cream, x + 3.66 * j, 2.4, (gz0 + gzBack) / 2, 0.09, 0.09, 1.4)
@@ -1984,11 +1989,15 @@ export function campus(scene: T.Scene, editable = false) {
     if (isTennis) {
       net(x, 0.53, z, 12.8, 0.96)
       box(cream, x, 1.01, z, 12.8, 0.065, 0.055)
-      for (const side of [-1, 1]) pole(iron, x + side * 6.4, 0, z, 0.064, 1.08)
+      for (const side of [-1, 1]) if(!install('TennisPost',x+side*6.4,0,z,side<0?0:Math.PI))pole(iron, x + side * 6.4, 0, z, 0.064, 1.08)
       block(x, z, 12.92, 0.12, 1.07)
       continue
     }
     for (const s of [-1, 1]) {
+      if(install('Basketball',x,0,z+s*14.25,s>0?0:Math.PI)){
+        block(x,z+s*14.25,.16,.16,1.67+3.34/2,1.67-3.34/2)
+        continue
+      }
       box(iron, x, 1.67, z + s * 14.25, 0.16, 3.34, 0.16, true)
       box(cream, x, 3.54, z + s * 13.8, 1.82, 1.04, 0.1)
       box(iron, x, 3.3, z + s * 14.03, 0.13, 0.12, 0.46)
@@ -2005,6 +2014,7 @@ export function campus(scene: T.Scene, editable = false) {
     box(fenceGreen, -101, 0.18, dz, 17.6, 0.1, 0.08)
     for (let i = -2; i <= 2; i++) {
       pole(fenceGreen, -101 + i * 4.4, 0, dz, 0.05, 3.2)
+      install('FenceFoot',-101+i*4.4,0,dz)
       block(-101 + i * 4.4, dz, 0.14, 0.14, 3.2)
     }
     block(-101, dz, 17.6, 0.12, 3.2)
@@ -2020,7 +2030,7 @@ export function campus(scene: T.Scene, editable = false) {
     net(-109.8, 1.66, cz, 30, 2.94, true)
     box(fenceGreen, -109.8, 3.15, cz, 0.08, 0.08, 30)
     box(fenceGreen, -109.8, 0.18, cz, 0.08, 0.1, 30)
-    for (let k = -3; k <= 3; k++) pole(fenceGreen, -109.8, 0, cz + k * 5, 0.05, 3.2)
+    for (let k = -3; k <= 3; k++){pole(fenceGreen, -109.8, 0, cz + k * 5, 0.05, 3.2);install('FenceFoot',-109.8,0,cz+k*5)}
     block(-109.8, cz, 0.14, 30, 3.2)
   }
   // East net with a walk-in gap for each of the three courts.
@@ -2029,7 +2039,7 @@ export function campus(scene: T.Scene, editable = false) {
     net(-92,1.66,z,d,2.94,true)
     for (const h of [.18,3.15]) box(fenceGreen,-92,h,z,.08,.08,d)
     const n=Math.ceil(d/4)
-    for(let j=0;j<=n;j++) pole(fenceGreen,-92,0,lo+j*d/n,.055,3.24)
+    for(let j=0;j<=n;j++){pole(fenceGreen,-92,0,lo+j*d/n,.055,3.24);install('FenceFoot',-92,0,lo+j*d/n)}
     block(-92,z,.14,d,3.2)
   }
   section = training.name
@@ -2062,8 +2072,8 @@ export function campus(scene: T.Scene, editable = false) {
   const enamel='#20728d', bar='#cad4da', collar='#e7af36'
   function stand(x:number,z:number,h:number) {
     pole(enamel,x,.04,z,.064,h)
-    pole(iron,x,.04,z,.154,.08)
-    pole(collar,x,h-.09,z,.083,.14)
+    if(!install('FitnessBase',x,.04,z))pole(iron,x,.04,z,.154,.08)
+    if(!install('FitnessCap',x,h,z))pole(collar,x,h-.09,z,.083,.14)
     block(x,z,.15,.15,h+.05)
   }
   for(const z of [-148,-143,-138]){
@@ -2088,7 +2098,7 @@ export function campus(scene: T.Scene, editable = false) {
     const length = 31.4
     net(fx, 1.66, 41, length, 2.94, true)
     for (const h of [0.18, 3.15]) box(fenceGreen, fx, h, 41, 0.08, 0.09, length)
-    for (let k = -3; k <= 3; k++) pole(fenceGreen, fx, 0, 41 + (k * length) / 6, 0.05, 3.2)
+    for (let k = -3; k <= 3; k++){pole(fenceGreen, fx, 0, 41 + (k * length) / 6, 0.05, 3.2);install('FenceFoot',fx,0,41+(k*length)/6)}
     block(fx, 41, 0.14, length, 3.2)
   }
   section = '体育馆'
@@ -2401,10 +2411,10 @@ export function campus(scene: T.Scene, editable = false) {
   section = '校园设施与街道细节'
   // Road decals: yellow-black speed bumps flanking crosswalks, manhole covers, and curb storm grates.
   for (const sx of [-10.5, 10.5, -214.5, -193.5])
-    for (let k = -8; k <= 8; k++) box(k % 2 ? '#e6b834' : '#2a2f34', sx, 0.018, k * 0.9, 0.38, 0.036, 0.88)
+    for (let k = -8; k <= 8; k++) if(!install(k%2?'SpeedGold':'SpeedDark',sx,0,k*.9))box(k % 2 ? '#e6b834' : '#2a2f34', sx, 0.018, k * 0.9, 0.38, 0.036, 0.88)
   for (let x = -260; x <= 110; x += 28) {
     if (Math.abs(x) < 12 || Math.abs(x + 204) < 12) continue
-    part(new T.CylinderGeometry(0.4, 0.42, 0.02, 12), '#485056', x, 0.01, -2.2)
+    if(!install('Manhole',x,0,-2.2))part(new T.CylinderGeometry(0.4, 0.42, 0.02, 12), '#485056', x, 0.01, -2.2)
     for (const s of [-1, 1]) box('#3a4248', x + 4, 0.01, s * 8.1, 0.72, 0.02, 0.4)
   }
   // Dual-compartment street trash bins placed cleanly near plaza benches, gates, and dorm walkways.
@@ -2413,6 +2423,7 @@ export function campus(scene: T.Scene, editable = false) {
     const panel = (m:string,u:number,y:number,v:number,w:number,h:number,d:number) =>
       box(m,x+(along?v:u),y,z+(along?u:v),along?d:w,h,along?w:d)
     block(x,z,along ? .48 : .88, along ? .88 : .48,1.05)
+    if(install('RecyclingBin',x,0,z,along?Math.PI/2:0))return
     panel(iron,0,.066,0,.82,.132,.405)
     panel('#42505a',0,.401,0,.866,.63,.432)
     for(const u of [-.42,0,.42]) panel(iron,u,.57,0,.044,.88,.462)
@@ -2481,6 +2492,14 @@ export function campus(scene: T.Scene, editable = false) {
     }
   })
   function noticeBoard(x: number, z: number, facingSouth: boolean) {
+    if(install('NoticeBoard',x,0,z)){
+      for(const dx of [-2,2])block(x+dx,z,.14,.14,1.28+2.56/2,1.28-2.56/2)
+      block(x,z,4.1,.18,1.48+1.65/2,1.48-1.65/2)
+      block(x,z,4.6,.88,2.58+.18/2,2.58-.18/2)
+      const m=label(x,1.48,z+(facingSouth?.13:-.13),3.76,1.38,posterTex)
+      if(!facingSouth)m.rotation.y=Math.PI
+      return
+    }
     for (const dx of [-2.0, 2.0]) box(iron, x + dx, 1.28, z, 0.14, 2.56, 0.14, true)
     box(iron, x, 1.48, z, 4.1, 1.65, 0.18, true)
     box('#528198', x, 1.48, z + (facingSouth ? 0.1 : -0.1), 3.84, 1.44, 0.04)
@@ -2524,6 +2543,12 @@ export function campus(scene: T.Scene, editable = false) {
     }
   })
   function signpost(x: number, z: number, rotY = 0) {
+    if(install('Wayfinding',x,0,z,rotY)){
+      block(x,z,.92,.42,.12+.24/2,.12-.24/2)
+      block(x,z,.82,.18,1.32+2.16/2,1.32-2.16/2)
+      label(x+Math.sin(rotY)*.1,1.34,z+Math.cos(rotY)*.1,.72,1.88,guideTex).rotation.y=rotY
+      return
+    }
     box(graniteMid, x, 0.12, z, 0.92, 0.24, 0.42, true)
     box(navy, x, 1.32, z, 0.82, 2.16, 0.18, true)
     box(gold, x, 2.44, z, 0.88, 0.1, 0.24)
@@ -2547,9 +2572,10 @@ export function campus(scene: T.Scene, editable = false) {
     }
     for(const dx of [-5.99,-1.525,1.525,5.99]) {
       const u=x+dx, foot=-direction*1.37
-      box(post,u,.129,z+foot,.37,.098,.34)
-      for(const a of [-.12,.12]) for(const b of [-.105,.105])
-        pole(trim,u+a,.175,z+foot+b,.019,.025)
+      if(!install('CanopyAnchor',u,.08,z+foot)){
+        box(post,u,.129,z+foot,.37,.098,.34)
+        for(const a of [-.12,.12]) for(const b of [-.105,.105])pole(trim,u+a,.175,z+foot+b,.019,.025)
+      }
       box(post,u,1.317,z+foot,.13,2.395,.16,true)
       girder(u,-1.65,2.53-.064*direction,1.65,2.53+.064*direction,.116)
       girder(u,foot,1.79,.07*direction,2.53,.082)
@@ -2643,6 +2669,7 @@ export function campus(scene: T.Scene, editable = false) {
   aerialDetails({
     part,box,block,facade,asphalt:internalRoad,section:name=>{section=name},
     car:(x,y,z,angle,tint)=>street.place('Sedan',x,y,z,angle,1,1,tint),
+    fitting:install,
     sign:(x,y,z)=>{label(x,y,z,6.65,.59,parkingSign).rotation.y=Math.PI}
   })
 
@@ -3162,6 +3189,7 @@ export function campus(scene: T.Scene, editable = false) {
   kit.mount(scene, groups, editable)
   street.mount(scene,groups,editable)
   fittings.mount(scene,editable)
+  facility.mount(scene,editable)
   // The actual facade/wall blocks refine the exposed soil. Track decks
   // and their connector are already masked above; never seed them again.
   for(const b of blocks)if(b.top-b.bottom>.52&&b.bottom<yardGrade(b.x,b.z)+.31)

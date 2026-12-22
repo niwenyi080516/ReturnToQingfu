@@ -1,8 +1,10 @@
 import { loadCourt, loadStudents } from './court-kit.ts'
+import { prepareSkyTransport } from './sky-transport.ts'
 import { inscriptionsReady } from './inscriptions.ts'
 
 // A failed asset should not prevent the procedural campus from starting.
 Promise.all([
+  prepareSkyTransport().catch(error=>console.warn('未加载校园日光烘焙',error)),
   loadStudents(),
   loadCourt().catch((error) => console.warn('使用内置中庭模型', error)),
   inscriptionsReady.catch((error) => console.warn('题字贴图加载失败', error)),

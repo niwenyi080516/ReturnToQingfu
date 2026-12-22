@@ -93,6 +93,8 @@ function relight() {
   picture.atmosphere(lighting.sunDir,lighting.sunTint,lighting.fogTint)
 }
 relight()
+canvas.dataset.daylightTransport=JSON.stringify(scene.userData.daylightTransport??null)
+canvas.dataset.facilityKit=JSON.stringify(scene.userData.facilityKit??null)
 const validCode = /^(Key[A-Z]|Digit\d|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left))$/
 const binds = { ...defaults }
 const custom = load('keys')

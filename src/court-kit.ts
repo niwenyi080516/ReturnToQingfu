@@ -11,7 +11,10 @@ import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
 import finishTile from '../assets/campus-finish.png'
-import { installFinishTile } from './surfaces.ts'
+import { installFinishTile, installPhysicalSurfaces } from './surfaces.ts'
+import physicalSurfaceAsset from '../assets/physical-surfaces.png'
+import facilitiesAsset from '../assets/facilities.glb'
+import { registerFacilities } from './facilities.ts'
 import { registerPlanting } from './planting.ts'
 import PineAsset from '../assets/cinematic-pine.glb'
 import { registerPine } from './cinematic-models.ts'
@@ -55,6 +58,8 @@ export async function decode(archive: Uint8Array<ArrayBuffer>) {
 export async function loadCourt() {
   const [scene, sculpture, street] = await Promise.all([
     decode(archive), decode(venusAsset), decode(streetAsset),
+    new T.TextureLoader().loadAsync(physicalSurfaceAsset).then(installPhysicalSurfaces).catch(error=>console.warn('未加载物理表面样板',error)),
+    decode(facilitiesAsset).then(registerFacilities).catch(error=>console.warn('未加载设施模型',error)),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
     new T.TextureLoader().loadAsync(finishTile).then(installFinishTile).catch(error=>console.warn('未加载饰面样板',error)),
     decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),

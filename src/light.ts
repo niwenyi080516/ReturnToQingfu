@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sceneTransport } from './sky-transport.ts'
 
 // Direction, sky radiance, reflections and shadows come from the same sun.
 const looks = [
@@ -69,6 +70,7 @@ const looks = [
   },
 ]
 export function daylight(scene: T.Scene) {
+  const installTransport=sceneTransport(scene)
   const sun = new T.DirectionalLight()
   const fill = new T.HemisphereLight()
   const uniforms = {
@@ -131,7 +133,7 @@ export function daylight(scene: T.Scene) {
         vec3 scattering=sunlight*power;
         col+=scattering*(.013/(r+.07)+.16*exp(-7.*r));
         col=mix(col, mix(cloud*(1.42+.72*rim),haze*.76,shade)+scattering*.12*exp(-r), mask*.9);
-        col+=scattering*(.78*exp(-35.*r)+9.*(1.-smoothstep(.006,.012,r)))*(1.-mask*.85);
+        col+=scattering*(.78*exp(-35.*r)+14.*(1.-smoothstep(.0040,.0053,r)))*(1.-mask*.85);
         col=mix(earth*.68,col,smoothstep(-.32,-.02,d.y+altitude));
         #ifdef CAMPUS_HORIZON
           // A stylised distant roofline in the lighting probe only. No per-window render pass.
@@ -172,6 +174,7 @@ export function daylight(scene: T.Scene) {
   let look = looks[1]
   function select(renderer: T.WebGLRenderer, index: number) {
     look = looks[index] ?? looks[1]
+    installTransport(looks.indexOf(look))
     uniforms.altitude.value = 0
     uniforms.direction.value.fromArray(look.dir).normalize()
     uniforms.zenith.value.set(look.zenith)
@@ -180,9 +183,11 @@ export function daylight(scene: T.Scene) {
     uniforms.earth.value.set(look.ground)
     uniforms.power.value = sun.intensity = look.power
     sun.color.set(look.sun)
-    fill.color.set(look.glow > 0.8 ? '#83acff' : '#c4dcff')
-    fill.groundColor.set(look.ground)
-    fill.intensity = look.ambient
+    // Diffuse open-sky light follows the actual horizon and zenith; the
+    // second hemisphere represents weaker, warmer reflected ground radiance.
+    fill.color.copy(uniforms.haze.value).lerp(uniforms.zenith.value,.24).lerp(new T.Color('#eaf1ff'),look.glow>.8?.18:.39)
+    fill.groundColor.copy(uniforms.earth.value).lerp(sun.color,.13).multiplyScalar(.80)
+    fill.intensity = look.ambient * 1.17
     fog.color.set(look.haze)
     renderer.toneMappingExposure = look.exposure
     // Bake just the dome, once per change. Keep the play scene out of the cubemap.

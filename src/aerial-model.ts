@@ -2,6 +2,8 @@ import * as T from 'three'
 import { bend, canopy, eastShift, eastWing, garageApron, garages, parking } from './aerial.ts'
 import { groundLevel, walkGrade, westRise } from './layout.ts'
 
+import type { FacilityPlace } from './facilities.ts'
+
 type Finish = string | T.Material
 type Site = {
   section:(name:string)=>void
@@ -10,13 +12,14 @@ type Site = {
   block:(x:number,z:number,w:number,d:number,top:number,bottom?:number)=>void
   car:(x:number,y:number,z:number,angle:number,color:string)=>boolean
   sign:(x:number,y:number,z:number)=>void
+  fitting?:FacilityPlace
   asphalt:T.Material
   facade:T.Material
 }
 
 // Local geometry is merged into the same material and distance batches as
 // the rest of the campus. U follows the road and V spans the wheel tracks.
-export function aerialDetails({section,part,box,block,car,sign,asphalt,facade}:Site) {
+export function aerialDetails({section,part,box,block,car,sign,fitting,asphalt,facade}:Site) {
   const steel='#354455',stone='#b5aa94',white='#f1eee6',gold='#f1ba47'
   type Surface = (u:number,v:number)=>[number,number,number]
   function sheet(m:Finish,n:number,d:number,point:Surface) {
@@ -116,6 +119,7 @@ export function aerialDetails({section,part,box,block,car,sign,asphalt,facade}:S
       for(let i=0;i<=6;i++){
         const a=n+.2+(d-.4)*i/6
         box(steel,edge,h-1.22,a,.17,2.55,.17,true)
+        fitting?.('GarageAnchor',edge,h-2.48,a)
         if(edge===l)box(steel,x,h,a,w+.15,.15,.16)
       }
       box(steel,edge,h,z,.22,.21,d+.42)
@@ -130,7 +134,10 @@ export function aerialDetails({section,part,box,block,car,sign,asphalt,facade}:S
       const arch=(k:number)=>[l-.24+(w+.48)*k/10,h+.055+.53*Math.sin(k*Math.PI/10),n-.22+i*(d+.44)/12]
       beam('#94a6a6',arch(j),arch(j+1),.073)
     }
-    for(const a of [x-1.65,x+1.65])box(white,a,h-.13,z,.085,.045,d-.4)
+    for(const a of [x-1.65,x+1.65]){
+      for(let j=1;j<=4;j++)fitting?.('CeilingLight',a,h-.15,n+j*d/5,Math.PI/2)
+      box(white,a,h-.13,z,.085,.045,d-.4)
+    }
     box(steel,x,h-.29,n,w,.62,.22)
     sign(x,h-.285,n-.12)
     box('#34444b',x,(h-depth)/2,s,w,h+depth,.34,true)
@@ -171,7 +178,7 @@ export function aerialDetails({section,part,box,block,car,sign,asphalt,facade}:S
       for(let a=-d/2+.25;a<d/2;a+=4)box('#b88865',x+side*w/2,h/2,z+a,.32,h,.31)
     }
     for(let i=1;i<w/3;i++)box('#b4856b',x-w/2+i*3,h+.12,z,.058,.05,d)
-    for(const side of [-1,1])box('#8e9899',x+w*.23,h+.26,z+side*d*.22,2,.41,1.55)
+    for(const side of [-1,1])if(!fitting?.('RooftopVent',x+w*.23,h+.055,z+side*d*.22,0,1,.79,1))box('#8e9899',x+w*.23,h+.26,z+side*d*.22,2,.41,1.55)
     box(steel,x-w/2-.16,1.51,z,.28,3,3.4)
     for(const side of [-1,1])box('#528198',x-w/2-.32,1.47,z+.79*side,.09,2.7,1.47)
     box('#685648',x-w/2-.91,3.18,z,2,.21,4.6)

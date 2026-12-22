@@ -16,6 +16,57 @@ export function installFinishTile(texture:T.Texture){
   finishTile.value=texture
 }
 
+
+// Shared Blender-authored material relief library. One linear-data texture
+// serves ten non-sports surface families without extra geometry or draw calls.
+const physicalAtlas:{value:T.Texture}={value:neutral}
+const physicalReady={value:0}
+export function installPhysicalSurfaces(tile:T.Texture){
+  tile.colorSpace=T.NoColorSpace
+  tile.wrapS=tile.wrapT=T.ClampToEdgeWrapping
+  tile.minFilter=T.LinearMipmapLinearFilter
+  tile.magFilter=T.LinearFilter
+  tile.anisotropy=2
+  tile.needsUpdate=true
+  physicalAtlas.value=tile
+  physicalReady.value=1
+}
+const physicalShader = `
+  uniform sampler2D physicalAtlas;
+  uniform float physicalReady;
+  vec2 physicalPeriod(float family){
+    if(family==0.) return vec2(.46);
+    if(family==1.) return vec2(.54);
+    if(family==3.) return vec2(.52);
+    if(family==5.) return vec2(.57);
+    if(family==6.) return vec2(.55);
+    if(family==7.) return vec2(.42,1.26);
+    if(family==8.) return vec2(1.25,.42);
+    if(family==9.) return vec2(.45);
+    if(family==10.)return vec2(.58);
+    return vec2(.64);
+  }
+  // Gradients use the continuous coordinates rather than fract(), so a
+  // repeating tile seam doesn't select the coarsest mip on a nearby pixel.
+  // Fade before a pixel covers more than the 16-texel wrap gutter.
+  vec4 physicalSample(vec2 p,vec3 site,float family,float quality,out float weight){
+    vec2 uv=p/physicalPeriod(family);
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    float footprint=max(length(dx),length(dy));
+    float fade=1.-smoothstep(.045,.11,footprint);
+    weight=physicalReady*step(.5,quality)*fade*
+      (1.-smoothstep(22.,72.,length(cameraPosition-site)));
+    if(weight<.001) return vec4(0.);
+    vec2 tile=vec2(mod(family,4.),floor(family/4.));
+    vec2 scale=128./vec2(640.,480.);
+    vec2 coord=(tile*160.+16.+fract(uv)*128.)/vec2(640.,480.);
+    vec4 encoded=textureGrad(physicalAtlas,coord,dx*scale,dy*scale);
+    // Height gradients in RG are signed; B is perceptual roughness,
+    // A is a small zero-centred albedo variation, not opacity.
+    return vec4(encoded.rg-vec2(128./255.),encoded.b,encoded.a-(128./255.));
+  }
+`
+
 type Strength = { value: number }
 const yard = { value: new T.Vector4(southCourt.half, southCourt.front, southCourt.back, southCourt.height) }
 const halls = { value: diningHalls.map((h) => new T.Vector4(h.x, h.z, h.w, h.d)) }
@@ -138,6 +189,8 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
     project(shader)
     shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
     shader.uniforms.finishTile = finishTile
+    shader.uniforms.physicalAtlas = physicalAtlas
+    shader.uniforms.physicalReady = physicalReady
     shader.uniforms.windowGlow = glow
     shader.uniforms.westBay = { value: west ? 1 : 0 }
     shader.uniforms.yard = yard
@@ -146,6 +199,7 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       `
     ${gradeShader}
     ${renderCoat}
+    ${physicalShader}
     uniform float windowGlow,detail,westBay;
     float randomBay(vec2 key) {
       vec3 q=fract(key.xyx*vec3(.137,.259,.197));
@@ -188,8 +242,14 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         *(1.-smoothstep(.032,.10,courseWidth));
       float sill=(1.-smoothstep(.02,.13,abs(row-.18)))*smoothstep(.1,.22,edge);
       diffuseColor.rgb*=1.+masonry*(surfaceHeight*.42-.23*course*(1.-westBay)-.13*sill*westBay);
+      float materialWeight;
+      vec4 materialMicro=physicalSample(facadeMetres,vSite,10.,detail,materialWeight);
+      materialWeight*=masonry;
+      diffuseColor.rgb*=1.+materialMicro.w*materialWeight*.95;
       roughnessFactor=mix(roughnessFactor,clamp(.91-.19*coat.w+.10*surfaceHeight,.73,.99),masonry);
-      normal=normalize(normal+mat3(viewMatrix)*(tangentX*coat.x+vec3(0.,coat.y,0.))*masonry);
+      roughnessFactor=mix(roughnessFactor,materialMicro.b,materialWeight*.70);
+      vec2 renderRelief=mix(coat.xy,materialMicro.xy,materialWeight*.72);
+      normal=normalize(normal+mat3(viewMatrix)*(tangentX*renderRelief.x+vec3(0.,renderRelief.y,0.))*masonry);
       float spacing=mix(98.,97.,westBay);
       float mullion=edgeBand(mod(uv.x-mix(57.,108.5,westBay)+spacing*.5,spacing)-spacing*.5,4.,pixel.x*230.);
       float transom=edgeBand(uv.y-bay.w,4.,pixel.y*230.);
@@ -404,6 +464,8 @@ export function stoneFinish(
     project(shader)
     shader.uniforms.lightField = { value: atlas }
     shader.uniforms.finishTile = finishTile
+    shader.uniforms.physicalAtlas = physicalAtlas
+    shader.uniforms.physicalReady = physicalReady
     shader.uniforms.lampPower = glow
     if (['road','tile','stone','pillar','plaster','brick'].includes(kind))
       shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
@@ -420,6 +482,7 @@ export function stoneFinish(
       `
       uniform sampler2D lightField,relief;
       ${renderCoat}
+    ${physicalShader}
       ${gradeShader}
       uniform vec4 halls[2];
       uniform float detail;
@@ -571,6 +634,11 @@ export function stoneFinish(
         variation*=.98+.037*swath;
         diffuseColor.rgb*=mix(vec3(.86,.96,.98),vec3(1.07,1.,.91),grain);
       #endif
+      #if SURFACE != 2 && SURFACE != 4
+        float materialWeight;
+        vec4 materialMicro=physicalSample(p,vSite,float(SURFACE),detail,materialWeight);
+        variation*=1.+materialMicro.w*materialWeight*1.2;
+      #endif
       diffuseColor.rgb*=variation;
       #if SURFACE == 4
         // The pairs of high masts face the two ends of each pitch.
@@ -608,12 +676,25 @@ export function stoneFinish(
           roughnessFactor=clamp(.89+.16*(grain-.5)-.25*coating.w,.69,.99);
         #else
           roughnessFactor=clamp(roughnessFactor+.32*(grain-.5)+.21*speckle,.13,.99);
+        #endif
+        #if SURFACE != 2 && SURFACE != 4
+          // The metal family includes bare metal and painted steel; retain
+          // the original substrate's roughness with its new fine texture.
+          #if SURFACE == 9
+            float targetRoughness=clamp(roughnessFactor+materialMicro.b-.53,.19,.8);
+          #else
+            float targetRoughness=materialMicro.b;
+          #endif
+          roughnessFactor=mix(roughnessFactor,targetRoughness,materialWeight*.73);
         #endif`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
           grit.rg=grit.rg*reliefDepth+coating.xy;
+          #if SURFACE != 2 && SURFACE != 4
+            grit.rg=mix(grit.rg,materialMicro.xy,materialWeight*.68);
+          #endif
           vec3 slope=abs(vFace.y)>.6?vec3(grit.r,0.,grit.g):
             (abs(vFace.x)>.6?vec3(0.,grit.g,grit.r):vec3(grit.r,grit.g,0.));
           normal=normalize(normal+mat3(viewMatrix)*slope);`,
