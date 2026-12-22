@@ -4,9 +4,9 @@ let kit: Map<string, T.BufferGeometry> | undefined
 
 export function registerPlanting(scene: T.Group) {
   const plants = new Map<string, T.BufferGeometry>()
-  for (const name of ['Flower0', 'Flower1', 'Flower2', 'Flower3', 'Grass0', 'Grass1', 'Lawn0', 'Lawn1', 'LawnMid0', 'LawnMid1', 'Crown0', 'Crown1', 'Kerb']) {
+  for (const name of ['Flower0', 'Flower1', 'Flower2', 'Flower3', 'Grass0', 'Grass1', 'Lawn0', 'Lawn1', 'LawnMid0', 'LawnMid1', 'Crown0', 'Crown1', 'CrownFar0', 'CrownFar1', 'Trunk', 'Kerb']) {
     const part = scene.getObjectByName(name)
-    const attr = name.startsWith('Crown') ? 'uv' : 'color'
+    const attr = (name.startsWith('Crown') || name==='Trunk') ? 'uv' : 'color'
     if (!(part instanceof T.Mesh) || !part.geometry.hasAttribute(attr) || !part.geometry.hasAttribute('normal'))
       throw Error('Missing planting module ' + name)
     plants.set(name, part.geometry)
@@ -98,4 +98,44 @@ export function windInLeaves(material: T.MeshStandardMaterial) {
       )
   }
   return clock
+}
+
+
+// Partition the old campus-wide instance mesh once. Street-level frusta now
+// reject whole groves, and far trees keep their silhouette on cheaper sprays.
+// The LOD decision uses the closest point of a horizontal cell, with hysteresis.
+export function crownCells(source:T.InstancedMesh, far:T.BufferGeometry, scene:T.Scene) {
+  const span=76, index=new Map<string,number[]>(), m=new T.Matrix4(), tint=new T.Color()
+  for(let i=0;i<source.count;i++){
+    source.getMatrixAt(i,m)
+    const key=Math.floor(m.elements[12]/span)+'/'+Math.floor(m.elements[14]/span)
+    const cell=index.get(key)
+    if(cell) cell.push(i); else index.set(key,[i])
+  }
+  const cells=Array.from(index,([key,ids])=>{
+    const [gx,gz]=key.split('/').map(Number)
+    const mesh=new T.InstancedMesh(source.geometry,source.material,ids.length)
+    mesh.name='Grove '+key;mesh.receiveShadow=mesh.castShadow=true
+    for(let j=0;j<ids.length;j++){
+      source.getMatrixAt(ids[j],m); mesh.setMatrixAt(j,m)
+      source.getColorAt(ids[j],tint);mesh.setColorAt(j,tint)
+    }
+    mesh.matrixAutoUpdate=false;mesh.computeBoundingSphere()
+    scene.add(mesh)
+    return {mesh,x:(gx+.5)*span,z:(gz+.5)*span,near:true}
+  })
+  const nearGeometry=source.geometry
+  source.removeFromParent()
+  source.dispose()
+  let lastX=Infinity,lastZ=Infinity,lastY=Infinity,lastQuality=-1
+  return (eye:T.Vector3,quality:number)=>{
+    if(Math.abs(eye.x-lastX)+Math.abs(eye.z-lastZ)+Math.abs(eye.y-lastY)<2 && lastQuality===quality)return
+    lastX=eye.x;lastZ=eye.z;lastY=eye.y;lastQuality=quality
+    for(const c of cells){
+      const dx=Math.max(0,Math.abs(eye.x-c.x)-span/2), dz=Math.max(0,Math.abs(eye.z-c.z)-span/2)
+      const cutoff=[36,59,78][quality]+(c.near?5:-5)
+      const near=dx*dx+dz*dz+Math.max(0,eye.y-12)**2<cutoff*cutoff
+      if(near!==c.near){c.mesh.geometry=near?nearGeometry:far;c.near=near}
+    }
+  }
 }

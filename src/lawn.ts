@@ -93,6 +93,12 @@ export function lawnKit() {
         transformed.x+=wave*transformed.y*.13*weight;
         transformed.y=transformed.y*weight-(1.0-weight)*.011;`,
       )
+      // Thin, translucent leaves receive light on both sides. Redirect a
+      // portion of the diffuse normal upward rather than turning away-facing
+      // ground cover black or making it self-lit at night.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         normal=normalize(normal*.44+mat3(viewMatrix)*vec3(0.,.87,0.));`)
     }
     const o=new T.Object3D(), up=new T.Vector3(0,1,0), normal=new T.Vector3(), rotation=new T.Quaternion()
     for(const [key, tiles] of groups) {

@@ -1,3 +1,27 @@
+import clips from '../assets/locomotion.json' with {type:'json'}
+
+// 33 samples per clip: a duplicate endpoint for the two loops and a held
+// endpoint for the jump. Exported from the actual Blender pose curves.
+export const groundChannel={shoulder:0,elbow:1,twist:2,roll:3,pitch:4} as const
+export const airChannel={hip:0,knee:2,shoulder:4,elbow:6,foot:8,pitch:10} as const
+export function clipAngle(clip:keyof typeof clips,phase:number,channel:number){
+  const table=clips[clip], frame=Math.max(0,Math.min(1,phase))*(table.length-1)
+  const row=Math.min(table.length-2,Math.floor(frame)), a=table[row][channel]
+  return a+(table[row+1][channel]-a)*(frame-row)
+}
+export function strideAngle(phase:number,channel:number,run:number){
+  return mix(clipAngle('Walk',phase,channel),clipAngle('Run',phase,channel),run)
+}
+export function jumpAngle(phase:number,pairedChannel:number,lead:number){
+  return mix(clipAngle('Jump',phase,pairedChannel+1),clipAngle('Jump',phase,pairedChannel),lead)
+}
+// The 16 m/s² acceleration matches Walker. An unpowered curb fall skips
+// the push-off poses and opens straight into its landing preparation.
+export function airPhase(time:number,vy:number){
+  const launch=vy+16*time
+  return launch<1.4 ? .70+.30*ease(-vy/5.3) : Math.max(0,Math.min(1,8*time/launch))
+}
+
 // One stride spans two heel strikes. All distances are metres in the character frame.
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 function ease(t: number) {

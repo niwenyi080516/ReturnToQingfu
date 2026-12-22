@@ -7,3 +7,8 @@ declare module '*.webp' {
   const dataURL: string
   export default dataURL
 }
+
+declare module '*.png' {
+  const dataURL: string
+  export default dataURL
+}

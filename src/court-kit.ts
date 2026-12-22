@@ -10,6 +10,8 @@ import { registerStreetModels } from './street.ts'
 import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
+import finishTile from '../assets/campus-finish.png'
+import { installFinishTile } from './surfaces.ts'
 import { registerPlanting } from './planting.ts'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
@@ -52,6 +54,7 @@ export async function loadCourt() {
   const [scene, sculpture, street] = await Promise.all([
     decode(archive), decode(venusAsset), decode(streetAsset),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
+    new T.TextureLoader().loadAsync(finishTile).then(installFinishTile).catch(error=>console.warn('未加载饰面样板',error)),
     decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),
   ])
   registerStreetModels(street)

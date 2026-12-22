@@ -2,6 +2,20 @@ import * as T from 'three'
 import { fields, yardGrade, southCourt, sideGrade, rearBank, southPassage, southMouth, diningHalls } from './layout.ts'
 import type { Block } from './motion.ts'
 
+// The same metre-scale Blender swatches are sampled after mesh batching, so a
+// wall keeps its grain across a doorway; maps are linear data, never sRGB.
+const neutral = new T.DataTexture(new Uint8Array([128,128,128,255]),1,1)
+neutral.needsUpdate=true
+const finishTile:{value:T.Texture}={value:neutral}
+export function installFinishTile(texture:T.Texture){
+  texture.colorSpace=T.NoColorSpace
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.minFilter=T.LinearMipmapLinearFilter
+  texture.anisotropy=4
+  texture.needsUpdate=true
+  finishTile.value=texture
+}
+
 type Strength = { value: number }
 const yard = { value: new T.Vector4(southCourt.half, southCourt.front, southCourt.back, southCourt.height) }
 const halls = { value: diningHalls.map((h) => new T.Vector4(h.x, h.z, h.w, h.d)) }
@@ -116,6 +130,7 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
+    shader.uniforms.finishTile = finishTile
     shader.uniforms.windowGlow = glow
     shader.uniforms.westBay = { value: west ? 1 : 0 }
     shader.uniforms.yard = yard
@@ -153,10 +168,20 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
       vec4 bay=mix(vec4(202.,197.,144.,142.),vec4(153.,224.,118.,159.),westBay);
       float inFrame=edgeBand(uv.x-256.,bay.x,pixel.x*256.)*edgeBand(uv.y-bay.y,bay.z,pixel.y*256.);
       vec4 coat=sandFinish(vec2(dot(tangentX,vSite),vSite.y),detail);
+      vec2 facadeMetres=vec2(dot(tangentX,vSite),vSite.y);
+      float surfaceHeight=detail>.5 ? texture2D(finishTile,facadeMetres*vec2(.65,1.18)).r-.5 : 0.;
       float masonry=(1.-inFrame)*(1.-abs(vFace.y));
       float drip=smoothstep(.66,.81,pane.y)*(1.-smoothstep(.81,.95,pane.y));
       diffuseColor.rgb*=1.+masonry*(coat.z-.065*drip*ao);
-      roughnessFactor=mix(roughnessFactor,clamp(.91-.19*coat.w,.76,.99),masonry);
+      // Teaching wings have shallow scored render courses; residence bays have
+      // a darker weathered sill. Leave the glass and window frames untouched.
+      float row=fract(vMapUv.y);
+      float courseWidth=max(.004,fwidth(vMapUv.y));
+      float course=(1.-smoothstep(.005,.005+courseWidth,abs(row-.055)))
+        *(1.-smoothstep(.032,.10,courseWidth));
+      float sill=(1.-smoothstep(.02,.13,abs(row-.18)))*smoothstep(.1,.22,edge);
+      diffuseColor.rgb*=1.+masonry*(surfaceHeight*.42-.23*course*(1.-westBay)-.13*sill*westBay);
+      roughnessFactor=mix(roughnessFactor,clamp(.91-.19*coat.w+.10*surfaceHeight,.73,.99),masonry);
       normal=normalize(normal+mat3(viewMatrix)*(tangentX*coat.x+vec3(0.,coat.y,0.))*masonry);
       float spacing=mix(98.,97.,westBay);
       float mullion=edgeBand(mod(uv.x-mix(57.,108.5,westBay)+spacing*.5,spacing)-spacing*.5,4.,pixel.x*230.);
@@ -324,7 +349,7 @@ let aggregate: T.DataTexture | undefined
 
 // Use metres instead of facade UVs so sand grain size survives resizing a bay.
 const renderCoat = `
-  uniform sampler2D aggregate;
+  uniform sampler2D aggregate,finishTile;
   vec4 sandFinish(vec2 coord, float quality) {
     if (quality < .5) return vec4(0.);
     vec4 fine = texture2D(aggregate,coord*.86)-.5;
@@ -371,6 +396,7 @@ export function stoneFinish(
   material.onBeforeCompile = (shader) => {
     project(shader)
     shader.uniforms.lightField = { value: atlas }
+    shader.uniforms.finishTile = finishTile
     shader.uniforms.lampPower = glow
     if (['road','tile','stone','pillar','plaster','brick'].includes(kind))
       shader.uniforms.aggregate = { value: (aggregate ??= aggregateMap()) }
@@ -475,7 +501,12 @@ export function stoneFinish(
       #elif SURFACE == 6
         variation=.58+grain*.61+.2*field(p*vec2(4.,.1))+.22*speckle;
       #elif SURFACE == 7
+        // Axial fissures, sampled in world metres; lack of UV seams matters on
+        // the oblique branch sections just as much as on the main bole.
         variation=.44+.59*grain+.63*field(p*vec2(31.,2.4)+grain*4.);
+        float fissure=detail>.5?texture2D(finishTile,p*vec2(1.42,.46)).b-.5:0.;
+        variation+=fissure*.61;
+        diffuseColor.rgb*=mix(vec3(.90,.86,.80),vec3(1.06,1.05,1.01),clamp(.5+fissure*1.8,0.,1.));
         reliefDepth=.32;
       #elif SURFACE == 8
         float ring=p.x*52.+field(p*vec2(2.,.95))*3.+grain*6.;
@@ -501,6 +532,28 @@ export function stoneFinish(
         float splash=1.-smoothstep(.04,.48+.29*streaks,elevation);
         variation*=1.+coating.z-.075*(streaks-.45)-.14*splash;
         diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.92,.88),splash);
+      #endif
+      #if SURFACE == 3 || SURFACE == 5 || SURFACE == 10 || SURFACE == 11
+        if(detail>.5){
+          vec2 fac=vec2(p.x,p.y);
+          vec3 sampleCoat=texture2D(finishTile,fac*vec2(.72,1.14)).rgb-.5;
+          #if SURFACE == 3
+            variation+=.35*sampleCoat.g;
+            coating.w+=.26*sampleCoat.g;
+          #elif SURFACE == 11
+            variation+=.27*sampleCoat.g+.18*sampleCoat.r;
+          #else
+            variation+=.41*sampleCoat.r;
+            coating.w+=.19*sampleCoat.r;
+          #endif
+        }
+      #endif
+      #if SURFACE == 2
+        // Mown swaths stay on the ground as the true blades recede. Keep them
+        // broad, slightly irregular, and in the same palette as living leaves.
+        float swath=sin(p.x*1.43+p.y*.44+grain*.85);
+        variation*=.98+.037*swath;
+        diffuseColor.rgb*=mix(vec3(.86,.96,.98),vec3(1.07,1.,.91),grain);
       #endif
       diffuseColor.rgb*=variation;
       #if SURFACE == 4

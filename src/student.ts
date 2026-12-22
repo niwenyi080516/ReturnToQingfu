@@ -1,4 +1,4 @@
-import { ankle, runWeight, stepScale, jumpPose } from './gait.ts'
+import { ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle } from './gait.ts'
 import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
@@ -184,7 +184,9 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     previousAngle = 0,
     airborne = 0,
     takeoffLead = 1,
-    poseY = 0
+    poseY = 0,
+    jumpPhase = 0,
+    travel = 0
   function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y, lookAt?: Point, gesture = 0) {
     const sit = !!p.seat,
       air = !p.grounded && !p.fly && !sit
@@ -212,7 +214,13 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     airborne = air ? jump.blend : T.MathUtils.damp(airborne, 0, 29, dt)
     if (sit || p.fly) airborne = 0
     const inAir = airborne
-    if (air) poseY = jump.tuck
+    if (air) {
+      poseY = jump.tuck
+      // Cache the last airborne pose through first contact. Reading a freshly
+      // zeroed vy/airTime there would snap both knees back to push-off.
+      jumpPhase=airPhase(p.airTime,p.vy)
+      travel=jump.travel
+    }
     const tuck = poseY * inAir
     const impact = sit || p.fly ? 0 : jump.impact
     root.rotation.y = -angle
@@ -224,8 +232,8 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     shadow.material.opacity = .48 / (1 + 2 * height)
 
     const cycle = (p.stride / (2 * Math.PI)) % 1
-    const swing = -Math.cos(p.stride + 0.09 + 0.39 * jog) * pace
     const transfer = -Math.sin(p.stride + 0.18) * pace
+    const carry = sit || p.fly ? 0 : pace * (1-inAir) * (1-.77*low)
     const weight = sit ? 0 : pace * (1 - inAir)
     const strideHeight = T.MathUtils.lerp(
       0.82 - 0.047 * Math.cos(2 * p.stride - 0.19),
@@ -242,9 +250,10 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     const sway = transfer * (0.023 - 0.012 * jog)
     chest.position.x = sway
     chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
-    chest.rotation.x = sit ? -0.06 : -0.48 * low - (0.061 + 0.175 * jog) * weight - .15 * impact - (.04 + .13 * jump.travel) * inAir
-    chest.rotation.y = -swing * (0.088 + 0.085 * jog)
-    chest.rotation.z = -turn * pace - transfer * 0.031
+    chest.rotation.x = sit ? -.06 : -.48*low + strideAngle(cycle,groundChannel.pitch,jog)*carry
+      + clipAngle('Jump',jumpPhase,airChannel.pitch)*inAir*(.63+.37*travel) - .17*impact
+    chest.rotation.y = strideAngle(cycle,groundChannel.twist,jog)*carry
+    chest.rotation.z = -turn*carry + strideAngle(cycle,groundChannel.roll,jog)*carry
     head.rotation.x = -chest.rotation.x * 0.78 - p.pitch * 0.34
     head.rotation.y = -chest.rotation.y * 0.8
     head.rotation.z = -chest.rotation.z * 0.65
@@ -266,20 +275,21 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       )
       const hip = Math.atan2(reach, drop) + Math.atan2(0.394 * Math.sin(knee), 0.406 + 0.394 * Math.cos(knee))
       const lead = .5 + .5 * s * takeoffLead
-      const airborneHip = .09 + tuck * (.39 + .28 * lead) + jump.reach * .08
-      const airborneKnee = -.22 - tuck * (.67 + .15 * (1 - lead))
+      // Standing jumps are nearly bilateral. In a travelling jump the foot
+      // leading at lift-off keeps its own asymmetric hip/arm arc to landing.
+      const bias=(lead-.5)*(.18+.82*travel)+.5
+      const airborneHip=inAir>.0001 ? jumpAngle(jumpPhase,airChannel.hip,bias) : 0
+      const airborneKnee=inAir>.0001 ? jumpAngle(jumpPhase,airChannel.knee,bias) : 0
       thigh.rotation.x = sit ? 1.57 : T.MathUtils.lerp(hip, airborneHip, inAir)
       calf.rotation.x = sit ? -1.57 : T.MathUtils.lerp(-knee, airborneKnee, inAir)
-      shoe.rotation.x = T.MathUtils.lerp(target.pitch, -.24 * (1 - jump.reach) + .055 * jump.reach, inAir)
+      shoe.rotation.x = T.MathUtils.lerp(target.pitch, (inAir>.0001 ? jumpAngle(jumpPhase,airChannel.foot,bias):0)+airborneHip+airborneKnee, inAir)
         - thigh.rotation.x - calf.rotation.x
-      const drive = -s * swing
+      const armPhase=s<0 ? cycle : (cycle+.5)%1
       arm.rotation.z = s * (.078 + .036 * pace + .14 * tuck + .086 * impact)
-      const armSwing = drive * (0.4 + 0.33 * jog) - 0.11 - 0.205 * jog * pace
-      const balance = -.28 - .39 * tuck + .14 * s * takeoffLead * jump.travel + .27 * jump.reach
-      arm.rotation.x = sit ? .29 : T.MathUtils.lerp(armSwing, balance, inAir) - .21 * impact
-      forearm.rotation.x = sit
-        ? 1.21
-        : T.MathUtils.lerp(.23 + (.24 + .86 * jog) * pace + low * .63 + drive * (.12 + .17 * jog), .29 + .62 * tuck, inAir) + .21 * impact
+      const armSwing=T.MathUtils.lerp(-.10,strideAngle(armPhase,groundChannel.shoulder,jog),pace)
+      const elbow=T.MathUtils.lerp(.23,strideAngle(armPhase,groundChannel.elbow,jog),pace)+low*.55
+      arm.rotation.x=sit ? .29 : (inAir>.0001 ? T.MathUtils.lerp(armSwing,jumpAngle(jumpPhase,airChannel.shoulder,bias),inAir) : armSwing)-.21*impact
+      forearm.rotation.x=sit ? 1.21 : (inAir>.0001 ? T.MathUtils.lerp(elbow,jumpAngle(jumpPhase,airChannel.elbow,bias),inAir) : elbow)+.21*impact
       if (s === 1 && raised > 0.001 && !air && !sit) {
         arm.rotation.x = T.MathUtils.lerp(arm.rotation.x, -1.79, raised)
         arm.rotation.z = T.MathUtils.lerp(arm.rotation.z, -.17, raised)
