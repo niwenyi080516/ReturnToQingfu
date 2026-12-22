@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-export const seconds = 5
+export const seconds = 7
 type Shot = {
   name: string
   start: T.Vector3Tuple
@@ -8,16 +8,18 @@ type Shot = {
   target: T.Vector3Tuple
   fov: number
   light: number
+  chapter?:string
+  aperture?:number
 }
 export const shots: Shot[] = [
-  { name: '双区晨光', start: [-519, 128, -9], end: [-494, 118, 5], target: [-56, 11, 0], fov: 45, light: 0 },
+  { name: '双区晨光', start: [-525, 148, -26], end: [-502, 138, 7], target: [-56, 4, 0], fov: 46, light: 0,chapter:'序 · 回到校园',aperture:8 },
   {
     name: '守正出新',
-    start: [-2.8, 1.1, -30],
-    end: [0, 1.78, -34],
-    target: [0, 3.66, -55],
-    fov: 32,
-    light: 0,
+    start: [-4.6, 1.36, -37.7],
+    end: [-3.38, 1.58, -40.1],
+    target: [.6, 2.7, -54.8],
+    fov: 44,
+    light: 1,chapter:'第一幕 · 守正出新，旧日仍在',aperture:3.5,
   },
   { name: '校门回望', start: [10, 6.5, 8], end: [-1, 4.3, 6.6], target: [0, 5, -21], fov: 56, light: 0 },
   {
@@ -30,11 +32,11 @@ export const shots: Shot[] = [
   },
   {
     name: '黄砖林荫路',
-    start: [11.65, 1.55, -49.68],
-    end: [13.7, 1.63, -49.62],
-    target: [42, 6.2, -50.85],
-    fov: 56,
-    light: 0,
+    start: [20.0, 1.06, -50.82],
+    end: [22.15, 1.25, -50.6],
+    target: [49, 2.60, -50.12],
+    fov: 47,
+    light: 4,chapter:'第二幕 · 黄砖路的树影',aperture:2.8,
   },
   {
     name: '孔子像',
@@ -74,7 +76,7 @@ export const shots: Shot[] = [
     fov: 28,
     light: 1,
   },
-  { name: '蓝顶庭院', start: [107, 72, -9], end: [85, 64, -29], target: [-10, 4, -96], fov: 55, light: 1 },
+  { name: '蓝顶庭院', start: [105, 47, -41], end: [95, 42, -56], target: [-2, 12, -98], fov: 52, light: 1,chapter:'第三幕 · 从檐上看时光',aperture:6 },
   { name: '穿过拱廊', start: [-2, 1.4, -67], end: [0, 2.5, -73], target: [0, 4.05, -82], fov: 52, light: 1 },
   { name: '北区田径器械区', start: [-117, 56, -26], end: [-110, 49, -35], target: [-92, 0, -90], fov: 61, light: 0 },
   { name: '断臂维纳斯', start: [2.8, 2, 105.5], end: [-1.68, 2.32, 107.2], target: [0, 2.42, 113], fov: 43, light: 0 },
@@ -95,12 +97,14 @@ export const shots: Shot[] = [
     fov: 52,
     light: 2,
   },
-  { name: '华灯初上', start: [5, 2.2, -35], end: [1, 1.52, -30], target: [0, 3.58, -55], fov: 36, light: 2 },
+  { name: '华灯初上', start: [6.7, 1.36, -37], end: [4.5, 1.55, -39.5], target: [0.7, 2.55, -55], fov: 42, light: 2,chapter:'尾声 · 等灯亮了再走',aperture:2.8 },
 ]
 const end = new T.Vector3(),
   target = new T.Vector3()
 export function compose(camera: T.PerspectiveCamera, shot: Shot, progress: number) {
-  camera.position.fromArray(shot.start).lerp(end.fromArray(shot.end), progress)
+  const t=T.MathUtils.clamp(progress,0,1)
+  const eased=t*t*(3-2*t)
+  camera.position.fromArray(shot.start).lerp(end.fromArray(shot.end),eased)
   camera.fov = Math.min(86, shot.fov * Math.max(1, Math.min(2.1, 1.55 / camera.aspect)))
   camera.near = Math.max(0.1, (camera.position.y - 25) * 0.1)
   camera.lookAt(target.fromArray(shot.target))

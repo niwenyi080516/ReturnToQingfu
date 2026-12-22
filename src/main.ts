@@ -51,7 +51,7 @@ function init() {
 }
 const renderer = init()
 renderer.outputColorSpace = T.SRGBColorSpace
-renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMapping = T.AgXToneMapping
 renderer.toneMappingExposure = 1.04
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -69,8 +69,9 @@ if (scene.userData.siteDetail) canvas.dataset.siteDetail = JSON.stringify(scene.
 canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
 canvas.dataset.lawnGeometry = JSON.stringify(scene.userData.lawnGeometry)
 canvas.dataset.groundEdges=JSON.stringify(scene.userData.groundEdges)
-canvas.dataset.campusPolish=JSON.stringify({crownCells:scene.userData.crownCells,shrubCells:scene.userData.shrubCells,seasonLeaves:scene.userData.seasonLeaves})
+canvas.dataset.campusPolish=JSON.stringify({crownCells:scene.userData.crownCells,shrubCells:scene.userData.shrubCells,seasonLeaves:scene.userData.seasonLeaves,cinematicPines:scene.userData.cinematicPines})
 const picture = film(renderer, scene, camera, world.pavement)
+canvas.dataset.filmHDR=String(picture.supported)
 backdrop(scene)
 const audio = new Footsteps()
 const mobile = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1050)
@@ -82,12 +83,13 @@ const prefs = {
   fov: 62,
   bob: !reduced,
   light: 1,
-  quality: 1,
+  quality: mobile ? 1 : 2,
   third: true,
   ...load('settings'),
 }
 function relight() {
   world.illuminate(lighting.select(renderer, prefs.light), prefs.light === 3)
+  picture.atmosphere(lighting.sunDir,lighting.sunTint,lighting.fogTint)
 }
 relight()
 const validCode = /^(Key[A-Z]|Digit\d|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left))$/
@@ -330,9 +332,13 @@ function setShot(i: number) {
   if (shot.light !== tourLight) {
     tourLight = shot.light
     world.illuminate(lighting.select(renderer, tourLight), tourLight === 3)
+    picture.atmosphere(lighting.sunDir,lighting.sunTint,lighting.fogTint)
   }
   renderer.shadowMap.needsUpdate = true
   el('shotName').textContent = shotIndex + 1 + ' / ' + shots.length + '  ' + shot.name
+  el('shotName').title=shot.chapter??'校园纪行'
+  el('shotChapter').textContent=shot.chapter??''
+  el('shotChapter').hidden=!shot.chapter
 }
 function pauseTour(value: boolean) {
   if (!value && elapsed >= seconds) setShot(0)
@@ -370,7 +376,7 @@ function tourFrame(dt: number) {
     }
   }
   hero.root.visible = hero.shadow.visible = false
-  picture.focus(compose(camera, shots[shotIndex], elapsed / seconds))
+  picture.focus(compose(camera, shots[shotIndex], elapsed / seconds),shots[shotIndex].aperture??4)
   if (lighting.follow(camera)) renderer.shadowMap.needsUpdate = true
   if (world.animate(reduced ? 0 : shotIndex * seconds + elapsed, camera.position)) renderer.shadowMap.needsUpdate = true
 }
@@ -424,7 +430,7 @@ function settings() {
     (prefs.bob ? 'checked' : '') +
     '></label>' +
     '<label class="row">画质<select data-pref="quality"><option value="0">流畅</option><option value="1">均衡</option><option value="2">电影</option></select></label>' +
-    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option><option value="3">雨后</option></select></label>'
+    '<label class="row">校园光线<select data-pref="light"><option value="0">晴昼</option><option value="1">斜阳</option><option value="2">暮蓝</option><option value="3">雨后</option><option value="4">放学金光</option></select></label>'
   body.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
     select.value = String(prefs[select.dataset.pref!])
   })
@@ -1162,8 +1168,8 @@ function view(dt: number) {
     // not the player's back. The two classmates remain visible at the stone.
     hero.root.visible=hero.shadow.visible=false
     camera.fov = portrait ? 64 : 49
-    camera.position.set(portrait ? -1.6 : -6.5, 1.76, portrait ? -28.5 : -30.3)
-    camera.lookAt(portrait ? -.6 : -7.4, 3.15, -56)
+    camera.position.set(portrait ? -1.0 : -4.1, 1.72, portrait ? -29.4 : -32.7)
+    camera.lookAt(portrait ? -.6 : -6.1, 2.83, -56)
     if(!reduced)camera.rotateY(Math.sin(clock*.24)*.006)
   } else {
     const third = prefs.third && !p.fly
@@ -1190,6 +1196,9 @@ function view(dt: number) {
       hero.root.visible = arm > 0.54
     }
   }
+  if(talking) picture.focus(wangTalking?(pair?schoolmatePhoto(camera.aspect).distance:1.32):1.44,5.6)
+  else if(home)picture.focus(camera.position.distanceTo(namePoint.set(0,1.64,-54)),4)
+  else picture.focus(0)
   camera.near = p.fly ? Math.max(0.08, (camera.position.y - 25) * 0.1) : 0.065
   if (camera.fov !== projectedFov || camera.near !== projectedNear) {
     projectedFov = camera.fov

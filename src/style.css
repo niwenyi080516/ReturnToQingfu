@@ -1000,3 +1000,6 @@ footer {left:7.2vw;color:#f5efe0ab;font-size:11px;letter-spacing:.1em}
   .mobile #body:has(.map) {grid-template-columns:minmax(165px,1fr) minmax(158px,1fr);padding-inline:8px;gap:8px}
   .mobile .sites {grid-template-columns:1fr}
 }
+.shotTitles{display:grid;place-items:center;gap:2px;padding:3px 6px;line-height:1.28}
+#shotChapter{color:#efd1a0;font-size:9px;letter-spacing:.11em}
+.mobile #shotChapter{display:none}

@@ -11,6 +11,8 @@ import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
 import { registerPlanting } from './planting.ts'
+import PineAsset from '../assets/cinematic-pine.glb'
+import { registerPine } from './cinematic-models.ts'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 const names = ['Figure', 'Bridge', 'Rock', 'Bay'] as const
@@ -53,6 +55,7 @@ export async function loadCourt() {
     decode(archive), decode(venusAsset), decode(streetAsset),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
     decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),
+    decode(PineAsset).then(registerPine).catch(error=>console.warn('未加载针叶树模型',error)),
   ])
   registerStreetModels(street)
   function model(name: string): Piece {

@@ -449,12 +449,8 @@ export function stoneFinish(
           float slab=seedValue(floor(grid))-.5;
           variation+=.16*slab+.04*field(p*3.5);
           diffuseColor.rgb*=vec3(1.+slab*.05,1.,1.-slab*.105);
-          vec2 dist=abs(fract(grid)-.5);
-          vec2 aa=clamp(fwidth(p)*vec2(.55,.82),vec2(.001),vec2(.24));
-          vec2 seam=smoothstep(.483-aa,.497+aa,dist);
-          float visible=1.-smoothstep(.04,.18,max(aa.x,aa.y));
-          variation*=1.-.26*max(seam.x,seam.y)*visible;
-          coating.xy+=sign(fract(grid)-.5)*seam*(1.-seam)*visible*.65;
+          // The actual atlas has matched grout colour, height and roughness.
+          // A duplicate procedural seam would moire against its mip levels.
         #elif SURFACE == 0
           // Dark binder with mineral flecks and broader patches of worn tar.
           vec4 chips=vec4(0.), stones=vec4(0.);

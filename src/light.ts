@@ -3,11 +3,11 @@ import * as T from 'three'
 // Direction, sky radiance, reflections and shadows come from the same sun.
 const looks = [
   {
-    dir: [-82, 94, 64],
+    dir: [-86, 86, 72],
     sun: '#fff4e8',
     power: 2.8,
-    zenith: '#326da5',
-    haze: '#d1e2e8',
+    zenith: '#21649a',
+    haze: '#bfd6df',
     cloud: '#f5f4ed',
     ground: '#aba28f',
     ambient: 0.78,
@@ -16,16 +16,16 @@ const looks = [
     glow: 0,
   },
   {
-    dir: [97, 45, 67],
-    sun: '#ffe2ba',
-    power: 3.32,
-    zenith: '#4778a7',
-    haze: '#e4d9ca',
+    dir: [97, 35, 76],
+    sun: '#ffdfb4',
+    power: 3.9,
+    zenith: '#376a9e',
+    haze: '#efdfc7',
     cloud: '#f6e9db',
     ground: '#998675',
-    ambient: 0.85,
+    ambient: 0.75,
     env: 0.48,
-    exposure: 1.03,
+    exposure: 1.10,
     glow: 0.09,
   },
   {
@@ -53,6 +53,19 @@ const looks = [
     env: 0.43,
     exposure: 1.04,
     glow: 0.87,
+  },
+  {
+    dir: [120, 25, -22],
+    sun: '#ffd1a1',
+    power: 4.35,
+    zenith: '#265b99',
+    haze: '#dfc1a7',
+    cloud: '#ffe5c8',
+    ground: '#9b8a74',
+    ambient: .64,
+    env: .51,
+    exposure: 1.06,
+    glow: .17,
   },
 ]
 export function daylight(scene: T.Scene) {
@@ -104,15 +117,20 @@ export function daylight(scene: T.Scene) {
       void main() {
         vec3 d=normalize(ray);
         float h=max(0.,d.y+altitude), r=distance(d,direction);
-        vec3 col=mix(haze, zenith, 1.-exp(-h*4.45));
+        // Approximate the longer atmospheric path near the horizon.
+        // A clear zenith stays richer blue while haze gently blends into it.
+        float air=1.-exp(-h*3.7);
+        vec3 col=mix(haze,zenith,air);
+        col+=sunlight*power*.013*exp(-h*9.)*(.4+.6*pow(max(dot(d,direction),0.),4.));
         vec2 p=d.xz*vec2(1.42,2.25)/(h+.092);
         float n=billow(p+vec2(13.,-2.));
-        float mask=smoothstep(.53,.685,n)*smoothstep(.005,.115,h);
+        float wisps=billow(p*2.45+vec2(-5.7,19.));
+        float mask=smoothstep(.56,.70,n+.041*(wisps-.5))*smoothstep(.009,.13,h);
         float shade=smoothstep(.44,.81,n+.34*(noise(p*.8)-.5)-.19*h);
         float rim=(1.-smoothstep(.46,.61,n))*(.35+.65*exp(-3.*r));
         vec3 scattering=sunlight*power;
-        col+=scattering*(.019/(r+.06)+.21*exp(-6.*r));
-        col=mix(col, mix(cloud*(1.58+rim),haze*.62,shade)+scattering*.15*exp(-r), mask*.91);
+        col+=scattering*(.013/(r+.07)+.16*exp(-7.*r));
+        col=mix(col, mix(cloud*(1.42+.72*rim),haze*.76,shade)+scattering*.12*exp(-r), mask*.9);
         col+=scattering*(.78*exp(-35.*r)+9.*(1.-smoothstep(.006,.012,r)))*(1.-mask*.85);
         col=mix(earth*.68,col,smoothstep(-.32,-.02,d.y+altitude));
         #ifdef CAMPUS_HORIZON
@@ -205,5 +223,5 @@ export function daylight(scene: T.Scene) {
     sun.shadow.map?.dispose()
     sun.shadow.map = null
   }
-  return { select, follow, shadowSize }
+  return { select, follow, shadowSize, sunDir:uniforms.direction.value,sunTint:sun.color,fogTint:fog.color }
 }

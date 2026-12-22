@@ -3,6 +3,7 @@ import { courtTrees, pools, southPools, southTrees, statue, type Footprint, nort
 import type { PlaceKit } from './court-kit.ts'
 import type { TreeSite } from './orchard.ts'
 import { carveStatue } from './sage.ts'
+import { paverMaterial } from './paver-material.ts'
 
 type Finish = string | T.Material
 type Parts = {
@@ -16,9 +17,10 @@ type Parts = {
   roof: (x: number, y: number, z: number, w: number, d: number, h: number) => void
   roofMat: T.Material
   lamps: number[][]
+  placePine:(x:number,y:number,z:number,h:number)=>boolean
 }
 export function northCampus({
-  attachPools, place, part, box, block, paint, roof, roofMat, lamps, roots,
+  attachPools, place, part, box, block, paint, roof, roofMat, lamps, roots, placePine,
 }: Parts) {
   const limestone = '#d7cdbb',
     slate = '#424a4f',
@@ -34,27 +36,9 @@ export function northCampus({
     emissiveIntensity: 0,
   })
   function tiled(base: string, w: number, h: number, step: number, rows: number, joint: string) {
-    const map = paint(512, 512, (c) => {
-      let seed = 289
-      c.fillStyle = joint
-      c.fillRect(0, 0, 512, 512)
-      for (let i = 0; i < rows; i++)
-        for (let j = -1; j < step; j++) {
-          const x = ((j + (i % 2) * 0.5) * 512) / step,
-            y = (i * 512) / rows
-          c.fillStyle = base
-          c.fillRect(x, y, 512 / step - 1.9, 512 / rows - 1.9)
-          const tileW=512/step,tileH=512/rows
-          c.fillStyle='#fff6d522';c.fillRect(x,y,tileW-2,1.2)
-          c.fillStyle='#382c262c';c.fillRect(x,y+tileH-3,tileW-2,1.1)
-          seed = (seed * 16807) % 2147483647
-          c.fillStyle = 'rgba(64,42,28,' + (seed % 12) / 100 + ')'
-          c.fillRect(x, y, 512 / step - 2, 512 / rows - 2)
-        }
-    })
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.repeat.set(1 / w, 1 / h)
-    return new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.011, roughness: 0.81 })
+    const channels=paverMaterial({base,joint,cols:step,rows,size:1024,seed:289+step*11+rows})
+    for(const t of [channels.map,channels.bumpMap,channels.roughnessMap])t.repeat.set(1/w,1/h)
+    return new T.MeshStandardMaterial({...channels,bumpScale:.011,roughness:.88})
   }
   const tile = tiled('#d4af8a', 3.4, 3.84, 3, 8, '#9f856d')
   const pavers = tiled('#d4ae76', 3.2, 3.2, 10, 20, '#98866d')
@@ -496,6 +480,7 @@ export function northCampus({
   }
   function pine(x: number, z: number, h: number) {
     roots.push({ x, z, y: 0 })
+    if(placePine(x,0,z,h)){block(x,z,.26,.26,h*.74);return}
     box('#584333', x, h * 0.37, z, 0.26, h * 0.74, 0.26, true)
     for (let i = 0; i < 13; i++) {
       const r = h * (0.168 - i * 0.01)
