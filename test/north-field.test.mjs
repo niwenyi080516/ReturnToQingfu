@@ -20,7 +20,9 @@ test('one elevated deck, with only the two northern staircase recesses and all r
   assert.ok(Math.abs(pieces.reduce((s,b)=>s+area(b),0)+cuts.reduce((s,b)=>s+area(b),0)-area(northDeck))<eps)
   assert.ok(northFieldAccesses.some(a=>a.side==='east'&&a.center===-85.25))
   assert.ok(northFieldAccesses.some(a=>a.side==='east'&&a.center===-121.1))
-  assert.equal(northFieldAccesses.length,15)
+  assert.equal(northFieldAccesses.length,14)
+  assert.ok(!northFieldAccesses.some(a=>a.side==='east'&&a.center===-92))
+  assert.equal(surface(-80,-92),'草地')
   for(const a of northFieldAccesses){
     assert.ok(a.rise>0&&a.rise<=.17+eps)
     assert.ok(a.width>=3.6&&a.tread>=.36)

@@ -35,7 +35,7 @@ try{
  assert.ok(stats.cinematicPines===12&&stats.crownCells>10&&stats.seasonLeaves>1200)
  await tick()
  assert.equal(await page.locator('#loading').isVisible(),false)
- assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.2')
+ assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.3')
  console.log('loaded both model libraries',stats)
  await click('#start');await tick()
  // Save to obtain the genuine Walker position at each stage rather than

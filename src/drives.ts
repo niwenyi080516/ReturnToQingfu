@@ -1,7 +1,7 @@
 import type { Bounds } from './ground-edges.ts'
 import * as T from 'three'
 import type { lawnKit } from './lawn.ts'
-import { groundLevel, westEntries, entryWidth, westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
+import { groundLevel, westEntries, entryWidth, northWestGate, westGardens, crabapples, terrace, fields, northRoads, southRoads } from './layout.ts'
 import { boxwood, crabapple, instances, type TreeSite } from './orchard.ts'
 import { flowerGeometry } from './planting.ts'
 import type { buildSiteworks } from './siteworks.ts'
@@ -149,7 +149,11 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       : [[east.s + 0.2, 78], [86, 146], [158, spine.s]]
     for (const [a, b] of spans) curb(a, b, spine.r + 0.095, 0.19, 0.14, true)
     for (const road of [front, east]) {
-      const a = road.l, b = road.r, n = sign < 0 ? road.s : road.n
+      const n = sign < 0 ? road.s : road.n
+      // Terminate the roadside beds and curb at the remodelled gate opening.
+      const west=northWestGate.westJoin-.28,east=northWestGate.eastJoin+.28
+      const greenSpans=sign<0?[[road.l,Math.min(road.r,west)],[Math.max(road.l,east),road.r]].filter(([a,b])=>b-a>.1):[[road.l,road.r]]
+      for(const [a,b]of greenSpans){
       const fence = sign * 10.04, depth = Math.abs(n - fence)
       const lawn = new T.PlaneGeometry(b-a,depth,Math.ceil((b-a)/1.6),1).rotateX(-Math.PI/2)
       const pos=lawn.getAttribute('position'),uv=lawn.getAttribute('uv')
@@ -166,6 +170,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       for (let x = a + 0.45; x < b - 0.45; x += 0.47) {
         if (Math.abs(x + 211) < 0.9 || Math.abs(x + 197) < 0.9) continue
         green.push(plant(x, groundLevel(x,n-sign*.49)+.035, n - sign * 0.49, 0.38 + rand() * 0.18, 0.66))
+      }
       }
     }
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { groundLevel, sideGrade, rearBank, roadsideFenceZ, roadsideFenceSpans, roseWalk } from './layout.ts'
+import { groundLevel, sideGrade, rearBank, roadsideFenceZ, frontFenceSpans, roseWalk, northRearGate } from './layout.ts'
 import type { Block } from './motion.ts'
 
 const V = T.Vector3
@@ -150,7 +150,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     name: '攀援红蔷薇', vertexColors: true, side: T.DoubleSide, roughness: 0.66,
   })
   const boundaries: T.BufferGeometry[] = []
-  function span(from: number, to: number, axis: number, alongX: boolean, roadside = false, sloping = false) {
+  function span(from: number, to: number, axis: number, alongX: boolean, roadside = false, sloping = false, terminal = roadside) {
     const count = Math.max(sloping ? 6 : 1, Math.round((to - from) / bay)), stride = (to - from) / count
     const point = (u: number) => new V(alongX ? u : axis, 0, alongX ? axis : u)
     const yaw = alongX ? 0 : -Math.PI / 2
@@ -172,7 +172,7 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     blocks.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
       w: alongX ? to - from : 0.39, d: alongX ? 0.39 : to - from,
       bottom: Math.min(lo, hi) - 0.1, top: Math.max(lo, hi) + 2.4 })
-    if (roadside) {
+    if (terminal) {
       // The first post belongs to the instanced bay. Add the final post and
       // account for both end posts' full thickness in the pedestrian collision.
       boundaries.push(
@@ -184,10 +184,11 @@ export function perimeter(scene: T.Scene, blocks: Block[], editable: boolean, gr
     }
   }
   for (const s of [-1, 1]) {
-    for (const [a, b] of roadsideFenceSpans) span(a, b, s * roadsideFenceZ, true, true)
+    for (const [a, b] of frontFenceSpans(s)) span(a, b, s * roadsideFenceZ, true, true)
     for (const x of [-282, 128]) span(s < 0 ? -248 : roadsideFenceZ, s < 0 ? -roadsideFenceZ : 248, x, false)
   }
-  span(-282, 128, -248, true)
+  span(-282,northRearGate.left,northRearGate.z,true,false,false,true)
+  span(northRearGate.right,128,northRearGate.z,true,false,false,true)
   const { inner, east } = sideGrade
   const breaks = [-282, -rearBank.outer, -inner, inner, east, 128]
   for (let i = 1; i < breaks.length; i++)

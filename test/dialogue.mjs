@@ -41,7 +41,7 @@ for (const [width,height,phone] of cases.filter(([w]) => !process.env.QINGFU_TES
  for(const [i,a] of dots.entries())for(const b of dots.slice(i+1)){
  if(Math.abs(a[1]-b[1])<a[3]&&Math.abs(a[2]-b[2])<a[4])assert.fail('overlap '+a[0]+b[0])
  }
- assert.equal(dots.length,37)
+ assert.equal(dots.length,38)
  await click('.sites button[aria-label="倪文一"]')
  await page.waitForSelector('#nameTag')
  await shot('plaza')

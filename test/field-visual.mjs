@@ -15,7 +15,7 @@ import {campus} from './src/world.ts'
 import {daylight} from './src/light.ts'
 import {backdrop} from './src/backdrop.ts'
 import {Walker} from './src/motion.ts'
-import {fieldRise,flagCourt,groundLevel,oldFlagTrees,northFieldAccesses,trackRailSegments,fields} from './src/layout.ts'
+import {fieldRise,flagCourt,groundLevel,oldFlagTrees,northFieldAccesses,trackRailSegments,fields,northWestGate,northRearGate,fieldVerge} from './src/layout.ts'
 window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.065,2000)
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
@@ -28,6 +28,10 @@ window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
   document.body.append(renderer.domElement)
   const cases={
     'terrace-tennis-overview': [[-70.6,5,-84.0],[-81.25,1.35,-85.25],56],
+    'north-west-gate': [[-204.2,4.25,-23.0],[-205.2,1.95,-9.7],62],
+    'north-west-gate-card': [[-206.6,2.3,-13.7],[-206.3,1.25,-9.6],75],
+    'north-rear-small-gate': [[-204,3.6,-227.5],[-204,1.15,-248],54],
+    'north-rear-small-gate-open': [[-204,2.8,-245.1],[-204,1.1,-250.4],65],
     'terrace-training-overview': [[-70.6,5.15,-120.3],[-81.25,1.5,-121.1],56],
     'terrace-tennis': [[-75,3.38,-85.25],[-87,1.3,-85.25],62],
     'terrace-training': [[-75,3.68,-121.1],[-87,1.55,-121.1],62],
@@ -75,7 +79,40 @@ window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
     for(const p of oldFlagTrees)check(world.blocks.some(b=>Math.abs(b.x-p.x)<.03&&Math.abs(b.z-p.z)<.03&&b.top>4),'old flag tree missing')
     check(!world.blocks.some(b=>Math.abs(b.x-(fields[0].x+fields[0].w/2+1))<.02&&b.w<.1&&b.d>5&&b.top<fieldRise+1.1),'old court-side rail collision still present')
     check(world.blocks.some(b=>Math.abs(b.x+109.8)<.01&&b.d>20&&b.top>fieldRise+3),'court high net missing')
-    return {steps,road:{startX,startY,endX:road.x,endY:road.y},flag:{x:flag.position.x,y:flag.position.y,z:flag.position.z},assets:scene.userData.blenderPlanting}
+    check(fieldVerge(-80,-92)==='草地'&&!northFieldAccesses.some(a=>a.side==='east'&&a.center===-92),'duplicate right stair not removed')
+    const pass=[]
+    for(const [name,x]of [['car',northWestGate.carCenter],...northWestGate.laneCenters.map((x,i)=>['card-'+i,x])]){
+      const w=new Walker(world.blocks,world.seats),z=-14.5
+      check(w.restore({x,z,y:groundLevel(x,z),heading:Math.PI,pitch:0}),'west gate start '+name)
+      for(let i=0;i<900&&w.z<-7.6;i++)w.step(1/120,{right:0,forward:1,run:false,low:false,up:false})
+      check(w.z>=-7.6,'west gate obstructed '+JSON.stringify([name,w.x,w.y,w.z]))
+      pass.push({name,x:w.x,z:w.z,y:w.y})
+    }
+    const booth=world.blocks.find(b=>Math.abs(b.x-northWestGate.boothX)<.01&&Math.abs(b.z-northWestGate.boothZ)<.01&&b.top>3)
+    check(!!booth,'lodge collider missing')
+    check(!world.blocks.some(b=>Math.abs(b.x+213.6)<.01&&Math.abs(b.z+22)<.01&&b.top>2.5),'old isolated lodge still exists')
+    for(const x of [northRearGate.x,northRearGate.left-2]){
+      const w=new Walker(world.blocks,world.seats)
+      check(w.restore({x,z:-242.5,y:0,heading:0,pitch:0}),'rear gate approach blocked')
+      for(let i=0;i<600&&w.z>-250.05;i++)w.step(1/120,{right:0,forward:1,run:true,low:false,up:false})
+      if(x===northRearGate.x){
+        check(w.z<=-250,'rear opening not traversable '+w.z);pass.push({name:'rear-outside',x:w.x,z:w.z})
+        w.heading=Math.PI
+        for(let i=0;i<600&&w.z<-241.5;i++)w.step(1/120,{right:0,forward:1,run:true,low:false,up:false})
+        check(w.z>=-241.5,'rear gate could not reenter '+w.z);pass.push({name:'rear-return',x:w.x,z:w.z})
+      }else check(w.z>-247.65,'abutting fence became permeable '+w.z)
+    }
+    const car=scene.getObjectByName('北区西门车辆伸缩栏'),card=scene.getObjectByName('北区西门刷卡叶-1-左'),small=scene.getObjectByName('北区北侧小门左扇')
+    check(car&&card&&small,'missing actual gate mesh')
+    world.animate(0,new T.Vector3(-180,1.8,-66))
+    check(car.scale.x>.98&&Math.abs(card.rotation.y)<.02&&Math.abs(small.rotation.y)<.02,'far gates not closed')
+    world.animate(1,new T.Vector3(northWestGate.carCenter,1.7,-12.0))
+    check(car.scale.x<.12,'car gate does not open')
+    world.animate(1,new T.Vector3(northWestGate.laneCenters[0],1.7,-11.8))
+    check(Math.abs(card.rotation.y)>1.3,'sensor leaves do not open')
+    world.animate(1,new T.Vector3(northRearGate.x,1.7,-246.0))
+    check(Math.abs(small.rotation.y)>1.3,'rear leaves do not open')
+    return {steps,road:{startX,startY,endX:road.x,endY:road.y},flag:{x:flag.position.x,y:flag.position.y,z:flag.position.z},access:pass,assets:scene.userData.blenderPlanting}
   }
 })
 `},plugins:[kitPlugin],bundle:true,write:false,format:'iife',target:'es2022'})

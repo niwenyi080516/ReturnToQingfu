@@ -34,7 +34,7 @@ async function launch(mobile){
  assert.ok(stats.crownCells>10 && stats.shrubCells>10 && stats.seasonLeaves>1200)
  await tick()
  assert.equal(await page.locator('#loading').isVisible(),false)
- assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.2')
+ assert.equal(await page.locator('#home footer span').first().textContent(),'v1.14.3')
  await snap(mobile?'mobile-home':'final-home')
  console.log('scene ready',mobile?'mobile':'desktop',stats)
  return {page,tick,click,snap,reply}
@@ -42,7 +42,7 @@ async function launch(mobile){
 async function checkMap(page,click,snap,name){
  await click('#mapBtn')
  const dots=await page.locator('.map button').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {name:n.title,x:b.left,y:b.top,w:b.width,h:b.height}}))
- assert.equal(dots.length,37)
+ assert.equal(dots.length,38)
  for(const [i,a]of dots.entries())for(const b of dots.slice(i+1)){
    assert.ok(Math.abs(a.x-b.x)>=Math.min(a.w,b.w)-.5 || Math.abs(a.y-b.y)>=Math.min(a.h,b.h)-.5,'marker overlap '+a.name+' '+b.name)
  }

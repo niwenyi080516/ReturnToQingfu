@@ -1,7 +1,7 @@
 // Local metres. The median is z = 0. The street runs about 8.5° north of east.
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 import { crossings, mouth, passageAt } from './crossings.ts'
-export const limits = { left: -279, right: 125, north: -245, south: 245 }
+export const limits = { left: -279, right: 125, north: -251.6, south: 245 }
 // Shared roadside datum, mirrored at the median. Move the complete gate rather
 // than skewing a roof, a pier, or its collision footprint independently.
 export const roadsideFenceZ = 9.7
@@ -18,6 +18,27 @@ export function entranceZ(sign: number, northPlanZ: number) {
   return -sign * (northPlanZ + mainGate.sourceWallZ - roadsideFenceZ)
 }
 export const roadsideFenceSpans = [[-282, -211], [-197, -mainGate.fenceJoinX], [mainGate.fenceJoinX, 128]] as const
+// Viewed from inside the north campus toward the street (south): vehicle
+// opening is screen-left, RFID pedestrian lanes are middle, lodge screen-right.
+export const northWestGate = {
+  z:-roadsideFenceZ, westJoin:-212.15, eastJoin:-198.8,
+  boothX:-209.97, boothZ:-11.2, boothW:4.08, boothD:3,
+  readers:[-207.65,-206.35,-205.15], laneCenters:[-207,-205.75],
+  carLeft:-204.70, carRight:-199.27, carCenter:-201.985,
+  approachNorth:-19.1, approachSouth:-8.5,
+}
+export function frontFenceSpans(sign:number) {
+  return sign<0?[[ -282,northWestGate.westJoin],[northWestGate.eastJoin,-mainGate.fenceJoinX],[mainGate.fenceJoinX,128]]:roadsideFenceSpans
+}
+// The northern termination of the x=-204 internal street in the user's view.
+// A short exterior landing extends just beyond the new openable gate.
+export const northRearGate={name:'北区北侧小门',x:-204,z:-248,left:-205.6,right:-202.4,roadZ:-241.2,outerZ:-251.6,width:3.2}
+export function northWestGateClear(x:number,z:number,pad=0) {
+  return x>=northWestGate.westJoin-.25-pad&&x<=northWestGate.eastJoin+.25+pad&&z>=-16.8-pad&&z<=northWestGate.approachSouth+pad
+}
+export function rearGateClear(x:number,z:number,pad=0) {
+  return Math.abs(x-northRearGate.x)<=northRearGate.width/2+pad&&z>=northRearGate.outerZ-pad&&z<=northRearGate.roadZ+pad
+}
 export const ancientTree = { x: -69.5, z: -69 }
 // First U-court north of the west crossing. The arch faces the track.
 export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
@@ -175,6 +196,8 @@ export const northRoads = [
   { l: 76, r: 82, n: -234.8, s: -14 },
   { l: -74, r: 76, n: -164.8, s: -158.2 },
   { l: -78, r: -74, n: -234.8, s: -13.3 },
+  // The independently split vehicle apron adjoins, rather than overlaps, the old road.
+  { l: -200.6, r: -199.2, n: -13.3, s: -8.5 },
 ]
 export const southRoads = [
   { l: -276.2, r: 82, n: 238.2, s: 244.2 },
@@ -193,7 +216,7 @@ export const fieldRise = 1.54
 export const highRoad = .72
 export const gymRoadExtra = .54
 export const northDeck = {l:-191.5, r:-81.5, n:-158.2, s:-26}
-export const eastEntries = [-143, -121.1, -92, -85.25, -62, -36]
+export const eastEntries = [-143, -121.1, -85.25, -62, -36] // keep the photographed entry; restore the adjacent verge
 export const southEntries = [-179, -151, -122, -96]
 export const westEntries = [-135, -92, -52]
 export const northEntries = [-112.5,-85.5]
@@ -246,7 +269,7 @@ export const fieldLinks = [
 export const fieldEdge = fields[1].x + fields[1].w / 2
 export const roseWalk = { name: '临街蔷薇', x: -70, z: -12.6, heading: Math.PI }
 export function clearApproach(x: number, z: number, pad: number) {
-  return northFieldAccessAt(x,z,pad) || (x <= spineRoad.x && x >= fieldEdge - pad &&
+  return northWestGateClear(x,z,pad)||rearGateClear(x,z,pad)||northFieldAccessAt(x,z,pad) || (x <= spineRoad.x && x >= fieldEdge - pad &&
     fieldLinks.some(l => Math.abs(z - l.z) < l.width / 2 + pad)) ||
     (Math.abs(x - flagCourt.x) <= flagCourt.w / 2 + pad && Math.abs(z - flagCourt.z) <= flagCourt.d / 2 + pad)
 }
@@ -387,7 +410,7 @@ export const westGardens = westLinks.map(link => ({
 }))
 export const crabapples = westGardens.flatMap(g =>
   [-260, -251.5, -243, -234.5].flatMap(x => [-1, 1].map(side => ({x, z: g.walk + side * 5.45}))))
-export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].flatMap(x => [{x,z:-11.03}, {x,z:11.03}])
+export const fenceTrees = [-265, -256, -247, -238, -229, -220, -211.5].flatMap(x => [{x,z:-11.03}, {x,z:11.03}]).filter(p=>!northWestGateClear(p.x,p.z,.7))
 export function inWestGarden(x: number, z: number, pad = 0) {
   return westGardens.some(g => x >= g.l - pad && x <= g.r + pad && z >= g.n - pad && z <= g.s + pad)
 }
@@ -612,6 +635,8 @@ export function locationName(x: number, z: number, y = 0) {
   if (x < -207.4 && z > 12 && z < 17 && onCampusRoad(x, z)) return '南区临街校道'
   if (x < -207.4 && z > -17 && z < -12 && onCampusRoad(x, z)) return '临街校道'
   if (x < -150 && x > -201 && z < -158 && z > -165 && onCampusRoad(x, z)) return '体育馆前路'
+  if (Math.abs(x-northRearGate.x)<5.2 && Math.abs(z-northRearGate.z)<9.5) return northRearGate.name
+  if (northWestGateClear(x,z) && z<-11) return '北区西便门'
   if (inTraining(x,z)) return training.name
   if (Math.hypot(x - venus.x, z - venus.z) < 10.5) return venus.name
   if (Math.abs(z-flagCourt.z)<=flagCourt.d/2+1.5 && Math.abs(x-flagCourt.x)<=flagCourt.w/2+4.5) return flagCourt.name
@@ -652,7 +677,8 @@ export function surface(x: number, z: number, y = 0) {
   // The street deck shares its map coordinates with the two stone passages.
   // Keep the existing hard footfall at the two painted crossings.
   if (Math.abs(z) < 8.5 && Math.abs(x) > 5 && Math.abs(x + 204) > 4.5) return '柏油路'
-  if(northFieldAccessAt(x,z)||inSportDeck(x,z,flagCourt))return '石板路'
+  if(rearGateClear(x,z)||northFieldAccessAt(x,z)||inSportDeck(x,z,flagCourt))return '石板路'
+  if(northWestGateClear(x,z)&&x<northWestGate.readers[2]-.02)return '石板路'
   if (inTraining(x,z) || inSportDeck(x,z,northTrackWalk)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (onCampusRoad(x, z)) return '柏油路'
@@ -711,6 +737,7 @@ export function nearestSchoolmate(x: number, z: number) {
 
 landmarks.push({ name: classmate.name, x: classmate.x + .70, z: classmate.z + 2.07, heading: -.32 })
 landmarks.push({ name: wang.name, x: wang.x - .64, z: wang.z + 2.07, heading: .30 })
+landmarks.push({name:northRearGate.name,x:northRearGate.x,z:northRearGate.roadZ-1.8,heading:0})
 
 // The camera looks toward -Z: smaller X projects to the left. Keep the
 // resting positions for both free roam and the photo (no actor teleport).

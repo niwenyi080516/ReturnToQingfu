@@ -21,7 +21,7 @@ import {
   dormEntrances,
   hallHeight,
   facadeBays,
-  campuses, mainGate, entranceZ, roadsideFenceZ,
+  campuses, mainGate, entranceZ, roadsideFenceZ, northWestGate, northRearGate,
   westCourts,
   westLinks,
   heritageGate,
@@ -48,6 +48,7 @@ import { buildUnderpasses } from './underpasses.ts'
 import { buildDrives } from './drives.ts'
 import { treeWells, type TreeSite } from './orchard.ts'
 import { perimeter } from './ironwork.ts'
+import { buildAccessGates } from './access-gates.ts'
 import { streetModels } from './street.ts'
 import { siteDetail } from './site-detail.ts'
 import { courtKit } from './court-kit.ts'
@@ -488,8 +489,8 @@ export function campus(scene: T.Scene, editable = false) {
     // Roadside curbs along central avenue (step-able 0.14m, flush open at x = 0 and x = -204 crosswalks).
     for (const [cx, cw] of [
       [67, 122],
-      [-101.5, 191],
-      [-246.5, 71],
+      s<0?[(northWestGate.eastJoin-6)/2,-6-northWestGate.eastJoin]:[-101.5,191],
+      s<0?[(-282+northWestGate.westJoin)/2,northWestGate.westJoin+282]:[-246.5,71],
     ])
       {
         survey.add('existing',rectAt(cx,s*8.54,cw+.13,.55))
@@ -497,8 +498,10 @@ export function campus(scene: T.Scene, editable = false) {
       }
     // Roadside decorative shrubs kept clear of the x = -204 west gate opening.
     for (const x of [215, 222, 229]) box('#64833a', x, 0.33, s * 12, 6.4, 0.64, 1.1)
+    // North west access is rebuilt below; the southern gate stays as it was.
+    if(s>0){
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
-    section = s < 0 ? '北区西便门' : '南区西便门'
+    section = '南区西便门'
     for (const px of [-211, -197]) {
       box('#a93620', px, 1.7, s * roadsideFenceZ, 1.2, 3.4, 1.2, true)
       box(navy, px, 3.52, s * roadsideFenceZ, 1.44, 0.24, 1.44)
@@ -510,11 +513,14 @@ export function campus(scene: T.Scene, editable = false) {
     box('#f6e9d4', -213.6, 1.55, lodge, 3.6, 3.1, 3.2, true)
     box('#52778a', -211.75, 1.65, lodge, 0.12, 1.3, 2.2)
     roof(-213.6, 3.15, lodge, 4.4, 4.0, 0.72)
+    }
     baseY = 0
     section = '场地与道路'
     // Planted verge follows the edge of the east walk, leaving its full width clear.
     sitePlane(groundCover, 72.5, s * 54, 4.6, 43, 0.012)
   }
+  const accessGates = buildAccessGates({scene,editable,part,box,block,roof,paint,label,
+    paved:(x,z,w,d,y)=>sitePlane(paving,x,z,w,d,y),section:name=>{section=name}})
   section = '东侧庭园铺地'
   for (const { x, z, w, d } of terraces) {
     pavingAt(x, z, w, d, 0.009)
@@ -3170,6 +3176,7 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
 
+    shadowChanged=accessGates.update(eye)||shadowChanged
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
     updateSeason?.(eye,detail.value)

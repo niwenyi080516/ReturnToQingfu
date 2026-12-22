@@ -950,7 +950,7 @@ footer {left:7.2vw;color:#f5efe0ab;font-size:11px;letter-spacing:.1em}
 .mapCompass {position:absolute;left:10px;top:10px;display:grid;gap:4px;font-size:9px;color:#365148;pointer-events:none}
 .mapCompass span {font:700 13px Georgia,serif}
 .mapCompass small {font-size:9px;display:none}
-.map button {background:#2e4858!important}
+.map button {background:#2e4858!important;width:min(23px,5.45%);height:auto;min-height:0;aspect-ratio:1;font-size:clamp(9px,2.2vh,12px)}
 .map button.mutedMarker {opacity:.24}
 .mapDestinations {min-width:0}
 .mapTitle {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px; margin:3px 0 10px;}

@@ -17,7 +17,7 @@ import {
   gardens, southRearBeds,
   terraces,
   yellowPaths,
-  campuses, mainGate, entranceZ, roadsideFenceZ, roadsideFenceSpans,
+  campuses, mainGate, entranceZ, roadsideFenceZ, frontFenceSpans, northWestGate, northRearGate,
   westCourts,
   westLinks,
   heritageGate,
@@ -126,6 +126,8 @@ if (saved && !player.restore(saved)) {
     if (Math.abs(dx) < link.w / 2 + 0.75 && Math.abs(Math.abs(saved.z) - link.z) < link.d / 2)
       saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
   }
+  if(saved.x>=northWestGate.westJoin-.5&&saved.x<=northWestGate.eastJoin+.5&&saved.z>=-15&&saved.z<=-8.5)
+    saved={...saved,x:northWestGate.carCenter,z:-15.6,y:yardGrade(northWestGate.carCenter,-15.6)}
   // Move legacy saves out of the new gate piers, gables and equipment.
   if (Math.abs(saved.z) > roadsideFenceZ-.8 && Math.abs(saved.z) < 28.4 && Math.abs(saved.x)<mainGate.fenceJoinX+.9) saved={...saved,x:0,z:Math.sign(saved.z)*12,y:0}
   if (saved.z > 121 && saved.z < 130 && Math.abs(saved.x) < 21) saved={...saved,z:117,y:0}
@@ -527,8 +529,16 @@ function map() {
   for (const p of crabapples) rect(p.x, p.z, 3.4, 3.4, '#c8788a')
   for (const p of fenceTrees) rect(p.x, p.z, 2.4, 2.4, '#567348')
   rect(-70, 0, 500, 15, '#89918c')
-  for (const s of [-1,1]) for(const [a,b] of roadsideFenceSpans)
+  for (const s of [-1,1]) for(const [a,b] of frontFenceSpans(s))
     rect((a+b)/2,s*roadsideFenceZ,b-a,.65,'#4b5151')
+  // Northern west access: lodge, separate RFID passage and vehicle lane.
+  rect(northWestGate.boothX,northWestGate.boothZ,northWestGate.boothW,northWestGate.boothD,'#718da1')
+  rect(-206.45,-13.8,2.7,10.6,'#eae2ce')
+  for (const x of northWestGate.readers)rect(x,northWestGate.z,.42,1.0,'#526575')
+  rect(northWestGate.carCenter,northWestGate.z,northWestGate.carRight-northWestGate.carLeft,.32,'#506a77')
+  rect((-282+northRearGate.left)/2,northRearGate.z,northRearGate.left+282,.65,'#4b5151')
+  rect((128+northRearGate.right)/2,northRearGate.z,128-northRearGate.right,.65,'#4b5151')
+  rect(northRearGate.x,(northRearGate.roadZ+northRearGate.outerZ)/2,northRearGate.width,northRearGate.roadZ-northRearGate.outerZ,'#eae2ce')
   for (const route of crossings) {
     for (let z = -24; z <= 24; z += 3) rect(axisAt(route,z), z, 2, 1.8, route.accent)
     for (const sign of [-1,1]) rect(route.x, sign*20, 5, 11, route.accent)
@@ -649,6 +659,7 @@ function map() {
     西地下通道: [-49, 3],
     东地下通道: [54, 0],
     西侧楼群: [-232, 90],
+    [northRearGate.name]: [-204,-232],
     北区网球场: [-124, -75],
     北区广场: [3, -46],
     南区广场: [3, 46],
@@ -1091,6 +1102,7 @@ function updateHUD() {
           '地图 <kbd>Esc</kbd>暂停'
   if (el('hint').innerHTML !== hint) el('hint').innerHTML = hint
 }
+let westCardNear=false
 function simulate(dt: number) {
   const down = (action: string) => held.has(binds[action])
   const joy = touch.state
@@ -1103,6 +1115,10 @@ function simulate(dt: number) {
   }
   const step = Math.floor(player.stride / Math.PI)
   player.step(dt, input)
+  const cardNear=!player.fly&&player.grounded&&Math.abs(player.z-northWestGate.z)<1.85 &&
+    northWestGate.laneCenters.some(x=>Math.abs(player.x-x)<.45)
+  if(cardNear&&!westCardNear)toast('校园卡感应成功 · 请通行')
+  westCardNear=cardNear
   companion.step(player,dt)
   if(companion.separation) {
     companion.takeNotice()

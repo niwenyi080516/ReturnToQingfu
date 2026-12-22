@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { perimeter } from '../src/ironwork.ts'
-import { entranceZ, mainGate, roadsideFenceZ, roadsideFenceSpans, roseWalk, groundLevel } from '../src/layout.ts'
+import { entranceZ, mainGate, roadsideFenceZ, frontFenceSpans, roseWalk, groundLevel } from '../src/layout.ts'
 import { portal, wells, crossings, axisAt, depth, passageFloor } from '../src/crossings.ts'
 import { Walker } from '../src/motion.ts'
 
@@ -39,7 +39,7 @@ test('the real ironwork mesh and colliders meet all four wall ends with a small 
   assert.ok(stone?.isInstancedMesh)
   const matrix=new T.Matrix4(),center=new T.Vector3()
   for(const sign of [-1,1]) {
-    for(const [from,to] of roadsideFenceSpans) {
+    for(const [from,to] of frontFenceSpans(sign)) {
       const z=sign*roadsideFenceZ
       const span=blocks.find(b=>b.x===(from+to)/2&&b.z===z&&Math.abs(b.w-(to-from))<1e-7)
       assert.ok(span)
