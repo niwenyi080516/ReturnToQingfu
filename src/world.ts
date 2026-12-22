@@ -1,5 +1,6 @@
 import { groundSurvey, mountEdges, rectAt } from './ground-edges.ts'
 import { lawnKit } from './lawn.ts'
+import { rubberFinish, rubberRoughness } from './rubber.ts'
 import { motto } from './inscriptions.ts'
 import {
   bleachers, limits, westGardens,
@@ -1652,7 +1653,7 @@ export function campus(scene: T.Scene, editable = false) {
   section = '运动场塑胶边带'
   // The pull-up equipment floor is the color reference for all green EPDM.
   const greenRubber = '#27935e'
-  const rubber = mat(greenRubber,null,{name:'Green sports rubber',bumpMap:grainBump,bumpScale:.009})
+  const rubber = mat(greenRubber,null,{name:'Green sports rubber',roughness:rubberRoughness})
   for(const p of trackRoadAprons)sitePlane(rubber,p.x,p.z,p.w,p.d,.003,2.17)
   // Two unequal oval tracks, with regulation-style pitch markings sized to each field.
   for (const f of fields) {
@@ -1700,12 +1701,7 @@ export function campus(scene: T.Scene, editable = false) {
         for (let j = 0; j < lanes; j++) c.strokeRect(r - (j + 1) * 1.12, s * a, 1.12, 0.11)
       }
     })
-    const rubberGrain = (width:number,depth:number) => {
-      const tex=grainBump.clone()
-      tex.repeat.set(width*.46,depth*.46)
-      return tex
-    }
-    const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron', bumpMap: rubberGrain(w,d), bumpScale: .009 })
+    const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron' })
     tracks.set(pitch, f)
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, z < 0 ? fieldRise : 0.029, z)
     if (z < 0) {
@@ -2981,7 +2977,11 @@ export function campus(scene: T.Scene, editable = false) {
   if (!editable) {
     const finishes = { atlas: siteLight(blocks, lamps), glow: windowGlow, detail }
     for (const m of lawn) stoneFinish(m, finishes, 'grass')
-    for (const [m, field] of tracks) stoneFinish(m, finishes, 'track', field)
+    for (const [m, field] of tracks) {
+      stoneFinish(m, finishes, 'track', field)
+      rubberFinish(m,field)
+    }
+    for(const m of [rubber,sports,tennis])rubberFinish(m)
     for (const m of stones) stoneFinish(m, finishes, 'stone')
     for (const [name, m] of colors)
       if (m instanceof T.MeshStandardMaterial) {
