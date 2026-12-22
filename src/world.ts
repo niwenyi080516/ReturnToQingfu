@@ -21,7 +21,7 @@ import {
   dormEntrances,
   hallHeight,
   facadeBays,
-  campuses,
+  campuses, mainGate, entranceZ, roadsideFenceZ,
   westCourts,
   westLinks,
   heritageGate,
@@ -499,11 +499,11 @@ export function campus(scene: T.Scene, editable = false) {
     // [APPROXIMATE/REPLACEABLE] West campus secondary pedestrian gate (x = -204) linking north & south west zones.
     section = s < 0 ? '北区西便门' : '南区西便门'
     for (const px of [-211, -197]) {
-      box('#a93620', px, 1.7, s * 9.7, 1.2, 3.4, 1.2, true)
-      box(navy, px, 3.52, s * 9.7, 1.44, 0.24, 1.44)
+      box('#a93620', px, 1.7, s * roadsideFenceZ, 1.2, 3.4, 1.2, true)
+      box(navy, px, 3.52, s * roadsideFenceZ, 1.44, 0.24, 1.44)
     }
-    box(cream, -204, 3.66, s * 9.7, 15.2, 0.52, 1.0, true)
-    box(navy, -204, 4.0, s * 9.7, 15.6, 0.18, 1.16)
+    box(cream, -204, 3.66, s * roadsideFenceZ, 15.2, 0.52, 1.0, true)
+    box(navy, -204, 4.0, s * roadsideFenceZ, 15.6, 0.18, 1.16)
     const lodge = s * 22
     baseY = groundLevel(-213.6,lodge)
     box('#f6e9d4', -213.6, 1.55, lodge, 3.6, 3.1, 3.2, true)
@@ -1161,15 +1161,16 @@ export function campus(scene: T.Scene, editable = false) {
   const gates: { section: string; foldingGate: T.Group }[] = []
   function mainEntrance(sign: number) {
     const turn = -sign, angle = sign > 0 ? Math.PI : 0
-    const piece: typeof box = (m,x,y,z,w,h,d,solid) => box(m,turn*x,y,turn*z,w,h,d,solid)
+    const zAt = (z: number) => entranceZ(sign, z)
+    const piece: typeof box = (m,x,y,z,w,h,d,solid) => box(m,turn*x,y,zAt(z),w,h,d,solid)
     function inscription(x: number, y: number, z: number, w: number, h: number, texture: T.Texture) {
-      label(turn*x,y,turn*z,w,h,texture).rotation.y = angle
+      label(turn*x,y,zAt(z),w,h,texture).rotation.y = angle
     }
     const pale = '#eeeae3', joint = '#b1a99f', foot = '#344863', gilded = '#bf8b31'
     function eave(x: number, z: number, y: number, w: number, d: number, rise: number) {
       piece(pale, x, y - .41, z, w + .22, .42, d + .18)
       piece(joint, x, y - .62, z, w, .066, d)
-      roof(turn * x, y, turn * z, w, d, rise)
+      roof(turn * x, y, zAt(z), w, d, rise)
       piece(pale, x, y + rise + .06, z, w - d + .45, .21, .38)
     }
     function pier(x: number, z: number, h: number, w: number) {
@@ -1229,10 +1230,11 @@ export function campus(scene: T.Scene, editable = false) {
         piece('#9aafbb',x,1.05,-19,.24,.09,1.12)
         piece('#bf3530',x+side*.18,.77,-18.63,.32,.38,.07)
       }
-      piece(pale,side*46.5,1.84,-14.24,18.8,3.68,.49,true)
-      piece('#d4cfc1',side*46.5,3.72,-14.24,19,.16,.66)
-      piece(foot,side*46.5,.13,-14.24,19,.26,.57)
-      inscription(side*46.5,2,-13.965,16,1.36,paint(2048,192,c=>{
+      const wallX = side * mainGate.wallX, wallZ = -mainGate.sourceWallZ
+      piece(pale,wallX,1.84,wallZ,mainGate.wallWidth,3.68,mainGate.wallDepth,true)
+      piece('#d4cfc1',wallX,3.72,wallZ,mainGate.wallWidth+.2,.16,.66)
+      piece(foot,wallX,.13,wallZ,mainGate.wallWidth+.2,.26,.57)
+      inscription(wallX,2,wallZ+mainGate.wallDepth/2+.03,16,1.36,paint(2048,192,c=>{
         c.font='bold 119px KaiTi,serif'
         c.textAlign='center'
         const words=side>0?'明德尚学能群力行':'北京师范大学庆阳实验学校'
@@ -1245,13 +1247,18 @@ export function campus(scene: T.Scene, editable = false) {
         })
       }))
     }
-    pavingAt(0, -9.15 * turn, 12, 1.32, .014)
-    // Yellow cross-hatched keep-clear marking, flush with the forecourt.
-    for(const x of [-3,3]) piece('#d6a039',x,.026,-13.4,.09,.014,8.4)
+    // The curb crossing stays fixed; the keep-clear paint is trimmed to
+    // the newly shorter apron and stops before the translated gate track.
+    pavingAt(0, sign * 9.15, 12, 1.32, .014)
+    const {markingFront, markingBack, markingHalfWidth} = mainGate
+    const markDepth = markingBack - markingFront, markZ = (markingFront + markingBack) / 2
+    for (const x of [-markingHalfWidth, markingHalfWidth])
+      box('#d6a039',x,.026,sign*markZ,.09,.014,markDepth)
     for(const dir of [-1,1]) for(let i=-3;i<=3;i++){
-      const v=i*1.8, l=Math.max(-3,-4.2-v), r=Math.min(3,4.2-v)
+      const v=i*1.8, l=Math.max(-markingHalfWidth,-markDepth/2-v), r=Math.min(markingHalfWidth,markDepth/2-v)
+      if (r <= l) continue
       part(new T.BoxGeometry((r-l)*Math.SQRT2,.012,.082).rotateY(-dir*Math.PI/4),
-        '#d6a039',turn*dir*(l+r)/2,.026,turn*(-13.4+v+(l+r)/2))
+        '#d6a039',turn*dir*(l+r)/2,.026,sign*(markZ-v-(l+r)/2))
     }
     piece('#7b8793',0,.018,-19.48,17.3,.019,.22)
     const bars = []
@@ -1273,7 +1280,7 @@ export function campus(scene: T.Scene, editable = false) {
     foldingGate.add(grille)
     foldingGate.rotation.y = angle
     gates.push({ section, foldingGate })
-    foldingGate.position.set(-8.48 * turn, 0, -19.48 * turn)
+    foldingGate.position.set(-8.48 * turn, 0, zAt(-19.48))
     foldingGate.scale.x = editable ? .18 : 1
   }
   for (const { sign: s, front, gap } of campuses) {
@@ -2284,13 +2291,13 @@ export function campus(scene: T.Scene, editable = false) {
       for (const side of [-1, 1]) {
         lamps.push(
           [5.25 * side, front + face * 4.98],
-          [6.1 * side, sign * 21 + 3.8 * face],
-          [18 * side, sign * 21],
-          [28 * side, sign * 21],
+          [6.1 * side, entranceZ(sign,-21) + 3.8 * face],
+          [18 * side, entranceZ(sign,-21)],
+          [28 * side, entranceZ(sign,-21)],
         )
       }
     }
-    lamps.push([0, front], [0, 21 * sign], [0, rear - 8 * sign])
+    lamps.push([0, front], [0, entranceZ(sign,-21)], [0, rear - 8 * sign])
   }
   function lamp(x: number, z: number) {
     lamps.push([x, z])

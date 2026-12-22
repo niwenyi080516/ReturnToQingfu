@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { entranceZ, roseWalk, roadsideFenceZ } from './layout.ts'
 
 export const seconds = 7
 type Shot = {
@@ -21,7 +22,7 @@ export const shots: Shot[] = [
     fov: 44,
     light: 1,chapter:'第一幕 · 守正出新，旧日仍在',aperture:3.5,
   },
-  { name: '校门回望', start: [10, 6.5, 8], end: [-1, 4.3, 6.6], target: [0, 5, -21], fov: 56, light: 0 },
+  { name: '校门回望', start: [10, 6.5, 8], end: [-1, 4.3, 6.6], target: [0, 5, entranceZ(-1,-21)], fov: 59, light: 0 },
   {
     name: '附中老校门',
     start: [-202, 1.48, -36],
@@ -55,7 +56,7 @@ export const shots: Shot[] = [
     light: 0,
   },
   { name: '沿街向东', start: [-249, 68, -18], end: [-194, 62, 8], target: [-4, 4, 0], fov: 53, light: 0 },
-  { name: '蔷薇花篱', start: [-53.7, 1.38, -7.1], end: [-55.4, 1.52, -8.1], target: [-56.5, 1.39, -9.59], fov: 43, light: 0 },
+  { name: '蔷薇花篱', start: [roseWalk.x+2.6, 1.38, -7.1], end: [roseWalk.x+1, 1.52, -8.1], target: [roseWalk.x+.2, 1.39, -roadsideFenceZ+.11], fov: 43, light: 0 },
   { name: '后院登场', start: [-73.2, -0.65, 158.7], end: [-77.2, -0.86, 157.1], target: [-84, -0.98, 157], fov: 47, light: 1 },
   { name: '广场石阶', start: [-74.3, 1.59, 79.2], end: [-78.3, 2.19, 81.3], target: [-85.3, 0.76, 82], fov: 48, light: 1 },
   { name: '南场斜阳', start: [-225, 84, 239], end: [-188, 78, 245], target: [-81, 0, 83], fov: 53, light: 1 },

@@ -26,7 +26,7 @@ async function launch(mobile) {
   // Compiling the first frame on software WebGL can exceed the interaction timeout.
   await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal(await page.locator('#game').getAttribute('data-court'), 'blender')
-  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.14.0')
+  assert.equal(await page.locator('#home footer span').first().innerText(), 'v1.14.1')
   const detail = JSON.parse(await page.locator('#game').getAttribute('data-site-detail'))
   assert.ok(detail.north > 100 && detail.south > 100 && detail.total === detail.north + detail.south)
   const planting = JSON.parse(await page.locator('#game').getAttribute('data-blender-planting'))
@@ -225,7 +225,9 @@ try {
     [-151, -112, 0,  -151, yardGrade(-151,-112)],
     [-241, -18.3, 0, -241, yardGrade(-241,-18.3)],
     [0, 113, 0, 0, 0, 107],
-    [18, 21, 0, 0, 0, 12],
+    [18, 21, 0, 18, 0, 21], // former gatehouse footprint is now clear
+    [46.5, 9.7, 0, 0, 0, 12],
+    [-46.5, -9.7, 0, 0, 0, -12],
     [11.7, 153, -southCourt.height, 11.7, -southCourt.height, 157],
   ]) {
     await click('返回主菜单')

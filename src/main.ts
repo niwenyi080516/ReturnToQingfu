@@ -17,7 +17,7 @@ import {
   gardens, southRearBeds,
   terraces,
   yellowPaths,
-  campuses,
+  campuses, mainGate, entranceZ, roadsideFenceZ, roadsideFenceSpans,
   westCourts,
   westLinks,
   heritageGate,
@@ -119,7 +119,7 @@ if (saved && !player.restore(saved)) {
       saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
   }
   // Move legacy saves out of the new gate piers, gables and equipment.
-  if (Math.abs(saved.z) > 10 && Math.abs(saved.z) < 27 && Math.abs(saved.x)<57) saved={...saved,x:0,z:Math.sign(saved.z)*12,y:0}
+  if (Math.abs(saved.z) > roadsideFenceZ-.8 && Math.abs(saved.z) < 28.4 && Math.abs(saved.x)<mainGate.fenceJoinX+.9) saved={...saved,x:0,z:Math.sign(saved.z)*12,y:0}
   if (saved.z > 121 && saved.z < 130 && Math.abs(saved.x) < 21) saved={...saved,z:117,y:0}
   if (saved.z < -45 && saved.z > -153 && Math.abs(saved.x-training.x)<6) saved={...saved,x:training.x,z:-75,y:0}
   if (Math.hypot(saved.x - venus.x, saved.z - venus.z) < venus.radius+1)
@@ -489,11 +489,11 @@ function map() {
   for (const s of [-1, 1]) {
     rect(0, 131 * s, 150, 223, '#eee5d3')
     rect(-78, s * 18, 404, 14, '#eee5d3')
-    rect(0, s * 21.6, 45, 10.6, '#53738a')
-    rect(0, s * 21.6, 35, 3, '#eceee8')
+    rect(0, entranceZ(s,-21.6), 45, 10.6, '#53738a')
+    rect(0, entranceZ(s,-21.6), 35, 3, '#eceee8')
     for (const side of [-1, 1]) {
-      rect(side * 28, s * 16.18, 20, 5.9, '#718da1')
-      rect(side * 46.5, s * 14.24, 19, 1, '#98978a')
+      rect(side * 28, entranceZ(s,-16.18), 20, 5.9, '#718da1')
+      rect(side * mainGate.wallX, s * roadsideFenceZ, mainGate.wallWidth+.2, 1, '#98978a')
     }
     rect(0, s * 54, 8, 15, '#d97639')
   }
@@ -519,6 +519,8 @@ function map() {
   for (const p of crabapples) rect(p.x, p.z, 3.4, 3.4, '#c8788a')
   for (const p of fenceTrees) rect(p.x, p.z, 2.4, 2.4, '#567348')
   rect(-70, 0, 500, 15, '#89918c')
+  for (const s of [-1,1]) for(const [a,b] of roadsideFenceSpans)
+    rect((a+b)/2,s*roadsideFenceZ,b-a,.65,'#4b5151')
   for (const route of crossings) {
     for (let z = -24; z <= 24; z += 3) rect(axisAt(route,z), z, 2, 1.8, route.accent)
     for (const sign of [-1,1]) rect(route.x, sign*20, 5, 11, route.accent)

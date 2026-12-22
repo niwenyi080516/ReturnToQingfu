@@ -2,6 +2,22 @@
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 import { crossings, mouth, passageAt } from './crossings.ts'
 export const limits = { left: -279, right: 125, north: -245, south: 245 }
+// Shared roadside datum, mirrored at the median. Move the complete gate rather
+// than skewing a roof, a pier, or its collision footprint independently.
+export const roadsideFenceZ = 9.7
+export const mainGate = {
+  sourceWallZ: 14.24,
+  wallX: 46.5, wallWidth: 18.8, wallDepth: .49,
+  // Seat the brick end post 0.05 m into the masonry (no visible seam or gap).
+  fenceJoinX: 56.10,
+  lampX: 12.6, lampZ: 10.8,
+  planterX: 10.3, planterZ: 22.2, planterStride: 1.3, planterCount: 5,
+  markingFront: 9.2, markingBack: 14.65, markingHalfWidth: 3,
+}
+export function entranceZ(sign: number, northPlanZ: number) {
+  return -sign * (northPlanZ + mainGate.sourceWallZ - roadsideFenceZ)
+}
+export const roadsideFenceSpans = [[-282, -211], [-197, -mainGate.fenceJoinX], [mainGate.fenceJoinX, 128]] as const
 export const ancientTree = { x: -69.5, z: -69 }
 // First U-court north of the west crossing. The arch faces the track.
 export const heritageGate = { name: '附中老校门', x: -216, z: -44, w: 16, d: 18 }
@@ -195,7 +211,7 @@ export const fieldLinks = [
   { name: '南区广场石阶', z: 82, width: 5.4, steps: 4, rise: 0.15, start: 80.7, tread: 0.4, level: true },
 ]
 export const fieldEdge = fields[1].x + fields[1].w / 2
-export const roseWalk = { name: '临街蔷薇', x: -56, z: -12.6, heading: Math.PI }
+export const roseWalk = { name: '临街蔷薇', x: -70, z: -12.6, heading: Math.PI }
 export function clearApproach(x: number, z: number, pad: number) {
   return (x <= spineRoad.x && x >= fieldEdge - pad &&
     fieldLinks.some(l => Math.abs(z - l.z) < l.width / 2 + pad)) ||
