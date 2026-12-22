@@ -1,5 +1,6 @@
+import { sunActors,makeShadowRig } from './actor-sun.ts'
 import { makeFootContact } from './foot-contact.ts'
-import { ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
+import { TravelBalance,ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
 import { wang, yardGrade } from './layout.ts'
 import * as T from 'three'
 import type { Point, Walker } from './motion.ts'
@@ -159,6 +160,7 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   limbs[1].shoe.name = 'rightAnkle'
   const shadow = makeFootContact(limbs[0].shoe, limbs[1].shoe)
   scene.add(shadow)
+  sunActors(scene).add(makeShadowRig(root,hips,chest,head,limbs))
   return { root, hips, chest, head, limbs, shadow }
 }
 
@@ -167,6 +169,7 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
   const { root, chest, head, limbs, shadow } = rig(scene, models, portrait)
   const { x, z } = wang
   root.name = wang.name
+  root.traverse(part=>{part.castShadow=false})
   const turn = .22
   root.position.set(x, .018, z)
   shadow.position.set(x, .026, z)
@@ -225,6 +228,7 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     poseY = 0,
     jumpPhase = 0,
     travel = 0, seated = 0, talkBlend = 0, photoBlend=0, turnStep=0, turnCarry=0, facingReady=false
+  const travelBalance=new TravelBalance()
   const plants=limbs.map(()=>new FootPlant())
   const twistOrientation=new T.Quaternion(), calfOrientation=new T.Quaternion(), soleOrientation=new T.Quaternion()
   const axisX=new T.Vector3(1,0,0),axisY=new T.Vector3(0,1,0)
@@ -291,6 +295,7 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
 
     const cycle = (p.stride / (2 * Math.PI)) % 1
     const transfer = -Math.sin(p.stride + 0.18) * pace
+    const accelLean=travelBalance.update(p.speed,dt,p.grounded,!sit&&!p.fly&&!talking&&!photo)
     const carry = sit || p.fly ? 0 : pace * (1-inAir) * (1-.77*low)
     const weight = sit ? 0 : pace * (1 - inAir)
     const strideHeight = T.MathUtils.lerp(
@@ -325,12 +330,15 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     chest.position.x = sway
     chest.position.y = 0.04 + Math.sin(t * 2.5) * 0.004
     chest.rotation.x = T.MathUtils.lerp(posture(pc.chestPitch,strideAngle(cycle,groundChannel.pitch,jog)),
-        clipAngle('Jump',jumpPhase,airChannel.pitch)*(.63+.37*travel),inAir) - .17*impact
+        clipAngle('Jump',jumpPhase,airChannel.pitch)*(.63+.37*travel),inAir) - .17*impact - accelLean*(1-low*.62)
     chest.rotation.y = posture(pc.chestYaw,strideAngle(cycle,groundChannel.twist,jog))*(1-inAir)
     chest.rotation.z = posture(pc.chestRoll,strideAngle(cycle,groundChannel.roll,jog))*(1-inAir) - turn*carry
     head.rotation.x = T.MathUtils.lerp(posture(pc.headPitch,strideAngle(cycle,groundChannel.headPitch,jog)),
       -chest.rotation.x*.63,inAir) - p.pitch*.34
-    head.rotation.y = posture(pc.headYaw,strideAngle(cycle,groundChannel.headYaw,jog))
+    // Eyes/head lead a running turn, rather than the body turning as a block.
+    // Do not disturb the authored portraits, gestures or two-person framing.
+    head.rotation.x+=accelLean*.52
+    head.rotation.y = posture(pc.headYaw,strideAngle(cycle,groundChannel.headYaw,jog)) - (!talking&&!photo ? turn*carry*.43:0)
     head.rotation.z = posture(pc.headRoll,strideAngle(cycle,groundChannel.headRoll,jog)) + turn*carry*.65
     for (let index=0;index<limbs.length;index++) {
       const { s, thigh, calf, shoe, arm, forearm }=limbs[index]

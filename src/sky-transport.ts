@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { actorShadowGLSL,sunActors } from './actor-sun.ts'
+import { slabGLSL,slabUniforms,weather } from './outdoor-light.ts'
 import atlasURL from '../assets/sky-transport.png'
 
 // A single linear-data atlas: hemispherical sky access + 5 directional visibilities,
@@ -24,6 +26,11 @@ const vert=`
   vTransportWorld=(modelMatrix*transportReceiver).xyz;
 `
 const sample=`
+  ${slabGLSL}
+  #ifdef ACTOR_RECEIVER
+  ${actorShadowGLSL}
+  #endif
+  uniform vec3 weatherSun;
   uniform sampler2D campusTransportAtlas;
   uniform float transportLook;
   varying vec3 vTransportWorld;
@@ -50,6 +57,18 @@ const shade=`
   reflectedLight.indirectSpecular*=mix(1.,daylightDiffuse,.38+.62*material.roughness);
   // Inside the live shadow map, let the real animated meshes win. Outside it,
   // blend to the corresponding far solar mask instead of abruptly losing shade.
+  // Atmospheric extinction modulates the direct beam, never shadow, diffuse
+  // skylight or emission. It uses the same ray/height/direction as the dome.
+  float cloudDepth=texture2D(weatherSlab,cloudUV(recv,weatherSun)).r;
+  float directThroughCloud=1.-weatherAmount*smoothstep(.13,.85,cloudDepth);
+  #ifdef ACTOR_RECEIVER
+  directThroughCloud*=actorSunVisibility(vTransportWorld);
+  #endif
+  reflectedLight.directDiffuse*=directThroughCloud;
+  reflectedLight.directSpecular*=directThroughCloud;
+  // Outdoor bounced light is cooler beneath cover, warmer close to masonry;
+  // the atlas carries actual sky access rather than using a screen vignette.
+  reflectedLight.indirectDiffuse*=mix(vec3(.89,.96,1.07),vec3(1.),access);
   float farMix=1.;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     vec3 projectedSun=vDirectionalShadowCoord[0].xyz/vDirectionalShadowCoord[0].w;
@@ -72,6 +91,7 @@ export function sceneTransport(scene:T.Scene){
     look.value=index
     if(installed || !atlas)return
     let count=0
+    const people=sunActors(scene)
     scene.traverse(obj=>{
       if(!(obj instanceof T.Mesh))return
       for(const m of (Array.isArray(obj.material)?obj.material:[obj.material])){
@@ -81,13 +101,21 @@ export function sceneTransport(scene:T.Scene){
         if(m.transparent && !m.alphaTest)continue
         const old=m.onBeforeCompile
         const key=m.customProgramCacheKey()
+        // Actor skin never self-projects. Receive on solid scene surfaces
+        // (including walls and ramps); alpha cards are not useful receivers.
+        const receives=m.alphaTest===0 && !(obj instanceof T.SkinnedMesh) && !m.name.match(/^(Wang|Player|Ni)/) && !function(){
+          for(let p:T.Object3D|null=obj;p;p=p.parent)if(p instanceof T.Bone || p.name==='WeightedUniformLOD')return true
+          return false
+        }()
         m.onBeforeCompile=(shader,r)=>{
           old.call(m,shader,r)
           shader.uniforms.campusTransportAtlas={value:atlas};shader.uniforms.transportLook=look
+          Object.assign(shader.uniforms,slabUniforms,{weatherSun:weather.sun})
           shader.vertexShader='varying vec3 vTransportWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+vert)
-          shader.fragmentShader=sample+'\n'+shader.fragmentShader.replace('#include <aomap_fragment>',shade)
+          if(receives){shader.uniforms={...shader.uniforms,...people.uniforms}}
+          shader.fragmentShader=(receives?'#define ACTOR_RECEIVER\n':'')+sample+'\n'+shader.fragmentShader.replace('#include <aomap_fragment>',shade)
         }
-        m.customProgramCacheKey=()=>key+'-campus-transport-v1'
+        m.customProgramCacheKey=()=>key+'-campus-transport-v2-'+Number(receives)
         m.needsUpdate=true
         count++
       }

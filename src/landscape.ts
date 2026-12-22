@@ -1,5 +1,6 @@
 import { eastWing } from './aerial.ts'
 import * as T from 'three'
+import {weather} from './outdoor-light.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   venus, buildings, onYellowPath, campuses, westCourts, fields, gardens, yardGrade, heritageGate, courtTrees, southTrees,
@@ -31,7 +32,7 @@ export function groveGeometry(tree = false) {
   }
   return mergeGeometries(sprays)
 }
-export function groveMaterial() {
+function fallbackSpray() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 384
   const c = canvas.getContext('2d')!
@@ -72,6 +73,10 @@ export function groveMaterial() {
   }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
+  return map
+}
+export function groveMaterial() {
+  const map=weather.foliage.value??fallbackSpray()
   const mat = new T.MeshStandardMaterial({
     map,
     alphaTest: 0.31,
@@ -81,6 +86,7 @@ export function groveMaterial() {
     shadowSide: T.FrontSide,
   })
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.leafSun=weather.sun
     shader.vertexShader='varying vec3 vGroveRadial;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
         vec3 radial=position;
@@ -88,7 +94,7 @@ export function groveMaterial() {
           radial=mat3(instanceMatrix)*radial;
         #endif
         vGroveRadial=mat3(viewMatrix)*normalize(normalize(radial+vec3(0.,.001,0.))+vec3(0.,.62,0.));`)
-    shader.fragmentShader = 'varying vec3 vGroveRadial;\n'+shader.fragmentShader
+    shader.fragmentShader = 'uniform vec3 leafSun; varying vec3 vGroveRadial;\n'+shader.fragmentShader
       .replace(
         '#include <alphatest_fragment>',
         `#include <alphatest_fragment>
@@ -104,8 +110,11 @@ export function groveMaterial() {
       float blade=texture2D(map,vMapUv).g;
       // Shade the whole clump, not each plane as a separate mirror. A little
       // upward wrap simulates skylight on the backs of the thin leaves.
-      normal=normalize(up*.49+vGroveRadial*.68+normal*.095);
-      diffuseColor.rgb*=mix(vec3(.83,.94,.95),vec3(1.09,1.04,.92),blade);`,
+      normal=normalize(up*.35+vGroveRadial*.84+normal*.095);
+      diffuseColor.rgb*=mix(vec3(.84,.93,.92),vec3(1.12,1.07,.92),blade);
+      float rim=smoothstep(.13,.78,dot(normalize(vGroveRadial),normalize(mat3(viewMatrix)*leafSun)));
+      float against=smoothstep(.32,.94,-dot(normalize(vViewPosition),normalize(mat3(viewMatrix)*leafSun)));
+      diffuseColor.rgb*=1.+vec3(.19,.12,.015)*rim*against;`,
       )
   }
   return mat

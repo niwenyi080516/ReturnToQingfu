@@ -151,3 +151,22 @@ export function jumpPose(airTime: number, vy: number, speed: number, landingTime
     ? force * ease(landingTime / .055) * (1 - ease((landingTime - .055) / .215)) : 0
   return { blend, tuck, reach, travel, impact }
 }
+
+// A bounded, critically damped visual response to horizontal acceleration.
+// The world-space capsule, planted ankle targets and original animation clips
+// are not driven by this secondary motion. A teleport/restart resets it.
+export class TravelBalance {
+  private speed=0
+  front=0
+  private derivative=0
+  update(speed:number,dt:number,grounded:boolean,enabled=true){
+    if(!enabled||dt<=0||dt>.20){this.speed=speed;this.front=this.derivative=0;return 0}
+    const accel=Math.max(-9,Math.min(9,(speed-this.speed)/Math.max(1/240,dt)))
+    this.speed=speed
+    const goal=grounded?Math.max(-.075,Math.min(.066,accel*.0086)):0
+    const w=12,t=Math.exp(-w*dt),x=this.front-goal,k=this.derivative+w*x
+    this.front=goal+(x+k*dt)*t
+    this.derivative=(this.derivative-w*k*dt)*t
+    return this.front
+  }
+}

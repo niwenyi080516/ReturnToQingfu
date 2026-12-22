@@ -2750,16 +2750,28 @@ export function campus(scene: T.Scene, editable = false) {
       return false
     return true
   }
+  // Limewash follows the actual irregular trunk instead of intersecting it
+  // with a cylindrical shell. A component holds local metres for one bole,
+  // independent of campus grade and the eventual spatial batch translation.
+  const whitewashedBark=mat('#684936')
   function tree(x: number, z: number, h: number, autumn: boolean) {
     if (!treeClear(x, z)) return
     section = '绿化'
     const bark = '#684936'
     roots.push({x,z,y:baseY})
     const bole=plantGeometry('Trunk')
-    if(bole) part(bole.clone().rotateY(x*.22+z*.19).scale(h*.032,h*.78,h*.032),bark,x,0,z)
-    else part(broadleafTrunk(h),bark,x,0,z)
-    pole('#dfdcd1', x, 0, z, h * 0.033, 1.04, h * 0.029)
-    if ((z < 0 && z > -124 && Math.abs(x) < 69) || fieldVerge(x,z)) pole('#8e2320', x, 1.038, z, h * 0.0293, 0.13, h * 0.029)
+    const trunk=bole?bole.clone().rotateY(x*.22+z*.19).scale(h*.032,h*.78,h*.032):broadleafTrunk(h)
+    const ring=!!((z < 0 && z > -124 && Math.abs(x) < 69) || fieldVerge(x,z))
+    if(editable){
+      part(trunk,bark,x,0,z)
+      pole('#dfdcd1',x,0,z,h*.033,1.04,h*.029)
+      if(ring)pole('#8e2320',x,1.038,z,h*.0293,.13,h*.029)
+    }else{
+      const pos=trunk.getAttribute('position'),wash=new Float32Array(pos.count*2)
+      for(let k=0;k<pos.count;k++){wash[2*k]=pos.getY(k);wash[2*k+1]=ring?1:0}
+      trunk.setAttribute('barkWash',new T.BufferAttribute(wash,2))
+      part(trunk,whitewashedBark,x,0,z)
+    }
     block(x, z, h * 0.073, h * 0.073, h * 0.77)
     if (editable) {
       part(
@@ -3087,7 +3099,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   scene.userData.blenderPlanting = greenery
-  treeWells(scene, roots)
+  const updateTreeWells=treeWells(scene,roots,editable)
   if (!editable) {
     const card = new T.PlaneGeometry(1, 1)
     const detailed=broadleafSpray()
@@ -3136,6 +3148,24 @@ export function campus(scene: T.Scene, editable = false) {
           stoneFinish(m, finishes, 'plaster')
         if (name === '#684936' || name === '#584332') stoneFinish(m, finishes, 'bark')
       }
+    stoneFinish(whitewashedBark,finishes,'bark')
+    const baseWash=whitewashedBark.onBeforeCompile, washKey=whitewashedBark.customProgramCacheKey()
+    whitewashedBark.onBeforeCompile=(shader,r)=>{
+      baseWash.call(whitewashedBark,shader,r)
+      shader.vertexShader='attribute vec2 barkWash; varying vec2 vBarkWash;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vBarkWash=barkWash;')
+      shader.fragmentShader='varying vec2 vBarkWash;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float brush=field(vSite.xz*15.+vBarkWash.x*2.);
+        float localH=vBarkWash.x+.044*(brush-.5);
+        float pale=1.-smoothstep(1.031,1.051,localH);
+        float redBand=vBarkWash.y*(1.-pale)*(1.-smoothstep(1.146,1.175,localH));
+        float ridges=field(vec2(vSite.x*44.+vSite.z*28.,localH*4.));
+        float grainShade=.64+.27*ridges+.09*brush;
+        float exposed=smoothstep(.14,.36,ridges);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.67,.61)*grainShade,pale*(.79+.21*exposed));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.265,.024,.019)*grainShade,redBand*.97);
+        roughnessFactor=mix(roughnessFactor,.91,max(pale,redBand));`)
+    }
+    whitewashedBark.customProgramCacheKey=()=>washKey+'-limewash'
     glazing(north.glass, batches.get(north.glass)!, detail)
     stoneFinish(north.tile, finishes, 'pillar')
     stoneFinish(north.pavers, finishes, 'brick')
@@ -3143,13 +3173,13 @@ export function campus(scene: T.Scene, editable = false) {
     stoneFinish(plaster, finishes, 'plaster')
     stoneFinish(asphalt, finishes, 'road')
     stoneFinish(internalRoad, finishes, 'road')
-    pavement.attach(internalRoad)
+    pavement.attach(internalRoad,true)
     stoneFinish(granite, finishes, 'stone')
     pavement.attach(granite)
     stoneFinish(ochre, finishes, 'pillar')
     stoneFinish(paving, finishes, 'tile')
     pavement.attach(paving)
-    pavement.attach(asphalt)
+    pavement.attach(asphalt,true)
     stoneFinish(roofMat, finishes, 'roof')
   }
   const groups = new Map<string, T.Group>()
@@ -3247,6 +3277,7 @@ export function campus(scene: T.Scene, editable = false) {
     shadowChanged=accessGates.update(eye)||shadowChanged
     fenceDetail(eye, detail.value)
     updatePlanting(eye, detail.value)
+    updateTreeWells(eye,detail.value)
     updateSeason?.(eye,detail.value)
     pines.update(eye,detail.value)
     shrubs?.(detail.value,eye)

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { spatialInstances } from './scene-batches.ts'
+import { outerPlateau } from './outer-plateau.ts'
 import { groveGeometry, groveMaterial } from './landscape.ts'
 
 // A lightweight, fictional edge of town. Nothing here is part of the playable
@@ -81,12 +83,13 @@ export function backdrop(scene: T.Scene) {
 
   const dummy = new T.Object3D()
   const tint = new T.Color()
+  const batches:T.InstancedMesh[]=[]
   function batch(geometry: T.BufferGeometry, material: T.Material, max: number) {
     const mesh = new T.InstancedMesh(geometry, material, max)
     mesh.count = 0
     mesh.receiveShadow = true
     mesh.castShadow = true
-    scene.add(mesh)
+    batches.push(mesh)
     return (x: number, y: number, z: number, w: number, h: number, d: number, color: string) => {
       if (mesh.count >= max) throw Error('Landscape batch capacity exceeded')
       dummy.position.set(x, y, z)
@@ -96,7 +99,8 @@ export function backdrop(scene: T.Scene) {
       mesh.setColorAt(mesh.count++, tint.set(color).multiplyScalar(0.82 + random() * 0.23))
     }
   }
-  const foliage = batch(groveGeometry(), groveMaterial(), 15000)
+  const outerLeaves=groveMaterial()
+  const foliage = batch(groveGeometry(), outerLeaves, 15000)
   const mass = batch(new T.BoxGeometry(), new T.MeshStandardMaterial(), 8000)
   const canvas = document.createElement('canvas')
   canvas.width = 128
@@ -216,4 +220,21 @@ export function backdrop(scene: T.Scene) {
       mass(x, h + 2, z, 11, 4, 9, '#ccc1ae')
     }
   }
+  // Whole city batches used to submit every off-site tree to a pedestrian's
+  // camera. Coarse cells can be rejected by both the lens and the shadow frustum.
+  // All original instances (including colors and seeded positions) are retained.
+  for(const source of batches){
+    // A house or road stripe is a twelve-triangle box. Splitting these cheap
+    // draws cost more driver work than it saved in matched pedestrian views.
+    if(source.material!==outerLeaves||source.count<96){source.computeBoundingSphere();scene.add(source);continue}
+    for(const cell of spatialInstances(source,440)){
+      cell.name='City horizon '+cell.name
+      // Playable ground is handled by actual campus casters. Outer trees still
+      // cast when the aerial shadow frustum reaches their cell.
+      scene.add(cell)
+    }
+    source.dispose()
+  }
+  scene.add(outerPlateau())
+
 }

@@ -39,22 +39,22 @@ export function wetPavement() {
   const materials: T.Material[] = []
   const cached = new T.Matrix4()
   let valid = false
-  function attach(m: T.MeshStandardMaterial) {
+  function attach(m: T.MeshStandardMaterial,porous=false) {
     materials.push(m)
     const before = m.onBeforeCompile
     const key = m.customProgramCacheKey()
-    m.customProgramCacheKey = () => key + '-after-rain'
+    m.customProgramCacheKey = () => key + '-after-rain-'+Number(porous)
     m.onBeforeCompile = (shader, renderer) => {
       before.call(m, shader, renderer)
       Object.assign(shader.uniforms, {
-        damp: wet, planeY,
+        damp: wet, planeY, pavementPorosity:{value:porous?1:0},
         reflectionIntensity: strength,
         reflectionView: transform,
         reflected: { value: target.texture },
       })
       shader.fragmentShader =
         `
-        uniform float damp,reflectionIntensity,planeY;
+        uniform float damp,reflectionIntensity,planeY,pavementPorosity;
         uniform sampler2D reflected;
         uniform mat4 reflectionView;
       ` +
@@ -66,10 +66,11 @@ export function wetPavement() {
         vec2 wetNoise=vec2(.5);
         if(damp>.0){
           wetNoise=vec2(field(p*vec2(1.22,3.8)),field(p*vec2(5.,14.)));
-          float water=grain+.071*(wetNoise.x-.5)+.026*(wetNoise.y-.5);
+          float channels=field(p*vec2(.43,3.1)+vec2(grain*2.7));
+          float water=grain+.077*(wetNoise.x-.5)+.032*(wetNoise.y-.5)+.07*(channels-.5)-pavementPorosity*.027;
           puddle=smoothstep(.422,.565,water);
           diffuseColor.rgb*=mix(.62,.28,puddle)*vec3(.79,.88,1.);
-          roughnessFactor=mix(.45,.125,puddle);
+          roughnessFactor=mix(.40+pavementPorosity*.16,.10+.036*pavementPorosity,puddle);
         }`,
           )
           .replace(
@@ -83,13 +84,16 @@ export function wetPavement() {
           float dist=length(cameraPosition-vSite);
           float facing=clamp((cameraPosition.y-planeY)/max(.1,dist),0.,1.);
           float fresnel=.055+.77*pow(1.-facing,4.);
-          float spread=.0011+.007*(1.-puddle);
+          float spread=.0011+(.006+.003*pavementPorosity)*(1.-puddle);
+          // Fade to the scene's roughness-filtered environment at the edge
+          // of the mirror view, rather than smearing its last row of pixels.
+          vec2 margin=min(uv,1.-uv);float inMirror=smoothstep(.004,.044,min(margin.x,margin.y))*step(.01,pos.w);
           vec3 mirror=.4*texture2D(reflected,uv).rgb;
           for(int j=-1;j<=1;j+=2){
             vec2 off=vec2(.25,1.)*spread*float(j);
             mirror+=.2*texture2D(reflected,uv+off).rgb+.1*texture2D(reflected,uv-off*2.6).rgb;
           }
-          float amount=(1.-smoothstep(.1,.6,abs(vSite.y-planeY)))*reflectionIntensity*fresnel*(.18+.76*puddle)*(1.-smoothstep(48.,105.,dist));
+          float amount=inMirror*(1.-smoothstep(.1,.6,abs(vSite.y-planeY)))*reflectionIntensity*fresnel*(.18+.76*puddle)*(1.-smoothstep(48.,105.,dist));
           outgoingLight=mix(outgoingLight,min(mirror,vec3(4.)),amount);
         }
         #include <opaque_fragment>`,
