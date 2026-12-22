@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { courtTrees, southTrees, gardens, groundLevel, surface } from './layout.ts'
 
-export type TreeSite = { x: number, y: number, z: number }
+export type TreeSite = { x: number, y: number, z: number, paved?: boolean }
 const V = T.Vector3
 const up = new V(0, 1, 0)
 const tau = 2 * Math.PI
@@ -180,10 +180,10 @@ export function well(paved: boolean, distant=false) {
 export function treeWells(scene: T.Scene, sites: TreeSite[], editable=false) {
   const types: T.Matrix4[][] = [[], []]
   const water = [...courtTrees, ...southTrees, [10, -111], [10, 119]]
-  for (const { x, y, z } of sites) {
+  for (const { x, y, z, paved } of sites) {
     const raised = water.some(([u, v]) => u === Math.abs(x) && v === z)
     const island = gardens.some(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)
-    const stone = !raised && !island && (surface(x, z) === '石板路' || z === -11.03 || z === -11.65)
+    const stone = !raised && !island && (paved || surface(x, z) === '石板路' || z === -11.03 || z === -11.65)
     const matrix = new T.Matrix4()
     if (y < 0 && y === groundLevel(x, z)) {
       const normal = new V(groundLevel(x - 0.5, z) - groundLevel(x + 0.5, z), 1, groundLevel(x, z - 0.5) - groundLevel(x, z + 0.5)).normalize()

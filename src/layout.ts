@@ -135,6 +135,13 @@ function inSportDeck(x: number, z: number, f: {x:number;z:number;w:number;d:numb
 // the gym cross street (-158.2) is to the left and the north fence (-149)
 // to the right. Join, but never overlap, the two existing green strips.
 export const northBasketballApron = {x:-100,z:-153.6,w:37,d:9.2}
+// Sparse shade trees across the entire photographed rubber apron between the court
+// fence and gym street. Approximate planting positions, not survey coordinates.
+export const northApronTrees = [
+  {x:-84.3,z:-155.0,h:5.4}, {x:-90.7,z:-154.5,h:5.9},
+  {x:-96.8,z:-152.7,h:5.5}, {x:-103.2,z:-154.1,h:6.15},
+  {x:-109.9,z:-152.9,h:5.65}, {x:-116.1,z:-154.3,h:5.85},
+] as const
 export const trackRoadAprons = [
   northBasketballApron,
   {x:-84.75,z:-38.75,w:13.5,d:12.5}, // short link south of the training pad
@@ -220,7 +227,8 @@ export const northDeck = {l:-191.5, r:-81.5, n:-158.2, s:-26}
 export const eastEntries = [-143, -121.1, -85.25, -62, -36] // keep the photographed entry; restore the adjacent verge
 export const southEntries = [-179, -151, -122, -96]
 export const westEntries = [-135, -92, -52]
-export const northEntries = [-112.5,-85.5]
+// The basketball side of the gym street is one continuous retaining wall, without stairs.
+export const northEntries: number[] = []
 export const entryWidth = 3.6
 export type FieldSide = 'east'|'south'|'west'|'north'
 export type FieldAccess = {side:FieldSide; center:number; width:number; axisX:boolean; dir:number;
@@ -330,8 +338,7 @@ export function walkGrade(x:number,z:number) {
   const t=(z-g.n)/(g.s-g.n)
   return (1-t)*groundLevel(x,g.n)-t*g.depth
 }
-// Shared staircase geometry, collision and map footprints. The north pair
-// is inset into the green apron to avoid extending onto the gym street.
+// Shared staircase geometry, collision and map footprints. An inset is only cut if a flight is authored.
 function makeFieldAccess(side:FieldSide,center:number):FieldAccess {
   const axisX=side==='east'||side==='west', dir=side==='east'||side==='south'?-1:1
   const edge=side==='east'?northDeck.r:side==='west'?northDeck.l:side==='south'?northDeck.s:northDeck.n
