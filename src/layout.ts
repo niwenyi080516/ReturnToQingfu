@@ -79,6 +79,23 @@ export const fields = [
   { x: -155, z: -92, w: 73, d: 132, fw: 49, fd: 92, lanes: 6 },
   { x: -140, z: 150, w: 91, d: 174, fw: 65, fd: 106, lanes: 8 },
 ]
+// Raised track decks cover their full bounding rectangles: the green
+// corners outside the oval are rubber aprons, not exposed soil.
+export const northTrackWalk = {x: -114.1, z: fields[0].z, w: 8.85, d: 119}
+function inSportDeck(x: number, z: number, f: {x:number;z:number;w:number;d:number}, pad = 0) {
+  return Math.abs(x - f.x) <= f.w / 2 + pad && Math.abs(z - f.z) <= f.d / 2 + pad
+}
+// Road-facing sports aprons: east of the north practice strip and west
+// of the south courts. Keep the road itself and landscaping past the ends.
+export const trackRoadAprons = [
+  {x:-79.75,z:-101.6,w:3.5,d:113.2}, // training edge (-81.5) to spine road (-78)
+  {x:-84.75,z:-38.75,w:13.5,d:12.5}, // short link south of the training pad
+  {x:-196.55,z:39.45,w:8.1,d:34.1}, // west road (-200.6) to court (-192.5)
+  {x:-193.05,z:59.75,w:15.1,d:6.5}, // court end to south track apron
+]
+export function sportDeckAt(x: number,z: number,pad=0) {
+  return [northTrackWalk,...trackRoadAprons,...fields].some(f=>inSportDeck(x,z,f,pad))
+}
 // The school's sports centre lists six basketball courts and one tennis court.
 // Their allocation between the two visible banks is an estimate.
 export const courts = [
@@ -481,9 +498,10 @@ export function surface(x: number, z: number, y = 0) {
   // The street deck shares its map coordinates with the two stone passages.
   // Keep the existing hard footfall at the two painted crossings.
   if (Math.abs(z) < 8.5 && Math.abs(x) > 5 && Math.abs(x + 204) > 4.5) return '柏油路'
-  if (inTraining(x,z)) return '跑道'
+  if (inTraining(x,z) || inSportDeck(x,z,northTrackWalk)) return '跑道'
   if (terraces.some(t => Math.abs(x-t.x) < t.w/2 && Math.abs(z-t.z) < t.d/2)) return '石板路'
   if (onCampusRoad(x, z)) return '柏油路'
+  if (trackRoadAprons.some(p=>inSportDeck(x,z,p))) return '跑道'
   if (inWestGarden(x, z) || onTerrace(x, z)) return '石板路'
   if (clearApproach(x, z, 0)) return '石板路'
   if (onYellowPath(x, z)) return '石板路'
@@ -494,9 +512,8 @@ export function surface(x: number, z: number, y = 0) {
   for (const f of fields) {
     const r = f.w / 2,
       d = Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w) / 2))
-    if (d < r) return d > r - f.lanes * 1.12 ? '跑道' : '草地'
+    if (inSportDeck(x,z,f)) return d >= r - f.lanes*1.12 - .32 ? '跑道' : '草地'
   }
-  if (onPitch(x,z)) return '草地'
   if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return '跑道'
   const az = Math.abs(z)
   return az < 12 ||

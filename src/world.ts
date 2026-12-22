@@ -10,7 +10,7 @@ import {
   plazaTrees,
   onYellowPath,
   buildings,
-  fields,
+  fields, northTrackWalk, trackRoadAprons,
   gym,
   courts,
   ancientTree,
@@ -297,7 +297,7 @@ export function campus(scene: T.Scene, editable = false) {
   survey.add('solid',terrace)
   survey.add('solid',rectAt(0,(southCourt.back+southCourt.front)/2,southCourt.half*2,southCourt.back-southCourt.front))
   survey.add('solid',rectAt(0,-105,116,44))
-  for(const f of fields)survey.add('solid',rectAt(f.x,f.z,f.w,f.d))
+  for(const f of [...fields,northTrackWalk,...trackRoadAprons])survey.add('solid',rectAt(f.x,f.z,f.w,f.d))
   for(const c of courts)survey.add('walk',rectAt(c.x,c.z,c.w,c.d),()=>.031)
   survey.add('walk',rectAt(training.x,training.z,training.w,training.d),()=>.039)
   function registerWalk(b:ReturnType<typeof rectAt>,y:(x:number,z:number)=>number) {
@@ -1648,6 +1648,9 @@ export function campus(scene: T.Scene, editable = false) {
     for (const dx of [-3.66, 3.66])
       part(weave(1.4, 2.28).rotateY(Math.PI / 2), cord, x + dx, 1.22, z + side * 0.7)
   }
+  section = '运动场塑胶边带'
+  const roadsideRubber=mat('#398780',null,{name:'Green sport apron',bumpMap:grainBump,bumpScale:.007})
+  for(const p of trackRoadAprons)sitePlane(roadsideRubber,p.x,p.z,p.w,p.d,.003,2.17)
   // Two unequal oval tracks, with regulation-style pitch markings sized to each field.
   for (const f of fields) {
     const { x, z, w, d, fw, fd, lanes } = f
@@ -1655,7 +1658,7 @@ export function campus(scene: T.Scene, editable = false) {
     const tex = paint(1024, 2048, (c) => {
       c.scale(1024 / w, 2048 / d)
       c.translate(w / 2, d / 2)
-      c.fillStyle = '#428366'
+      c.fillStyle = '#398780'
       c.fillRect(-w / 2, -d / 2, w, d)
       const r = w / 2,
         a = (d - w) / 2
@@ -1694,14 +1697,21 @@ export function campus(scene: T.Scene, editable = false) {
         for (let j = 0; j < lanes; j++) c.strokeRect(r - (j + 1) * 1.12, s * a, 1.12, 0.11)
       }
     })
-    const turf = grass.clone()
-    turf.repeat.set(w / 5, d / 5)
-    turf.colorSpace = T.NoColorSpace
-    const pitch = mat('#ffffff', tex, { bumpMap: turf, bumpScale: 0.018 })
+    const rubberGrain = (width:number,depth:number) => {
+      const tex=grainBump.clone()
+      tex.repeat.set(width*.46,depth*.46)
+      return tex
+    }
+    const pitch = mat('#ffffff', tex, { name: 'Track and rubber apron', bumpMap: rubberGrain(w,d), bumpScale: .007 })
     tracks.set(pitch, f)
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), pitch, x, z < 0 ? fieldRise : 0.029, z)
     if (z < 0) {
-      box('#388780', -114.1, 0.011, z, 8.85, 0.022, 119)
+      const walk = northTrackWalk
+      // Paint the walkway instead of sampling meadow underneath it. Preserve
+      // every tree ring, kerb, access gap and the original ground elevation.
+      part(new T.PlaneGeometry(walk.w,walk.d).rotateX(-Math.PI/2),
+        mat('#398780',null,{name:'Green rubber walkway',bumpMap:rubberGrain(walk.w,walk.d),bumpScale:.007}),
+        walk.x,.022,walk.z)
       // The textured track is the only top face, even from a high aerial camera.
       const height = fieldRise + 0.04
       for (const side of [-1, 1]) {
@@ -3037,20 +3047,12 @@ export function campus(scene: T.Scene, editable = false) {
   kit.mount(scene, groups, editable)
   street.mount(scene,groups,editable)
   fittings.mount(scene,editable)
-  // The grass visible between tracks and the road is often the *ground*
-  // material, rather than a named garden. Cover its exposed footprint too.
-  // The actual facade/wall blocks refine the sketch footprints at door and
-  // pilaster level, but overhead walkways do not mask the meadow below.
+  // The actual facade/wall blocks refine the exposed soil. Track decks
+  // and their connector are already masked above; never seed them again.
   for(const b of blocks)if(b.top-b.bottom>.52&&b.bottom<yardGrade(b.x,b.z)+.31)
     survey.add('solid',rectAt(b.x,b.z,b.w+.18,b.d+.18))
   const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
   lawnMesh.coverExposed(grounds,(x,z)=>groundLevel(x,z)-.014,canGrass)
-  for(const f of fields){
-    const radius=f.w/2, straight=(f.d-f.w)/2
-    lawnMesh.coverExposed(rectAt(f.x,f.z,f.w,f.d),()=>f.z<0?fieldRise:.029,(x,z)=>
-      !survey.has(x,z,'road','walk','clear','existing')&&!noEdge(x,z)&&
-      Math.hypot(x-f.x,Math.max(0,Math.abs(z-f.z)-straight))>radius+.55)
-  }
   lawnMesh.mount(scene,editable)
   mountEdges(scene,survey.trace(grounds,(x,z)=>noEdge(x,z)||onYellowPath(x,z,.21)),editable)
   if (editable) {
