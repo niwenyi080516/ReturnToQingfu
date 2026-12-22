@@ -83,3 +83,15 @@ for im in bpy.data.images:
     if im.source=='FILE' and not im.packed_file: im.pack()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'WangPortrait.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(out/'wang.glb'),export_format='GLB',export_yup=True,export_animations=False,export_image_format='JPEG',export_jpeg_quality=94,export_cameras=False,export_lights=False)
+
+
+# v1.17.1 face-only revision: exact published v1.16.0 runtime face islands.
+# The pinned asset can be read from Git, or supply an archived assets folder
+# with QINGFU_V116_ASSETS when generating from a shallow checkout.
+import os, sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from restore_faces import restore
+from restore_face_projects import update_project
+legacy=os.getenv('QINGFU_V116_ASSETS')
+restore(Path(legacy) if legacy else None,out,files=('wang',))
+update_project('wang',out)
