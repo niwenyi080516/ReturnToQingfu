@@ -84,3 +84,22 @@ test('jump pose tucks at apex, extends to land and recovers from contact', () =>
   assert.equal(jumpPose(0,0,3,.055,1).impact,1)
   assert.equal(jumpPose(0,0,3,.28,1).impact,0)
 })
+
+test('editable Blender walk/run and jump keep cyclic and anatomically distinct poses', async () => {
+  const {clipAngle,strideAngle,groundChannel:g,airChannel:a,airPhase,jumpAngle}=await import('../src/gait.ts')
+  for(const clip of ['Walk','Run'])for(const c of Object.values(g)){
+    assert.equal(clipAngle(clip,0,c),clipAngle(clip,1,c))
+    for(let n=1;n<=128;n++)
+      assert.ok(Math.abs(clipAngle(clip,n/128,c)-clipAngle(clip,(n-1)/128,c))<.065)
+  }
+  assert.ok(strideAngle(.125,g.shoulder,1)<strideAngle(.125,g.shoulder,0)-.25)
+  assert.ok(strideAngle(.625,g.elbow,1)>strideAngle(.625,g.elbow,0)+.65)
+  assert.ok(jumpAngle(.5,a.hip,1)>jumpAngle(.5,a.hip,0)+.32)
+  assert.ok(jumpAngle(.5,a.knee,0)<jumpAngle(.5,a.knee,1)-.22)
+  assert.ok(jumpAngle(1,a.knee,1)>jumpAngle(.5,a.knee,1)+.7)
+  for(const dt of [1/120,1/60,1/30]){
+    const launch=5.4
+    for(let t=0;t<launch/8;t+=dt)assert.ok(Math.abs(airPhase(t,launch-16*t)-8*t/launch)<1e-8)
+  }
+  assert.ok(airPhase(.1,-1.6)>.7,'stepping off a ledge is not a new push-off')
+})

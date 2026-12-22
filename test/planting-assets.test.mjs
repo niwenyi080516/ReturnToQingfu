@@ -83,3 +83,32 @@ test('three-dimensional lawns cover the interior and keep away from paving, foll
   assert.deepEqual(plants,lawnSamples(bed,grade))
   assert.equal(lawnSamples({...bed,r:5.2},grade).length,0)
 })
+
+test('near lawn adds standing shoots without re-seeding the mid LOD; far crowns stay quarter-budget', async () => {
+  const scene=await model('planting')
+  const positions=name=>{
+    const a=scene.getObjectByName(name).geometry.getAttribute('position')
+    return new Set(Array.from({length:a.count},(_,i)=>
+      [a.getX(i),a.getY(i),a.getZ(i)].map(n=>Math.round(n*1e5)).join(',')))
+  }
+  for(const v of [0,1]){
+    const near=positions('Lawn'+v),mid=positions('LawnMid'+v)
+    for(const p of mid)assert.ok(near.has(p),'mid-range leaves must persist when approaching')
+    const tips=[...near].filter(k=>Number(k.split(',')[1])>6500)
+    assert.ok(tips.length>200,'individually modelled leaves, not crossed rectangles')
+    const crown=scene.getObjectByName('Crown'+v).geometry
+    const far=scene.getObjectByName('CrownFar'+v).geometry
+    assert.equal(far.index.count/crown.index.count,.25)
+    assert.ok(far.hasAttribute('uv'))
+    far.computeBoundingBox();crown.computeBoundingSphere()
+    const pos=far.getAttribute('position')
+    for(let i=0;i<pos.count;i++){
+      const d=(pos.getX(i)-crown.boundingSphere.center.x)**2+(pos.getY(i)-crown.boundingSphere.center.y)**2+(pos.getZ(i)-crown.boundingSphere.center.z)**2
+      assert.ok(d<=crown.boundingSphere.radius**2,'near-cell bound must also enclose coarse canopy')
+    }
+  }
+  const trunk=scene.getObjectByName('Trunk').geometry
+  assert.ok(trunk.hasAttribute('uv') && trunk.index.count/3<=48)
+  trunk.computeBoundingBox()
+  assert.ok(Math.abs(trunk.boundingBox.min.y)<.001 && Math.abs(trunk.boundingBox.max.y-1)<.001)
+})

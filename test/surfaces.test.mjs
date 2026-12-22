@@ -40,3 +40,24 @@ test('the south court stays lit while fixtures on either grade cast contact shad
   assert(read(10, 113, 0) > 100)
   assert.equal(read(10, 113, 0), read(10, 157, 0))
 })
+
+test('packed Blender finish tile is true RGB data and remains shared by facade families', async () => {
+  const {readFileSync}=await import('node:fs')
+  const {installFinishTile,stoneFinish,classrooms}=await import('../src/surfaces.ts')
+  const data=readFileSync(new URL('../assets/campus-finish.png',import.meta.url))
+  assert.equal(data.toString('ascii',1,4),'PNG')
+  assert.equal(data.readUInt32BE(16),192); assert.equal(data.readUInt32BE(20),192)
+  assert.equal(data[25],2) // three independent 8-bit RGB channels; no alpha card
+  const texture=new T.Texture();installFinishTile(texture)
+  assert.equal(texture.colorSpace,T.NoColorSpace)
+  const config={atlas:new T.Texture(),glow:{value:0},detail:{value:1}}
+  for(const family of ['plaster','pillar','stone','brick','bark','teaching','residence']){
+    const material=new T.MeshStandardMaterial()
+    if(family==='teaching'||family==='residence')classrooms(material,config.glow,config.detail,family==='residence')
+    else stoneFinish(material,config,family)
+    const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <map_fragment>\n#include <emissivemap_fragment>'}
+    material.onBeforeCompile(shader,{})
+    assert.equal(shader.uniforms.finishTile.value,texture)
+    assert.match(shader.fragmentShader,/texture2D\(finishTile,/)
+  }
+})
