@@ -15,7 +15,7 @@ import {campus} from './src/world.ts'
 import {daylight} from './src/light.ts'
 import {backdrop} from './src/backdrop.ts'
 import {Walker} from './src/motion.ts'
-import {fieldRise,flagCourt,groundLevel,walkGrade,oldFlagTrees,northFieldAccesses,trackRailSegments,fields,northWestGate,northRearGate,fieldVerge} from './src/layout.ts'
+import {fieldRise,flagCourt,groundLevel,walkGrade,oldFlagTrees,northDeck,northApronTrees,northFieldAccesses,trackRailSegments,fields,northWestGate,northRearGate,fieldVerge} from './src/layout.ts'
 import {garages,eastWing,canopy,parking,eastShift,bend} from './src/aerial.ts'
 window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.065,2000)
@@ -41,6 +41,7 @@ window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
     'terrace-training': [[-75,3.68,-121.1],[-87,1.55,-121.1],62],
     'flag-touchline': [[-150,fieldRise+3,-92],[flagCourt.x,fieldRise+5.2,flagCourt.z],60],
     'west-trees': [[-196.7,4.6,-154.3],[-196.5,2.3,-91],64],
+    'basketball-apron-and-gym-street': [[-100.5,24.6,-169.2],[-100.5,1.55,-152.8],65],
     'gym-rising-road': [[-111,3.6,-161.5],[-199,2.7,-161.5],60],
     'open-track-verge': [[-124,fieldRise+2.8,-120],[-108,fieldRise+1.3,-73],62],
     'south-greenbelt': [[-200.2,4.15,-20.2],[-125,1.5,-23.2],65],
@@ -73,6 +74,17 @@ window.ready=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{
       check(w.x>a.road+.8&&Math.abs(w.y-groundLevel(w.x,w.z))<.02,'descend failed '+JSON.stringify([z,run,w.x,w.y]))
       steps.push({z,run,start,top,end:{x:w.x,y:w.y,z:w.z}})
     }
+    // Check the assembled scene, including the unbroken sidewall and all six
+    // physically present trunks, not just the placement data.
+    for(const x of [-112.5,-85.5]){
+      const w=new Walker(world.blocks,world.seats),z=northDeck.n-1.2
+      check(w.restore({x,z,y:groundLevel(x,z),heading:Math.PI,pitch:0}),'gym street wall approach')
+      for(let i=0;i<360;i++)w.step(1/120,{right:0,forward:1,run:true,low:false,up:false})
+      check(w.z<northDeck.n&&w.y<fieldRise-.35,'retired stair collider still climbable '+x)
+      check(world.blocks.some(b=>Math.abs(b.x-x)<b.w/2&&Math.abs(b.z-(northDeck.n+.6))<b.d/2&&Math.abs(b.top-fieldRise)<.001),'missing deck support '+x)
+    }
+    for(const {x,z,h} of northApronTrees)check(world.blocks.some(b=>
+      Math.abs(b.x-x)<.001&&Math.abs(b.z-z)<.001&&Math.abs(b.bottom-fieldRise)<.001&&Math.abs(b.top-fieldRise-.77*h)<.001),'missing apron tree '+x)
     const road=new Walker(world.blocks,world.seats),startX=-110,z=-161.5
     check(road.restore({x:startX,z,y:groundLevel(startX,z),heading:-Math.PI/2,pitch:0}),'gym road start')
     const startY=road.y
