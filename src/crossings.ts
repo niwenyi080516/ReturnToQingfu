@@ -1,3 +1,4 @@
+import { garages } from './aerial.ts'
 // Both routes are local interpretations of the player's screenshots.
 // The deck carries surface traffic. Only the four stairwells cut the plaza.
 export const crossings = [
@@ -47,12 +48,13 @@ export function passageFloor(x: number, z: number, y: number) {
 type Rect = { l: number, r: number, n: number, s: number }
 // Split only affected rectangles. The calling renderer uses world-aligned UVs
 // so the seams and the stone courses continue across each cut.
-export function cutOpenings(rect: Rect, draw: (r: Rect) => void) {
-  const hole = wells.find(b => b.l < rect.r && b.r > rect.l && b.s > rect.n && b.n < rect.s)
+export const surfaceCuts = [...wells,...garages]
+export function cutOpenings(rect: Rect, draw: (r: Rect) => void, cuts: readonly Rect[] = wells) {
+  const hole = cuts.find(b => b.l < rect.r && b.r > rect.l && b.s > rect.n && b.n < rect.s)
   if (!hole) return draw(rect)
-  if (rect.l < hole.l) cutOpenings({...rect, r: hole.l}, draw)
-  if (rect.r > hole.r) cutOpenings({...rect, l: hole.r}, draw)
+  if (rect.l < hole.l) cutOpenings({...rect, r: hole.l}, draw,cuts)
+  if (rect.r > hole.r) cutOpenings({...rect, l: hole.r}, draw,cuts)
   const l = Math.max(rect.l, hole.l), r = Math.min(rect.r, hole.r)
-  if (rect.n < hole.n) cutOpenings({l,r,n:rect.n,s:hole.n}, draw)
-  if (rect.s > hole.s) cutOpenings({l,r,n:hole.s,s:rect.s}, draw)
+  if (rect.n < hole.n) cutOpenings({l,r,n:rect.n,s:hole.n}, draw,cuts)
+  if (rect.s > hole.s) cutOpenings({l,r,n:hole.s,s:rect.s}, draw,cuts)
 }

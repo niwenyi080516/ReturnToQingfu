@@ -3,11 +3,11 @@ export type Point = { x: number; y: number; z: number }
 export type Block = { x: number; z: number; w: number; d: number; top: number; bottom: number }
 export type Seat = { x: number; z: number; heading: number }
 export type Input = { right: number; forward: number; run: boolean; low: boolean; up: boolean }
-import { limits, inBounds, yardGrade, groundLevel } from './layout.ts'
+import { limits, inBounds, yardGrade, walkGrade } from './layout.ts'
 export { landmarks, locationName, surface } from './layout.ts'
 import { landmarks } from './layout.ts'
 import { passageFloor } from './crossings.ts'
-const floorAt = (p: Point) => passageFloor(p.x, p.z, p.y) ?? groundLevel(p.x,p.z)
+const floorAt = (p: Point) => passageFloor(p.x, p.z, p.y) ?? walkGrade(p.x,p.z)
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const radius = 0.29
 const cellSize = 8

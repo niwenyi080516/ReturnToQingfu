@@ -1,3 +1,5 @@
+import { aerialDetails } from './aerial-model.ts'
+import { eastStreet, eastShift, eastWing, onNewPaving } from './aerial.ts'
 import { groundSurvey, mountEdges, rectAt } from './ground-edges.ts'
 import { lawnKit } from './lawn.ts'
 import { rubberFinish, rubberRoughness } from './rubber.ts'
@@ -42,7 +44,7 @@ import { groveGeometry, groveMaterial, planting } from './landscape.ts'
 import { crownCells, flowerGeometry, plantGeometry, windInLeaves } from './planting.ts'
 import { buildHeritageGate } from './heritage.ts'
 import { buildSiteworks } from './siteworks.ts'
-import { cutOpenings, nearOpening } from './crossings.ts'
+import { cutOpenings, nearOpening, surfaceCuts } from './crossings.ts'
 import { buildUnderpasses } from './underpasses.ts'
 import { buildDrives } from './drives.ts'
 import { treeWells, type TreeSite } from './orchard.ts'
@@ -274,6 +276,7 @@ export function campus(scene: T.Scene, editable = false) {
     for(let j=0;j<9;j++){c.fillStyle='#686868';c.fillRect(0,j*256/9,256,1.2)}
   },true)
   roofMap.wrapS=roofMap.wrapT=roofBump.wrapS=roofBump.wrapT=T.RepeatWrapping
+  const lightRoof=mat('#a7cee4',null,{bumpMap:roofBump,bumpScale:.021,roughness:.51,metalness:.13})
   const roofMat=mat('#ffffff',roofMap,{bumpMap:roofBump,bumpScale:.019,roughness:.41,metalness:.08})
   const cream = '#f5ebd2',
     iron = '#354455',
@@ -290,10 +293,10 @@ export function campus(scene: T.Scene, editable = false) {
   const detail = { value: 2 }
   const survey=groundSurvey()
   const grounds={l:limits.left,r:limits.right,n:limits.north,s:limits.south}
-  const noEdge=(x:number,z:number)=>nearOpening(x,z,1.15)||clearApproach(x,z,1.05)||
+  const noEdge=(x:number,z:number)=>onNewPaving(x,z,.28)||nearOpening(x,z,1.15)||clearApproach(x,z,1.05)||
     (Math.abs(z)<12 && (Math.abs(x)<6.1||Math.abs(x+204)<5.4))||
     (z>southCourt.back-1&&z<southFoot+1.8&&[33.25,-33.25].some(a=>Math.abs(x-a)<3.25))
-  for(const b of [...buildings,gym,...bleachers])survey.add('solid',rectAt(b.x,b.z,b.w+.6,b.d+.6))
+  for(const b of [...buildings,gym,...bleachers,...eastWing])survey.add('solid',rectAt(b.x,b.z,b.w+.6,b.d+.6))
   for(const b of westGardens)survey.add('solid',b)
   survey.add('solid',terrace)
   survey.add('solid',rectAt(0,(southCourt.back+southCourt.front)/2,southCourt.half*2,southCourt.back-southCourt.front))
@@ -319,7 +322,7 @@ export function campus(scene: T.Scene, editable = false) {
       const uv = g.getAttribute('uv')
       for (let j = 0; j < uv.count; j++) uv.setXY(j,(l+uv.getX(j)*(r-l))/4,(-s+uv.getY(j)*(s-n))/4)
       part(g,paving,(l+r)/2,y,(n+s)/2)
-    })
+    },surfaceCuts)
   }
   const samples = (a:number,b:number,n:number) => Array.from({ length:n+1 }, (_,i) => a+(b-a)*i/n)
   const cols = [...gradeX,...samples(-rearBank.outer,-sideGrade.west,32).slice(0,-1),
@@ -334,7 +337,7 @@ export function campus(scene: T.Scene, editable = false) {
       if(grassySurface===m)turfBed(rect,surface)
       else if(m===internalRoad)survey.add('road',rect,surface)
       else if(m===paving)registerWalk(rect,surface)
-    })
+    },surfaceCuts)
   }
   function patch(m:T.Material,{l,r,n,s}:{l:number,r:number,n:number,s:number},y:number,tile:number) {
     const xs = [l,...cols.filter(v=>v>l+1e-6 && v<r-1e-6),r]
@@ -386,7 +389,7 @@ export function campus(scene: T.Scene, editable = false) {
   grass.repeat.set(68, 70)
   const turfMaterial = mat('#ffffff', grass, { bumpMap: grass, bumpScale: 0.006 })
   lawn.add(turfMaterial)
-  sitePlane(turfMaterial, -16, 0, 580, 600, -0.02, 584)
+  sitePlane(turfMaterial, -22, 0, 592, 600, -0.02, 584)
   const gardenTexture = grass.clone()
   gardenTexture.repeat.set(1, 1)
   const groundCover = mat('#dbe4b4', gardenTexture, { roughness: 0.97 })
@@ -411,7 +414,7 @@ export function campus(scene: T.Scene, editable = false) {
   section = '场地与道路'
   box('#656a6e', -15, -0.047, 0, editable ? 560 : 2300, 0.09, 17)
   asphaltAt(-15, 0, editable ? 560 : 2300, 17, 0.001)
-  for (const x of [-291, 246]) {
+  for (const x of [-305, 246]) {
     box('#616568', x, -0.048, 0, 21, 0.09, editable ? 600 : 2300)
     asphaltAt(x, 0, 21, editable ? 600 : 2300, 0.001)
   }
@@ -425,11 +428,16 @@ export function campus(scene: T.Scene, editable = false) {
     box(cream, 0, 0.01, i * 0.93, 10, 0.01, 0.43)
     box(cream, -204, 0.01, i * 0.93, 9, 0.01, 0.43)
   }
-  for (const {l,r,n,s} of campusRoads) sitePlane(internalRoad, (l+r)/2,(n+s)/2,r-l,s-n,0.018,7)
+  for (const road of campusRoads) {
+    const {l,r,n,s}=road
+    const spans=road===eastStreet?[[n,94],[154,s]]:[[n,s]]
+    for(const [a,b] of spans) sitePlane(internalRoad,(l+r)/2,(a+b)/2,r-l,b-a,.018,7)
+  }
   for (const s of [-1,1]) {
     for (const edge of [-78.12,-73.88,75.88,82.12])
       for (const [a,b] of [[28,78],[86,153],[s<0?166:161,233]])
         {
+          if(s>0 && edge>0 && a===86)continue
           const z=s*(a+b)/2
           survey.replaceFlatEdge(rectAt(edge,z,.43,b-a),(x,z)=>groundLevel(x,z)+.014)
         }
@@ -686,13 +694,13 @@ export function campus(scene: T.Scene, editable = false) {
       uv.setXY(i, (uv.getX(i) * (i < 8 ? d : w)) / 2.9, (uv.getY(i) * h) / 2.32)
     part(geo, ochre, x, h / 2, z)
   }
-  function roof(x: number, y: number, z: number, w: number, d: number, h: number) {
+  function roof(x: number, y: number, z: number, w: number, d: number, h: number, light=false) {
     volumes.seams(x, y, z, w, d, h)
     const a = w / 2,
       b = d / 2,
       rx = Math.max(0.015, a - b),
       rz = Math.max(0.015, b - a)
-    part(hippedTiles(w,d,h),roofMat,x,y,z)
+    part(hippedTiles(w,d,h),light?lightRoof:roofMat,x,y,z)
     // Fascia and the shadowed eave return add a visible roof thickness rather
     // than leaving a paper-thin edge on the tiled surface.
     for(const face of [-1,1]){
@@ -794,7 +802,7 @@ export function campus(scene: T.Scene, editable = false) {
       }
       box('#efe5d2', x, h - 0.88, z + side * (d / 2 + 0.19), w + 0.82, 0.18, 0.56)
     }
-    roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174)
+    roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174,lowHall)
     volumes.hall(x, z, w, d, n, h)
     street.elevation(x,z,w,d,n,h,baseY)
 
@@ -1084,7 +1092,12 @@ export function campus(scene: T.Scene, editable = false) {
     for (const { x, z, w, d, door } of westLinks) {
       const mid = s * z, entry = s * door, halfDoor = 1.76
       block(x, mid, w, d, linkHeight)
-      box('#597b92', x, linkHeight, mid, w + 0.8, 0.2, d)
+      box('#a99e87',x,linkHeight,mid,w+.8,.2,d)
+      for(const edge of [-1,1]){
+        box('#e9e0cc',x+edge*w/2,linkHeight+.23,mid,.52,.37,d)
+        box('#e9e0cc',x,linkHeight+.23,mid+edge*(d/2-.28),w,.37,.55)
+      }
+      box('#5e6769',x+1.8,linkHeight+.12,mid,2.3,.06,d*.65)
       for (let level = 0; level < 5; level++) {
         const y = level * storey
         box(cream, x, y + storey - 0.18, mid, w + 0.36, 0.36, d)
@@ -2555,6 +2568,21 @@ export function campus(scene: T.Scene, editable = false) {
   parkedCar(94, 6.3, '#4c565e', 1)
   parkedCar(-244, -6.3, '#c8b288', -1)
 
+  const parkingSign=paint(768,72,c=>{
+    c.fillStyle='#143c53'
+    c.fillRect(0,0,768,72)
+    c.fillStyle='#ffffff'
+    c.font='bold 44px "Microsoft YaHei",sans-serif'
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.fillText('P     地 下 车 库      ↓',384,36)
+  })
+  aerialDetails({
+    part,box,block,facade,asphalt:internalRoad,section:name=>{section=name},
+    car:(x,y,z,angle,tint)=>street.place('Sedan',x,y,z,angle,1,1,tint),
+    sign:(x,y,z)=>{label(x,y,z,6.65,.59,parkingSign).rotation.y=Math.PI}
+  })
+
   // Instanced leaf sprays (upgraded 256x256 organic foliage clusters). Alpha-cut leaves also cast soft shadows.
   const stencil = paint(256, 256, (c) => {
     for (let i = 0; i < 165; i++) {
@@ -2623,6 +2651,7 @@ export function campus(scene: T.Scene, editable = false) {
     if (Math.abs(x + 204) < 8 && Math.abs(z) < 22 && Math.abs(z) !== 11.03) return false
     if (Math.abs(x - gym.x) < gym.w / 2 + 1.5 && Math.abs(z - gym.z) < gym.d / 2 + 1.5) return false
     if (fields.some(f => Math.hypot(x - f.x, Math.max(0, Math.abs(z - f.z) - (f.d - f.w)/2)) < f.w/2 + 1)) return false
+    if (eastWing.some(b=>Math.abs(x-b.x)<b.w/2+1.6 && Math.abs(z-b.z)<b.d/2+1))return false
     if (terraces.some(t => Math.abs(x - t.x) < t.w/2 && Math.abs(z - t.z) < t.d/2)) return false
     if (courts.some((p) => Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 1.5)) return false
     if (bleachers.some((bl) => Math.abs(x - bl.x) < bl.w / 2 + 2.2 && Math.abs(z - bl.z) < bl.d / 2 + 2.5))
@@ -2866,7 +2895,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   for(let x=-188;x<-79;x+=6.1) if(southEntries.every(v=>Math.abs(x-v)>2.2))
     atGrade(x,-22.5,()=>tree(x,-22.5,6.8+treeRandom()*1.3,false))
-  for (let j = 0; j < 15; j++) atGrade(-114,-143+j*6.6,()=>tree(-114,-143+j*6.6,5.5+treeRandom()*1.6,j%4===0))
+  for (let j = 0; j < 15; j++) atGrade(-114,-143+j*6.6,()=>tree(-114,-143+j*6.6,7.9+treeRandom()*1.6,j%4===0))
   for (const { sign } of campuses) {
     for (const side of [-1, 1]) {
       if (sign < 0) continue
@@ -2876,10 +2905,10 @@ export function campus(scene: T.Scene, editable = false) {
     // Longdong Avenue, the field edge and in pockets between the blocks.
     for (const { z, half } of westCourts) if (half > 16)
       for (const x of [-229, -246]) atGrade(x,sign*(z+10),()=>tree(x,sign*(z+10),4.4+treeRandom(),false))
-    for (let i = 0; i < 40; i++) {
-      const z = sign * (19 + i * 5.65)
-      atGrade(-278,z,()=>tree(-278,z,7+treeRandom()*4,false))
-      if (i % 2) atGrade(-276.3,z+sign*2.6,()=>tree(-276.3,z+sign*2.6,5.5+treeRandom()*2,false))
+    // The belt lies outside the red piers, between the wall and Longdong Avenue.
+    for(let i=0;i<45;i++)for(let j=0;j<3;j++){
+      const z=sign*(15+5.1*i+j*1.46+treeRandom()*1.2)
+      tree(-284.7-j*3.65+treeRandom()*1.1,z,8.9+treeRandom()*4,false)
     }
     for (let i = 0; i < 23; i++) tree(119, sign * (107 + i * 5.8), 5 + treeRandom() * 3, false)
     for (let i = 0; i < 17; i++) {
@@ -2900,12 +2929,23 @@ export function campus(scene: T.Scene, editable = false) {
         atGrade(x, z, () => tree(x, z, 4.9 + treeRandom() * 3.7, treeRandom() < .08))
     }
   }
-  for (let i = 0; i < 19; i++) atGrade(-197.5,-45-i*5.8,()=>tree(-197.5,-45-i*5.8,6.7+treeRandom(),false))
+  for (let i = 0; i < 19; i++) atGrade(-197.5,-45-i*5.8,()=>tree(-197.5,-45-i*5.8,8.5+treeRandom(),false))
   for (let z=53;z<225;z+=7) if(westAisles.every(aisle=>Math.abs(aisle-z)>2.3)) atGrade(-198,z,()=>tree(-198,z,6+treeRandom(),false))
+  // Larger crowns at the bends, leaving the track, steps and sand pits clear.
+  for (const [x,z] of [[-197,-39],[-194,-32],[-197,-28],[-83,-30],[-93,-29],[-88,-31],
+      [-195,230],[-189,233],[-196,235],[-101,48],[-96,49],[-88,49],[-83,46]]){
+    atGrade(x,z,()=>tree(x,z,7.3+treeRandom()*1.7,false))
+  }
+  for(let i=0;i<6;i++)for(let j=0;j<9;j++){
+    const x=91+i*5.3+treeRandom()*1.9,z=96+j*6.4+treeRandom()*2.7
+    atGrade(x,z,()=>tree(x,z,6+treeRandom()*3.9,false))
+  }
+  for(const s of [-1,1])for(let x=-186.5;x<-81;x+=10)atGrade(x,s*11.65,()=>tree(x,s*11.65,5.8+treeRandom(),false))
+  for(let x=-63;x<72;x+=6.6)atGrade(x,245.9,()=>tree(x,245.9,4.8+treeRandom(),false))
   // Infill the pockets between the diagonal paths, clear of the four pines.
   for (const side of [-1, 1]) {
     for (const [x, z] of [[23,39],[36,39],[43,39],[56,44],[56,56],[22,60],[36,62],[43,60]])
-      tree(side*x, -z, 4.7 + treeRandom()*1.5, false)
+      tree(side*x, -z, 6.7 + treeRandom()*1.9, false)
   }
   // Aerial tree masses outside the walking boundary use the same instanced
   // crowns without close-up leaves. Jitter keeps canopy edges irregular.
@@ -3055,10 +3095,10 @@ export function campus(scene: T.Scene, editable = false) {
   // and their connector are already masked above; never seed them again.
   for(const b of blocks)if(b.top-b.bottom>.52&&b.bottom<yardGrade(b.x,b.z)+.31)
     survey.add('solid',rectAt(b.x,b.z,b.w+.18,b.d+.18))
-  const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
+  const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
   lawnMesh.coverExposed(grounds,(x,z)=>groundLevel(x,z)-.014,canGrass)
   lawnMesh.mount(scene,editable)
-  mountEdges(scene,survey.trace(grounds,(x,z)=>noEdge(x,z)||onYellowPath(x,z,.21)),editable)
+  mountEdges(scene,survey.trace(grounds,(x,z)=>(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)||noEdge(x,z)||onYellowPath(x,z,.21)),editable)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {

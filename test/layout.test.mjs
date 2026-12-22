@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import {eastStreet,eastShift,garages,parking,bend,onCourtDrive} from '../src/aerial.ts'
+import {groundLevel,walkGrade} from '../src/layout.ts'
 import {
   backHalls,
   diningHalls,
@@ -46,7 +48,18 @@ for (const roads of [northRoads, southRoads]) test((roads===northRoads?'north':'
   }
   assert.equal(queue.length,roads.length)
   assert(queue.some(b=>b.r===spineRoad.x-spineRoad.width/2))
-  for(const {l,r,n,s} of roads) {
+  for(const segment of roads) {
+    const {l,r,n,s}=segment
+    if(segment===eastStreet){
+      for(let z=n+.25;z<s;z+=.5){
+        const x=(l+r)/2+eastShift(z)
+        assert.equal(surface(x,z),'柏油路')
+        assert(onCampusRoad(x-2.95,z)&&onCampusRoad(x+2.95,z))
+        const slice={x,z,w:r-l,d:.5}
+        for(const b of [...buildings,...fields,...courts,...gardens,gym]) assert(!intersects(slice,b),JSON.stringify([slice,b]))
+      }
+      continue
+    }
     const road={x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n}
     assert.equal(surface(road.x,road.z),'柏油路')
     for(const b of [...buildings,...fields,...courts,...gardens,gym]) assert(!intersects(road,b),JSON.stringify([road,b]))
@@ -373,5 +386,27 @@ test('south west terraces join the upper walk and building courts',async()=>{
       last=top
     }
     for(const x of [-197,-204,-222])assert.equal(yardGrade(x,z),westRise)
+  }
+})
+
+test('aerial revisions retain a continuous curved street, parking access and garage grades',()=>{
+  assert.equal(eastShift(94),0)
+  assert.equal(eastShift(124),6)
+  assert.equal(eastShift(154),0)
+  assert(!onCampusRoad(79,124))
+  for(let i=0;i<=32;i++){
+    const a=i*Math.PI/64
+    assert(onCourtDrive(bend.x-Math.cos(a)*bend.r,bend.z+Math.sin(a)*bend.r))
+  }
+  for(const p of parking)for(let i=0;i<p.count;i++){
+    assert(onCampusRoad(p.x+i*p.dx,p.z+i*p.dz))
+  }
+  for(const g of garages){
+    const x=(g.l+g.r)/2
+    assert.equal(walkGrade(x,g.n),groundLevel(x,g.n))
+    assert.equal(walkGrade(x,g.s),-g.depth)
+    assert(walkGrade(x,(g.n+g.s)/2)<walkGrade(x,g.n))
+    assert.equal(surface(x,(g.n+g.s)/2),'柏油路')
+    assert.equal(walkGrade(g.r+.5,g.s-1),groundLevel(g.r+.5,g.s-1))
   }
 })

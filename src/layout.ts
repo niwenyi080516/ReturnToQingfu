@@ -1,3 +1,4 @@
+import { eastStreet, eastShift, garages, inside, onNewPaving, parking, onCourtDrive, eastWing } from './aerial.ts'
 // Local metres. The median is z = 0. The street runs about 8.5° north of east.
 // Relative block sizes are estimates, including roof overhangs, not survey data.
 import { crossings, mouth, passageAt } from './crossings.ts'
@@ -163,7 +164,7 @@ export const southRoads = [
   { l: -269.8, r: -207.4, n: 12.2, s: 16.4 },
   { l: -200.6, r: -78, n: 13.3, s: 19.1 },
   { l: -78, r: -74, n: 13.3, s: 238.2 },
-  { l: 76, r: 82, n: 14, s: 238.2 },
+  eastStreet,
   { l: -74, r: 76, n: 154.2, s: 159.8 },
 ]
 export const campusRoads = [...northRoads, ...southRoads]
@@ -180,7 +181,7 @@ export function fieldVerge(x:number,z:number) {
 }
 export const terrace = { l: -268.3, r: -218.8, n: -29.6, s: -17, height: 1.08 }
 export function onCampusRoad(x: number, z: number, margin = 0) {
-  return campusRoads.some(b => x >= b.l - margin && x <= b.r + margin && z >= b.n - margin && z <= b.s + margin)
+  return onNewPaving(x,z,margin) || campusRoads.some(b => inside(b,b===eastStreet ? x-eastShift(z) : x,z,margin))
 }
 export function onPitch(x: number, z: number) {
   const {l,r,n,s} = northDeck
@@ -237,6 +238,13 @@ export function groundLevel(x: number, z: number) {
   }
   return edge ? -southCourt.height * drop * edge : 0
 }
+// Keep the lip flush across the bank, then ease the crossfall out on descent.
+export function walkGrade(x:number,z:number) {
+  const g = garages.find(b=>inside(b,x,z))
+  if(!g)return groundLevel(x,z)
+  const t=(z-g.n)/(g.s-g.n)
+  return (1-t)*groundLevel(x,g.n)-t*g.depth
+}
 export function yardGrade(x: number, z: number) {
   if (onPitch(x, z)) return fieldRise
   const b = bleachers[0]
@@ -246,7 +254,7 @@ export function yardGrade(x: number, z: number) {
   if (z <= southCourt.back && ax <= southCourt.half) return 0
   if (ax >= southPassage.inner && ax <= southPassage.outer && z > southCourt.back && z <= southMouth)
     return 0
-  return groundLevel(x, z)
+  return walkGrade(x, z)
 }
 export const southPools = pools.map(({ side, x }) => ({
   side, x, z: 113, bridge: side * (southPassage.inner + southPassage.outer) / 2,
@@ -391,8 +399,7 @@ export const gym = { x: -138, z: -201, w: 94, d: 64 }
 // Areas distinguishable in the 50 m crops, registered to the street and tracks.
 // The pale stepped surfaces by the east gardens have uncertain heights.
 export const terraces = [
-  {x: 102, z: -42, w: 34, d: 42}, {x: 98, z: -72, w: 26, d: 18},
-  {x: 93, z: -86, w: 16, d: 10}, {x: 102, z: 44, w: 34, d: 46},
+  {x: 102, z: 44, w: 34, d: 46},
   {x: 104, z: 75, w: 29, d: 16}, {x: 105, z: 88, w: 19, d: 10},
 ]
 // Low, walkable planting islands in the open apron, with gaps for all
@@ -420,7 +427,7 @@ for (const s of [-1, 1]) {
 }
 for (const x of [94, 112]) {
   for (const z of [-212, -178]) gardens.push({ x, z, w: 12, d: 26 })
-  gardens.push({ x, z: 116, w: 14, d: 24 })
+  gardens.push({ x: x===94?97:x, z: 116, w: x===94?12:14, d: 24 })
 }
 // South teaching block, viewed from the dorms. The two wings stop short
 // of the centre. Split the outer lawns by paving and leave both stair axes open.
@@ -438,8 +445,8 @@ for (const sign of [-1, 1]) {
   gardens.push(
     { x: -214, z: sign * 187, w: 7.6, d: 8.4 },
     { x: 109, z: sign * 147.5, w: 16, d: 8 },
-    { x: 85, z: sign * 178, w: 2.8, d: 27 },
-    { x: 85, z: sign * 213, w: 2.8, d: 24 },
+    { x: sign>0?87.5:85, z: sign * 178, w: 2.8, d: 27 },
+    { x: sign>0?87.5:85, z: sign * 213, w: 2.8, d: 24 },
   )
 }
 gardens.push(
@@ -448,7 +455,7 @@ gardens.push(
   { x: -197.5, z: -57, w: 3.5, d: 34 },
   { x: -197.5, z: -130, w: 3.5, d: 39 },
   { x: -87, z: 119.5, w: 4.4, d: 61 },
-  { x: -87, z: 191, w: 4.4, d: 57 },
+  { x: -87, z: 184, w: 4.4, d: 43 },
   { x: -198.4, z: 95, w: 2.4, d: 18 },
   { x: -198.4, z: 208, w: 2.4, d: 35 },
   { x: -246, z: 228.8, w: 35, d: 3.4 },
@@ -457,7 +464,7 @@ gardens.push(
   { x: 108, z: 172, w: 14, d: 16 },
 )
 // Separate planting beds leave the cross-path at z=195 open.
-gardens.push({x: 93, z: 175, w: 5, d: 32}, {x: 93, z: 211.5, w: 5, d: 27}, {x: -102, z: 42, w: 12, d: 31})
+gardens.push({x: 93, z: 175, w: 5, d: 32}, {x: 93, z: 211.5, w: 5, d: 27}, {x: -100.6, z: 34, w: 6.8, d: 25})
 // Leave a paved gap between the bed and the facade. Break the beds at the doors.
 export const frontageBeds = [
   { from: -64, to: -47, wall: -206.5, side: 1 },
@@ -487,6 +494,10 @@ export function locationName(x: number, z: number, y = 0) {
   const crossing = passageAt(x,z,y) ?? crossings.find(c =>
     Math.abs(x-c.x) < 2.8 && Math.abs(Math.abs(z)-mouth) < 3)
   if (crossing) return crossing.name
+  for (const g of garages) if(inside(g,x,z,1.2))return g.name
+  for (const p of parking) if(inside(p,x,z,1.6))return p.name
+  if(onCourtDrive(x,z))return '篮球场东侧车道'
+  if(eastWing.some(b=>Math.abs(x-b.x)<b.w/2+2 && Math.abs(z-b.z)<b.d/2+2))return '北区东侧小楼'
   const student = nearestSchoolmate(x, z)
   if (student) return student.name
   if (inWestGarden(x, z)) return '西楼海棠庭院'

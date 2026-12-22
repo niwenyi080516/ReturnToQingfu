@@ -1,3 +1,4 @@
+import { eastStreet,eastShift,canopy,garages,parking,eastWing,bend,garageApron } from './aerial.ts'
 import { backdrop } from './backdrop.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
@@ -508,10 +509,26 @@ function map() {
       for (const side of [-1, 1])
         for (const [x, z] of southTrees) rect(side * x, z, 4.6, 3.25, '#7d995a')
   }
-  rect(-290, 0, 9, 520, '#f9f0dc')
+  rect(-305,0,21,520,'#89918c')
+  for(const s of [-1,1])rect(-288,129*s,11,229,'#507651')
   for (const t of terraces) rect(t.x, t.z, t.w, t.d, '#d1bb99')
   for (const g of gardens) rect(g.x, g.z, g.w, g.d, '#789b60')
-  for (const {l, r, n, s} of campusRoads) rect((l+r)/2, (n+s)/2, r-l, s-n, '#666d76')
+  for (const road of campusRoads){
+    const {l,r,n,s}=road
+    if(road===eastStreet){
+      for(let z=n;z<s;z++)rect(79+eastShift(z),z+.5,6,1.1,'#666d76')
+    } else rect((l+r)/2,(n+s)/2,r-l,s-n,'#666d76')
+  }
+  c.beginPath()
+  c.moveTo(bend.x-bend.r,19.1)
+  c.arc(bend.x,bend.z,bend.r,Math.PI,Math.PI/2,true)
+  c.lineTo(-78,bend.z+bend.r)
+  c.lineWidth=bend.half*2
+  c.strokeStyle='#666d76'
+  c.stroke()
+  for(const b of [garageApron,...parking])rect((b.l+b.r)/2,(b.n+b.s)/2,b.r-b.l,b.s-b.n,'#747d86')
+  for(const b of garages)rect((b.l+b.r)/2,(b.n+b.s)/2,b.r-b.l,b.s-b.n,'#3c676f')
+  for(const b of eastWing)rect(b.x,b.z,b.w,b.d,'#a37b5e')
   for (const g of westGardens) {
     rect((g.l+g.r)/2, (g.n+g.s)/2, g.r-g.l, g.s-g.n, '#ebe6db')
     rect(-247.5, g.bed, 32, 3, '#547852')
@@ -564,6 +581,7 @@ function map() {
     rect(bl.x,bl.z,bl.w,bl.d,'#428d6c')
     for(const z of westAisles)rect(bl.x,z,bl.w,3.2,'#ba5243')
   }
+  rect(canopy.x,canopy.z,canopy.w,canopy.d,'#fcfbf4')
   rect(-79.75,-92.1,3.5,132.2,'#719355')
   rect(-134.75,-22.55,113.5,6.9,'#719355')
   for(const z of eastEntries)rect(-79.75,z,3.5,entryWidth,'#e7ddc9')
