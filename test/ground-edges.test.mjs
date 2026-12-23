@@ -80,3 +80,13 @@ test('rubber stops grass but does not erase the curb along the road',()=>{
   assert.equal(survey.meadow(0,5),false)
   assert.ok(survey.trace(bounds).some(e=>e.az===2&&e.bz===2&&e.style==='road'))
 })
+
+test('far Blender kerbs keep the surveyed transform, return to the chamfer nearby and never affect editing',async()=>{
+ const {registerKerbDistance}=await import('../src/ground-edges.ts');const load=async path=>(await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(new URL(path,import.meta.url))).buffer,'')).scene
+ registerPlanting(await load('../assets/planting.glb'));registerKerbDistance(await load('../assets/kerb-distance.glb'))
+ const E=[{ax:0,az:0,bx:1,bz:0,ay:0,by:.05,style:'road'}],scene=new Scene(),update=mountEdges(scene,E,false),m=scene.children[0],geometry=m.geometry
+ const matrix=Array.from(m.instanceMatrix.array),color=Array.from(m.instanceColor.array)
+ update(new Vector3(235,2,-5),1);assert.equal(m.geometry.index.count,36);assert.deepEqual([...m.instanceMatrix.array],matrix);assert.deepEqual([...m.instanceColor.array],color)
+ update(new Vector3(0,1,0),1);assert.equal(m.geometry,geometry)
+ const editor=new Scene();mountEdges(editor,E,true)(new Vector3(180,10,0),0);assert.equal(editor.children[0].geometry,geometry)
+})

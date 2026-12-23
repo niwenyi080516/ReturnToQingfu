@@ -3,6 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 type PinePart=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 let pine: {trunk:PinePart,near:PinePart,far:PinePart}|undefined
+let nearLoad:(()=>Promise<T.Group>)|undefined
+export function deferPineDetail(f:()=>Promise<T.Group>){nearLoad=f}
+function requestHighPine(){
+  const loader=nearLoad;if(!loader)return;nearLoad=undefined
+  void loader().then(scene=>{const m=scene.getObjectByName('CinePine_Near')
+    if(pine&&m instanceof T.Mesh&&m.geometry.hasAttribute('normal')&&m.geometry.hasAttribute('color'))pine.near.geometry=m.geometry
+  }).catch(err=>console.warn('保留雪松中景',err))
+}
 export function registerPine(source:T.Group){
   function get(name:string){
     const p=source.getObjectByName(name)
@@ -38,7 +46,8 @@ export function cinematicPines(scene:T.Scene,editable:boolean){
     if(!pine||editable)return
     for(const {root,leaves}of instances){
       const dist=root.position.distanceTo(eye)
-      const geometry=quality>0&&dist<[0,20,38][quality]?pine.near.geometry:pine.far.geometry
+      const high=quality>0&&dist<[0,20,38][quality];if(high&&nearLoad)requestHighPine()
+      const geometry=high?pine.near.geometry:pine.far.geometry
       if(leaves.geometry!==geometry)leaves.geometry=geometry
     }
   }

@@ -1,0 +1,42 @@
+{
+  "blocks": {
+    "count": 3489,
+    "sha256": "ff52b1537373b30a9c2146c11b132ea34e73d2479d9317281dad97459d30af13"
+  },
+  "seats": {
+    "count": 169,
+    "sha256": "5776e1d7f2a2a9314a8bab3378c7b95e76df5c76b4d7e369dfb446cd354d7cbd"
+  },
+  "sites": {
+    "total": 2619,
+    "north": 1422,
+    "south": 1197
+  },
+  "views": [
+    {
+      "objects": 341,
+      "faces": 1887199
+    },
+    {
+      "objects": 248,
+      "faces": 1099473
+    },
+    {
+      "objects": 164,
+      "faces": 770006
+    },
+    {
+      "objects": 668,
+      "faces": 2404837
+    },
+    {
+      "objects": 505,
+      "faces": 2326579
+    },
+    {
+      "objects": 201,
+      "faces": 1092628
+    }
+  ],
+  "warnings": []
+}

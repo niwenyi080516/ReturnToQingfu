@@ -1,3 +1,4 @@
+import {fieldBotany} from './field-botany.ts'
 import * as T from 'three'
 import { plantGeometry } from './planting.ts'
 
@@ -54,8 +55,8 @@ export function lawnSamples({l,r,n,s}: Rect, grade:(x:number,z:number)=>number):
 }
 
 export function lawnKit() {
-  const blades=[plantGeometry('Lawn0'),plantGeometry('Lawn1')]
-  const mid=[plantGeometry('LawnMid0'),plantGeometry('LawnMid1')]
+  const blades=[fieldBotany('LawnN0')??plantGeometry('Lawn0'),fieldBotany('LawnN1')??plantGeometry('Lawn1')]
+  const mid=[fieldBotany('LawnM0')??plantGeometry('LawnMid0'),fieldBotany('LawnM1')??plantGeometry('LawnMid1')]
   const stats={beds:0,north:0,south:0,openNorth:0,openSouth:0}
   const groups=new Map<string,Sample[]>()
   type Batch = { mesh:T.InstancedMesh; variant:number; close:boolean }

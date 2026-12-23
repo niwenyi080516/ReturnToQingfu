@@ -1,0 +1,27 @@
+{
+  "skyRayCount": 32768,
+  "heldOutRayCount": 23119,
+  "receiverNormals": 77,
+  "looks": [
+    {
+      "baselineNormalizedMAE": 0.12314,
+      "harmonicsNormalizedMAE": 0.00426
+    },
+    {
+      "baselineNormalizedMAE": 0.14501,
+      "harmonicsNormalizedMAE": 0.00369
+    },
+    {
+      "baselineNormalizedMAE": 0.12383,
+      "harmonicsNormalizedMAE": 0.00523
+    },
+    {
+      "baselineNormalizedMAE": 0.15815,
+      "harmonicsNormalizedMAE": 0.00476
+    },
+    {
+      "baselineNormalizedMAE": 0.11783,
+      "harmonicsNormalizedMAE": 0.00511
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {openingId} from './architectural-bays.ts'
 import * as T from 'three'
 import { buildings, dormEntrances, facadeBays } from './layout.ts'
 
@@ -37,7 +38,8 @@ export function streetModels(section: () => string) {
   // Match each sill to the wall UV grid. Reject faces inside shared walls,
   // stair towers, full-height ventilation screens and doorway clearances.
   function elevation(x:number, z:number, w:number, d:number, n:number, h:number, base:number) {
-    if (!library || x > 125) return
+    const exposed=new Set<string>()
+    if (!library || x > 125) return exposed
     const west = x < -200
     for (const end of [false,true]) for (const sign of [-1,1]) {
       const length = end ? d : w
@@ -61,10 +63,12 @@ export function streetModels(section: () => string) {
         for (let f=0; f<n; f++) {
           if (door && f===0) continue
           if (adjoining.some(b=>b.floors>=f+1 || ('height' in b && f<2))) continue
+          exposed.add(openingId(end,sign,i,f))
           place(west?'West':'Quad',px,base+f*h/n,pz,angle,pitch/4,h/n/3.84)
         }
       }
     }
+    return exposed
   }
 
   function mount(scene:T.Scene,groups:Map<string,T.Group>,editable:boolean) {

@@ -177,6 +177,24 @@ export function well(paved: boolean, distant=false) {
   return m.geometry()
 }
 
+// At long range the fastener slots and bevels project below a pixel. Preserve
+// the real outside wall and the step between soil/curb; the paved variant uses
+// its exact four corners instead of rounding them into a disc.
+export function outerWell(paved:boolean) {
+  const m=new Branches(),n=paved?4:8,outer=paved?.73*Math.SQRT2:.77
+  const c=m.point(new V(0,.047,0),'#624532',.69)
+  const rim=paved?'#b4aea0':'#826551'
+  for(let j=0;j<n;j++){
+    const a=tau*j/n+(paved?Math.PI/4:0),b=a+tau/n
+    const pt=(angle:number,r:number,y:number,color:string,g:number)=>m.point(radial(angle,r,y),color,g)
+    const q=pt(a,outer*(paved?.87:.88),.051,'#624532',.86);pt(b,outer*(paved?.87:.88),.051,'#624532',.86)
+    pt(a,outer,.10,rim,.94);pt(b,outer,.10,rim,.94)
+    pt(a,outer,-.048,rim,.62);pt(b,outer,-.048,rim,.62)
+    m.faces.push(c,q+1,q,q,q+1,q+3,q,q+3,q+2,q+2,q+3,q+5,q+2,q+5,q+4)
+  }
+  return m.geometry()
+}
+
 export function treeWells(scene: T.Scene, sites: TreeSite[], editable=false) {
   const types: T.Matrix4[][] = [[], []]
   const water = [...courtTrees, ...southTrees, [10, -111], [10, 119]]
@@ -192,36 +210,39 @@ export function treeWells(scene: T.Scene, sites: TreeSite[], editable=false) {
     matrix.setPosition(x, y + (raised ? 0.595 : island ? 0.07 : stone ? 0.02 : 0), z)
     types[Number(stone)].push(matrix)
   }
-  const lod: {near:T.InstancedMesh,far:T.InstancedMesh,matrices:T.Matrix4[],fine:Uint8Array}[]=[]
+  type Group={mesh:T.InstancedMesh,ids:number[]}
+  const lod:{near:T.InstancedMesh,far:T.InstancedMesh,matrices:T.Matrix4[],tiers:Uint8Array,horizon:Group[],sector:Uint16Array}[]=[]
   types.forEach((matrices,i)=>{
     const name=i?'石材树池与透水箅':'草地树池与覆盖土'
     const near=instances(scene,name,well(!!i),matrices)
     if(!near || editable)return
-    const far=new T.InstancedMesh(well(!!i,true),near.material,matrices.length)
-    far.name=name+' · 远景';far.receiveShadow=true;far.castShadow=false
+    const far=new T.InstancedMesh(well(!!i,true),near.material,matrices.length);far.name=name+' · 远景';far.receiveShadow=true;far.castShadow=false
     near.instanceMatrix.setUsage(T.DynamicDrawUsage);far.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    // A conservative bound is constant for both packed lists.
     near.computeBoundingSphere();far.boundingSphere=near.boundingSphere!.clone()
     near.count=far.count=0;scene.add(far)
-    lod.push({near,far,matrices,fine:new Uint8Array(matrices.length)})
+    const bins=new Map<string,number[]>(),sector=new Uint16Array(matrices.length),geom=outerWell(!!i)
+    matrices.forEach((m,n)=>{const e=m.elements,key=Math.floor(e[12]/125)+'/'+Math.floor(e[14]/125),v=bins.get(key);if(v)v.push(n);else bins.set(key,[n])})
+    const horizon=Array.from(bins,([key,ids],bin)=>{
+      const mesh=new T.InstancedMesh(geom,near.material,ids.length);mesh.name=name+' · 天际远景 '+key;mesh.receiveShadow=true;mesh.castShadow=false
+      ids.forEach((id,j)=>{mesh.setMatrixAt(j,matrices[id]);sector[id]=bin});mesh.computeBoundingSphere();mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.count=0;scene.add(mesh);return {mesh,ids}
+    })
+    lod.push({near,far,matrices,tiers:new Uint8Array(matrices.length).fill(255),horizon,sector})
   })
+  let old=-1
   const last=new T.Vector3(Infinity,Infinity,Infinity)
-  let prior=-1
   return (eye:T.Vector3,quality:number)=>{
-    if(last.distanceToSquared(eye)<2.5**2&&quality===prior)return
-    last.copy(eye);prior=quality
-    const threshold=[17,28,42][quality]
-    for(const {near,far,matrices,fine} of lod){
-      near.count=far.count=0
-      matrices.forEach((mat,i)=>{
-        const e=mat.elements
-        const dist=(eye.x-e[12])**2+(eye.y-e[13])**2+(eye.z-e[14])**2
-        fine[i]=Number(dist<(threshold+(fine[i]?2.5:-2.5))**2)
-        const mesh=fine[i]?near:far
-        mesh.setMatrixAt(mesh.count++,mat)
-      })
-      near.visible=near.count>0;far.visible=far.count>0
-      near.instanceMatrix.needsUpdate=far.instanceMatrix.needsUpdate=true
+    if(last.distanceToSquared(eye)<2.5**2&&old===quality)return
+    last.copy(eye);old=quality;const detail=[17,28,42][quality],sight=[68,83,98][quality]
+    for(const {near,far,matrices,tiers,horizon,sector} of lod){
+      const bins=new Set<number>();let resetNear=false,resetMid=false
+      for(let i=0;i<matrices.length;i++){
+        const v=matrices[i].elements,prior=tiers[i],ds=(v[12]-eye.x)**2+(v[13]-eye.y)**2+(v[14]-eye.z)**2
+        const tier=ds<(detail+(prior===0?2.5:-2.5))**2?0:ds<(sight+(prior===1?5:-5))**2?1:2
+        if(tier!==prior){tiers[i]=tier;if(!tier||!prior)resetNear=true;if(tier===1||prior===1)resetMid=true;if(tier===2||prior===2)bins.add(sector[i])}
+      }
+      function pack(mesh:T.InstancedMesh,t:number,ids?:number[]){let j=0;if(ids){for(const i of ids)if(tiers[i]===t)mesh.setMatrixAt(j++,matrices[i])}else for(let i=0;i<matrices.length;i++)if(tiers[i]===t)mesh.setMatrixAt(j++,matrices[i]);mesh.count=j;mesh.visible=j>0;mesh.instanceMatrix.needsUpdate=true}
+      if(resetNear)pack(near,0);if(resetMid)pack(far,1);for(const k of bins)pack(horizon[k].mesh,2,horizon[k].ids)
     }
   }
 }

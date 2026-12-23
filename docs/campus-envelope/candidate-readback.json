@@ -1,0 +1,56 @@
+{
+  "blocks": {
+    "count": 3489,
+    "sha256": "ff52b1537373b30a9c2146c11b132ea34e73d2479d9317281dad97459d30af13"
+  },
+  "seats": {
+    "count": 169,
+    "sha256": "5776e1d7f2a2a9314a8bab3378c7b95e76df5c76b4d7e369dfb446cd354d7cbd"
+  },
+  "roofs": {
+    "count": 68,
+    "sourceShapes": 37
+  },
+  "openings": {
+    "teaching": 12,
+    "dorms": 18,
+    "teachingBays": 1709,
+    "dormBays": 1661
+  },
+  "sports": {
+    "goals": 4,
+    "tennis": 1
+  },
+  "sites": {
+    "total": 2619,
+    "north": 1422,
+    "south": 1197
+  },
+  "views": [
+    {
+      "objects": 353,
+      "faces": 1860027
+    },
+    {
+      "objects": 253,
+      "faces": 1043025
+    },
+    {
+      "objects": 147,
+      "faces": 773992
+    },
+    {
+      "objects": 723,
+      "faces": 2262327
+    },
+    {
+      "objects": 528,
+      "faces": 2222281
+    },
+    {
+      "objects": 194,
+      "faces": 1069068
+    }
+  ],
+  "warnings": []
+}

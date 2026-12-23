@@ -1,0 +1,14 @@
+{
+  "method": "Blender held-out optical proxy validation. Building hit/range vs exact retained BVH; diffuse comparison independently samples 88 Lambertian rays per receiver under five actual linear sky/sun light presets, 24 independent skyward visibility rays at each reference ground hit, with cloud motion excluded. Not HDR measurements or GPU timing.",
+  "glazingRays": 3591,
+  "hitAgreement": 1.0,
+  "hitCount": 1144,
+  "medianRangeErrorMetres": 0.0027047066719090296,
+  "p95RangeErrorMetres": 0.007252771478665066,
+  "groundReceivers": 108,
+  "surfaceReturnMeanAbsoluteLinearRGB": {
+    "fixedHemispheric": 0.07253189886177512,
+    "oneGroundProbe": 0.0429167740176129,
+    "twoGroundProbes": 0.03576345790630314
+  }
+}

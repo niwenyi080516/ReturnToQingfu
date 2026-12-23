@@ -40,7 +40,7 @@ test('a set rotates every take before reuse, including at the seam',()=>{
 test('surface and exertion change tone and loudness without fake repeated impulses',()=>{
  const m={speed:2.75,crouching:false,impact:.9}
  const p=(surf,motion=m,action='step')=>soundProfile(surf,action,motion,true)
- assert.equal(p('草地').group,'grass');assert.equal(p('草地',m,'land').group,'grass')
+ assert.equal(p('草地').group,'grass');assert.equal(p('草地',m,'land').group,'grassLand')
  assert.equal(p('石板路',m,'land').group,'land')
  const h=p('石板路'), road=p('柏油路'), rubber=p('跑道')
  assert.ok(Math.abs(h.gain-.275)<1e-9,'walking reference: -6 dB at the event, independent of the slider')

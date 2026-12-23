@@ -115,7 +115,7 @@ export function crownCells(source:T.InstancedMesh, far:T.BufferGeometry, scene:T
   const cells=Array.from(index,([key,ids])=>{
     const [gx,gz]=key.split('/').map(Number)
     const mesh=new T.InstancedMesh(source.geometry,source.material,ids.length)
-    mesh.name='Grove '+key;mesh.receiveShadow=mesh.castShadow=true
+    mesh.name='Grove '+key;mesh.receiveShadow=mesh.castShadow=true;mesh.customDepthMaterial=source.customDepthMaterial
     for(let j=0;j<ids.length;j++){
       source.getMatrixAt(ids[j],m); mesh.setMatrixAt(j,m)
       source.getColorAt(ids[j],tint);mesh.setColorAt(j,tint)

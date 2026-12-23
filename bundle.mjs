@@ -1,4 +1,4 @@
-import { gzipSync } from 'node:zlib'
+import { compactGLB } from './tools/meshopt.mjs'
 import { readFile } from 'node:fs/promises'
 
 // All three entry points ship exactly the same Blender kit, including for file://.
@@ -13,7 +13,7 @@ export const kitPlugin = {
       contents: await readFile(path), loader: 'binary',
     }))
     build.onLoad({ filter: /\.glb$/ }, async ({ path }) => ({
-      contents: gzipSync(await readFile(path), { level: 9 }),
+      contents: await compactGLB(await readFile(path)),
       loader: 'binary',
     }))
   },

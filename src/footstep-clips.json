@@ -4,59 +4,129 @@
     "hard": [
       {
         "offset": 0,
-        "length": 5472
+        "length": 5119
       },
       {
-        "offset": 5472,
-        "length": 6024
+        "offset": 5119,
+        "length": 5097
       },
       {
-        "offset": 11496,
-        "length": 6360
+        "offset": 10216,
+        "length": 4662
       },
       {
-        "offset": 17856,
-        "length": 6240
-      },
-      {
-        "offset": 24096,
-        "length": 5136
-      },
-      {
-        "offset": 29232,
-        "length": 6120
+        "offset": 14878,
+        "length": 4236
       }
     ],
     "grass": [
       {
-        "offset": 35352,
-        "length": 9720
+        "offset": 19114,
+        "length": 8952
       },
       {
-        "offset": 45072,
-        "length": 9288
+        "offset": 28066,
+        "length": 8448
       },
       {
-        "offset": 54360,
-        "length": 8616
+        "offset": 36514,
+        "length": 7728
       },
       {
-        "offset": 62976,
-        "length": 8400
-      },
-      {
-        "offset": 71376,
-        "length": 9120
-      },
-      {
-        "offset": 80496,
-        "length": 8928
+        "offset": 44242,
+        "length": 8184
       }
     ],
     "land": [
       {
-        "offset": 89424,
-        "length": 7224
+        "offset": 52426,
+        "length": 6278
+      },
+      {
+        "offset": 58704,
+        "length": 6510
+      }
+    ],
+    "grassLand": [
+      {
+        "offset": 65214,
+        "length": 4941
+      },
+      {
+        "offset": 70155,
+        "length": 4645
+      }
+    ],
+    "asphalt": [
+      {
+        "offset": 74800,
+        "length": 6192
+      },
+      {
+        "offset": 80992,
+        "length": 5773
+      },
+      {
+        "offset": 86765,
+        "length": 5779
+      },
+      {
+        "offset": 92544,
+        "length": 6000
+      }
+    ],
+    "rubber": [
+      {
+        "offset": 98544,
+        "length": 5191
+      },
+      {
+        "offset": 103735,
+        "length": 6360
+      },
+      {
+        "offset": 110095,
+        "length": 6432
+      },
+      {
+        "offset": 116527,
+        "length": 6960
+      }
+    ],
+    "hardRun": [
+      {
+        "offset": 123487,
+        "length": 6107
+      },
+      {
+        "offset": 129594,
+        "length": 6240
+      },
+      {
+        "offset": 135834,
+        "length": 4173
+      },
+      {
+        "offset": 140007,
+        "length": 4959
+      }
+    ],
+    "grassRun": [
+      {
+        "offset": 144966,
+        "length": 6982
+      },
+      {
+        "offset": 151948,
+        "length": 7200
+      },
+      {
+        "offset": 159148,
+        "length": 7200
+      },
+      {
+        "offset": 166348,
+        "length": 7200
       }
     ]
   }

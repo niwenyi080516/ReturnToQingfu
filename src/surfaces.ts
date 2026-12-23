@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bindPaneOptics,opticBase,optics} from './pane-optics.ts'
 import { roomPlateShader,weather } from './outdoor-light.ts'
 import { pitchSize,pitchGLSL } from './pitch.ts'
 import { fields, yardGrade, southCourt, sideGrade, rearBank, southPassage, southMouth, diningHalls } from './layout.ts'
@@ -188,14 +189,16 @@ export function glazing(material: T.MeshStandardMaterial, panes: T.BufferGeometr
       totalEmissiveRadiance*=activeRoom*vec3(1.,.76+.23*id,.52+.4*id)*
         (shade+spill*3.7)*(.51+.49*inset)*(.45+.55*facing);
       diffuseColor.rgb*=shade*(.5+.5*inset);
-      diffuseColor.rgb=mix(diffuseColor.rgb,reflected,(.12+.36*fresnel)*inset);
-      totalEmissiveRadiance+=reflected*(.035+.12*fresnel)*inset;
+      float fallbackPane=1.-opticsAvailable*step(.5,detail)*(1.-smoothstep(19.,41.,distance(cameraPosition,vSite)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,reflected,(.12+.36*fresnel)*inset*fallbackPane);
+      totalEmissiveRadiance+=reflected*(.035+.12*fresnel)*inset*fallbackPane;
       totalEmissiveRadiance+=vec3(.023,.036,.053)*(.33+paneUV.y)*inset+
         vec3(.17,.165,.15)*spill*activeRoom;
       roughnessFactor=.12+.1*id;
-      metalnessFactor=.19+.1*id;`,
+      metalnessFactor=(.19+.1*id)*fallbackPane;paneCoverage=inset;`,
       )
   }
+  bindPaneOptics(material,quality,'room')
 }
 
 // Intersect the viewing ray with a virtual room behind each set of four panes.
@@ -315,7 +318,8 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         }
         float haze = smoothstep(-.12,.47,ray.y+.032*ray.x);
         vec3 reflection=mix(vec3(.028,.049,.052),vec3(.225,.32,.405),haze);
-        float sheen=(.20+.48*facing)*(1.-.8*windowGlow);
+        float oldWindow=1.-opticsAvailable*step(.5,detail)*(1.-smoothstep(19.,41.,distance(cameraPosition,vSite)));
+        float sheen=(.20+.48*facing)*(1.-.8*windowGlow)*oldWindow;
         daytime=mix(daytime,reflection,sheen);
         diffuseColor.rgb=mix(diffuseColor.rgb,daytime,glass*closeView*.84);
         totalEmissiveRadiance+=reflection*glass*sheen*.42*closeView;
@@ -323,10 +327,11 @@ export function classrooms(material: T.MeshStandardMaterial, glow: Strength, qua
         totalEmissiveRadiance+=glass*lit*mix(vec3(.4,.275,.146),roomCol,closeView)*
           (.45+room*1.25)*(.56+.44*frameShadow)*(1.-.6*facing);
         totalEmissiveRadiance+=glass*vec3(.016,.024,.039)*cool*ceiling*closeView*clearPane;
-        roughnessFactor=mix(roughnessFactor,.078+.1*room,glass*closeView);
+        paneCoverage=glass;roughnessFactor=mix(roughnessFactor,.078+.1*room,glass*closeView);
       }`,
       )
   }
+  bindPaneOptics(material,quality,'room')
 }
 
 // Static occlusion from the same ground footprints as movement. A single
@@ -500,6 +505,7 @@ export function stoneFinish(
   material.customProgramCacheKey = () => 'site-detail-' + surface
   material.onBeforeCompile = (shader) => {
     project(shader)
+    Object.assign(shader.uniforms,optics)
     shader.uniforms.lightField = { value: atlas }
     shader.uniforms.finishTile = finishTile
     shader.uniforms.physicalAtlas = physicalAtlas
@@ -518,6 +524,7 @@ export function stoneFinish(
     }
     shader.fragmentShader =
       `
+      ${opticBase}
       #define SURFACE ` +
       surface +
       `
@@ -730,10 +737,35 @@ export function stoneFinish(
         }
       #endif
       float nearGround=1.-smoothstep(.035,1.12,elevation);
-      diffuseColor.rgb*=1.-occ.r*nearGround*.84;
+      float contactAccess=1.-occ.r*nearGround*.84;
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.57,.21)*occ.g*lampPower*1.65*
           (1.-smoothstep(.3,3.2,elevation));`,
         )
+        .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+        // Occlusion belongs to *missing ambient radiance*. Sunlit stone at a
+        // wall foot must keep its albedo, and direct lamps must not be dulled.
+        reflectedLight.indirectDiffuse*=contactAccess;
+        reflectedLight.indirectSpecular*=mix(1.,contactAccess,.27+.62*roughnessFactor);
+        #if SURFACE == 1 || SURFACE == 3 || SURFACE == 5 || SURFACE == 8 || SURFACE == 9 || SURFACE == 10
+        vec3 wallN=normalize(vFace);float lowerShare=.5*(1.-wallN.y);
+        float localWeight=step(.5,detail)*opticsAvailable*(1.-smoothstep(34.,62.,distance(vSite,cameraPosition)))*
+           (1.-smoothstep(7.,17.,elevation))*smoothstep(-.22,.45,elevation)*lowerShare;
+        if(localWeight>.015){
+         vec2 foot=vSite.xz+wallN.xz*(.52+.92*max(.12,elevation));
+         vec3 returned=floorRadiance(vec3(foot.x,0.,foot.y));
+         if(detail>1.5 && elevation>1.4){
+          vec2 other=vSite.xz+wallN.xz*(1.1+min(24.,elevation*2.6));
+          returned=mix(returned,floorRadiance(vec3(other.x,0.,other.y)),.38);
+         }
+         float shelter=1.;
+         #ifdef QF_METRIC_SUN
+          shelter=mix(.44,1.,campusAccess(vSite+wallN*.62,0.));
+         #endif
+         vec3 diff=returned-opticalFloorFill*shelter;
+         reflectedLight.indirectDiffuse=max(vec3(0.),reflectedLight.indirectDiffuse+
+           RECIPROCAL_PI*material.diffuseColor*diff*localWeight*contactAccess);
+        }
+        #endif`)
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>

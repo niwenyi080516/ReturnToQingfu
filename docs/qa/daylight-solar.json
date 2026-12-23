@@ -1,0 +1,23 @@
+{
+  "note": "Mean absolute visibility error; old displayed far mask vs per-texel metric solar depth and PCF4. Reference translucent crown is 50% (individual leaves not measured).",
+  "ground": {
+    "samples": 9200,
+    "baseline": 0.1292488404361338,
+    "candidate": 0.05056923731163307
+  },
+  "roof": {
+    "samples": 2430,
+    "baseline": 0.2945607346022719,
+    "candidate": 0.027940565646914366
+  },
+  "facade": {
+    "samples": 7635,
+    "baseline": 0.2609975235126294,
+    "candidate": 0.04485869721402251
+  },
+  "all": {
+    "samples": 19265,
+    "baseline": 0.2023144567409747,
+    "candidate": 0.045451788788896344
+  }
+}

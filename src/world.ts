@@ -1,5 +1,8 @@
+import {closeCrownState,crownSection,crownSurface,foregroundCrown} from './field-canopy.ts'
+import {plantPoplar} from './field-botany.ts'
 import { aerialDetails } from './aerial-model.ts'
 import { eastStreet, eastShift, eastWing, onNewPaving } from './aerial.ts'
+import {reflectiveGlazing} from './pane-optics.ts'
 import { groundSurvey, mountEdges, rectAt } from './ground-edges.ts'
 import { lawnKit } from './lawn.ts'
 import { footballGrass, pitchLevel } from './pitch.ts'
@@ -62,11 +65,19 @@ import { portico } from './portico.ts'
 import { wetPavement } from './reflections.ts'
 import { massing } from './massing.ts'
 import { hippedTiles } from './roofing.ts'
+import {sectionAt,envelopePiece} from './envelope-kit.ts'
+import {glazedRoof} from './envelope-roof.ts'
+import {roofSet} from './envelope-lod.ts'
+import {wallChambers,chamberSet} from './architectural-bays.ts'
+import {sportsTextile} from './sports-textiles.ts'
+import {gymCurtain,gymFlashing,gymStandingSeam} from './gym-envelope.ts'
 import { cinematicPines, mottoGeometry, stoneTextures } from './cinematic-models.ts'
 import { paverMaterial } from './paver-material.ts'
 import { taperedBough, broadleafSpray, broadleafTrunk } from './tree-detail.ts'
 import { season } from './season.ts'
-import { spatialInstances } from './scene-batches.ts'
+import {SolidCells} from './solid-cells.ts'
+import {packNormals} from './packed-static.ts'
+import { staticBatch,spatialInstances } from './scene-batches.ts'
 import { classrooms, glazing, siteLight, stoneFinish, sward } from './surfaces.ts'
 import type { Block, Seat } from './motion.ts'
 
@@ -81,7 +92,14 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   return tex
 }
 
-export function campus(scene: T.Scene, editable = false) {
+// Both the offline GLB exporter and the interactive game drain exactly this iterator.
+export function campus(scene:T.Scene,editable=false){const job=assembleCampus(scene,editable);let s=job.next();while(!s.done)s=job.next();return s.value}
+export async function campusInteractive(scene:T.Scene,progress:(phase:string)=>void=()=>{}){
+  const job=assembleCampus(scene,false);let mark=performance.now(),s=job.next()
+  while(!s.done){if(performance.now()-mark>=22){progress(s.value);await new Promise<void>(resolve=>setTimeout(resolve,0));mark=performance.now()}s=job.next()}
+  return s.value
+}
+function* assembleCampus(scene:T.Scene,editable:boolean){
   let section = '场地与道路'
   const blocks: Block[] = [],
     seats: Seat[] = []
@@ -164,6 +182,7 @@ export function campus(scene: T.Scene, editable = false) {
     return new T.MeshStandardMaterial({ ...base, ...opts })
   }
   const colors = new Map<string, T.Material>()
+  const solidCells=new SolidCells()
   const batches = new Map<T.Material, T.BufferGeometry[]>()
   // Elevate a whole object together, including geometry which extends past its footprint.
   let baseY = 0
@@ -283,6 +302,8 @@ export function campus(scene: T.Scene, editable = false) {
   roofMap.wrapS=roofMap.wrapT=roofBump.wrapS=roofBump.wrapT=T.RepeatWrapping
   const lightRoof=mat('#a7cee4',null,{bumpMap:roofBump,bumpScale:.021,roughness:.51,metalness:.13})
   const roofMat=mat('#ffffff',roofMap,{bumpMap:roofBump,bumpScale:.019,roughness:.41,metalness:.08})
+  const roofLOD=roofSet(scene,editable),hallLOD=chamberSet(scene)
+  const roofBaked=glazedRoof(roofMat)
   const cream = '#f5ebd2',
     iron = '#354455',
     wood = '#93502e',
@@ -451,6 +472,7 @@ export function campus(scene: T.Scene, editable = false) {
         survey.replaceFlatEdge(rectAt(1,s*z,149,.43),(x,z)=>groundLevel(x,z)+.014)
       }
   }
+  yield "铺设道路和跑道"
   // Keep the track level while the rear lane descends to the lower yard.
   for (let i=0;i<38;i++) {
     const x=-119.5+i, base=groundLevel(x+0.5,rearBank.end)
@@ -548,6 +570,7 @@ export function campus(scene: T.Scene, editable = false) {
       box('#c9b79d', x, 0.016, z + side * (d / 2 - 0.24), w, 0.014, 0.48)
     }
   }
+  yield "制作建筑材质"
   // High-detail PBR masonry bay: ceramic wall tiles, recessed shadow box, reflective glass panes, mullions, and stone sill.
   const facadeMap = paint(512, 512, (c) => {
     c.fillStyle = '#c99f79'
@@ -714,10 +737,15 @@ export function campus(scene: T.Scene, editable = false) {
       b = d / 2,
       rx = Math.max(0.015, a - b),
       rz = Math.max(0.015, b - a)
-    part(hippedTiles(w,d,h),light?lightRoof:roofMat,x,y,z)
+    if(roofBaked&&!light&&!editable)roofLOD.add(x,y+baseY,z,w,d,h,roofMat)
+    else part(hippedTiles(w,d,h,0,roofBaked&&!light),light?lightRoof:roofMat,x,y,z)
     // Fascia and the shadowed eave return add a visible roof thickness rather
     // than leaving a paper-thin edge on the tiled surface.
     for(const face of [-1,1]){
+      if(envelopePiece('FoldedEave')){
+        sectionAt(part,'FoldedEave',x,y-.16,z+face*(b-.065),face>0?0:Math.PI,w);
+        sectionAt(part,'FoldedEave',x+face*(a-.065),y-.16,z,face*Math.PI/2,d);continue
+      }
       box('#395364',x,y-.16,z+face*(b-.065),w,.17,.13)
       box('#395364',x+face*(a-.065),y-.16,z,.13,.17,d)
       box('#6f8794',x,y-.236,z+face*(b-.08),w,.038,.15)
@@ -727,6 +755,7 @@ export function campus(scene: T.Scene, editable = false) {
     box('#244658', x, y - 0.12, z, w, 0.27, d)
     box(cream, x, y - 0.49, z, w - 0.48, 0.52, d - 0.48)
   }
+  yield "装配教学楼与宿舍"
   // The six western courts have far more solid wall than the teaching blocks.
   const residenceWall = paint(512, 512, (c) => {
     c.fillStyle = '#d8ba91'
@@ -782,7 +811,10 @@ export function campus(scene: T.Scene, editable = false) {
     // Continue the outside wall down to the pavement of each sloping lane.
     if (z > southCourt.front && z < southCourt.back && Math.abs(x) - w / 2 === southCourt.half)
       box('#968e7f', x, -southCourt.height / 2, z, w + 0.27, southCourt.height, d + 0.27, true)
-    part(g, x < -200 ? residenceMat : facade, x, h / 2, z)
+    const accepted=street.elevation(x,z,w,d,n,h,baseY)
+    const envelope=wallChambers(w,d,h,n,nx,nz,x< -200,accepted),finish=x< -200?residenceMat:facade
+    if(envelope&&!editable)hallLOD.add(envelope,g,finish,x,baseY+h/2,z,x< -200)
+    else part(envelope||g,finish,x,h/2,z)
     box('#968e7f', x, 0.34, z, w + 0.27, 0.68, d + 0.27)
     box('#e2d8c3', x, 0.71, z, w + 0.36, 0.08, d + 0.36)
     const residence = x < -200
@@ -818,7 +850,6 @@ export function campus(scene: T.Scene, editable = false) {
     }
     roof(x, h, z, w + 1.45, d + 1.45, Math.min(w, d) * 0.174,lowHall)
     volumes.hall(x, z, w, d, n, h)
-    street.elevation(x,z,w,d,n,h,baseY)
 
   }
   const lamps: number[][] = []
@@ -884,7 +915,7 @@ export function campus(scene: T.Scene, editable = false) {
           strip('#978e81', 0.18, 0.44, u, 0.17, 0.88, bay)
           if (dir > 0) {
             strip(iron, 0.21, 2.15, u, 0.12, 2.58, bay * 0.49)
-            for (let i = 0; i < 12; i++) strip('#68757a', 0.29, 1.05 + i * 0.199, u, 0.1, 0.069, bay * 0.48)
+            for (let i = 0; i < 12; i++) if(!sectionAt(part,'RainLouvre',face+dir*.29,1.05+i*.199,z+u,dir*Math.PI/2,bay*.48)) strip('#68757a',0.29,1.05+i*.199,u,0.1,0.069,bay*.48)
           } else {
             strip(iron, 0.2, 3.5, u, 0.13, 5.28, bay - 0.59)
             strip(north.glass, 0.29, 3.5, u, 0.062, 5.04, bay - 0.79)
@@ -995,6 +1026,7 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
   })
+  yield "装配校园街景"
   // The east parcel is beyond the walking boundary. The curved glazed front and
   // cantilever are estimates from the design video and the satellite footprint.
   section = '幼儿园庭院与活动场'
@@ -1157,6 +1189,7 @@ export function campus(scene: T.Scene, editable = false) {
       }
     }
   }
+  yield "装配庭院"
   // Ochre cladding and inset window strips in the photographed courtyard.
   for (const side of [-1, 1]) {
     const edge = heritageGate.z + side * 15
@@ -1185,6 +1218,7 @@ export function campus(scene: T.Scene, editable = false) {
     baseY = 0
   }
   const arcade = portico(box, part, ochre)
+  yield "装配校门"
   // Use the north campus plan coordinates for both gates. A half turn keeps
   // the plaques legible and the same left/right order viewed from the street.
   const gates: { section: string; foldingGate: T.Group }[] = []
@@ -1702,7 +1736,9 @@ export function campus(scene: T.Scene, editable = false) {
     for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * w * 7.4, uv.getY(j) * h * 7.4)
     return panel
   }
+  const textiles=sportsTextile(scene,editable)
   function goalMesh(x: number, z: number, side: number) {
+    if(textiles.add('Goal',x,baseY,z,side,cord))return
     const back = weave(7.32, 2.27)
     const p = back.getAttribute('position')
     for (let i = 0; i < p.count; i++)
@@ -2019,8 +2055,10 @@ export function campus(scene: T.Scene, editable = false) {
     if (isTennis) section = '北区网球场'
     part(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), isTennis ? tennis : sports, x, 0.031, z)
     if (isTennis) {
+      if(!textiles.add('Tennis',x,baseY,z,1,wire)){
       net(x, 0.53, z, 12.8, 0.96)
       box(cream, x, 1.01, z, 12.8, 0.065, 0.055)
+      }
       for (const side of [-1, 1]) if(!install('TennisPost',x+side*6.4,0,z,side<0?0:Math.PI))pole(iron, x + side * 6.4, 0, z, 0.064, 1.08)
       block(x, z, 12.92, 0.12, 1.07)
       continue
@@ -2051,6 +2089,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
     block(-101, dz, 17.6, 0.12, 3.2)
   }
+  yield "装配运动设施"
   // West fence separating North courts from North track (leave east side open toward x = -78 road).
   for (const cz of [-133, -101, -69, -53]) {
     if (cz === -53) {
@@ -2137,6 +2176,7 @@ export function campus(scene: T.Scene, editable = false) {
   const { x: gx, z: gz, w: gw, d: gd } = gym
   // The sports centre photograph shows two raised ridges, a shared
   // valley over the lobby and lower outside aisles.
+  yield "装配体育馆"
   const gymGlass = mat(
     '#a8bfcd',
     paint(128, 512, (c) => {
@@ -2152,9 +2192,10 @@ export function campus(scene: T.Scene, editable = false) {
         c.fillRect(i * 42, 0, 3, 512)
       }
     }),
-    { roughness: 0.21, metalness: 0.28, envMapIntensity: 0.92 },
+    { roughness: 0.17, metalness: 0.045, envMapIntensity: 0.92 },
   )
   gymGlass.emissiveMap = gymGlass.map
+  reflectiveGlazing(gymGlass,detail)
   const half = gw / 2,
     ridge = half * 0.7
   const front = gz+gd/2
@@ -2178,16 +2219,16 @@ export function campus(scene: T.Scene, editable = false) {
       const x = gx + (side * (a + b)) / 2,
         y = (y1 + y2) / 2 + 0.24
       part(new T.BoxGeometry(length, 0.46, gd + 2.35).rotateZ(angle), '#5381af', x, y, gz)
-      for (const face of [-1, 1])
-        part(new T.BoxGeometry(length, 0.2, 0.24).rotateZ(angle), iron, x, y, gz + face * (gd / 2 + 1.2))
-      for (let j = 0; j < 28; j++)
-        part(
-          new T.BoxGeometry(length, 0.065, 0.09).rotateZ(angle),
-          '#49729a',
-          x,
-          y + 0.245,
-          gz - gd / 2 + (j * gd) / 27,
-        )
+      for (const face of [-1,1]){
+        const edgeZ=gz+face*(gd/2+1.2)
+        if(!gymFlashing(part,x,y+.03,edgeZ,length,angle,face))
+          part(new T.BoxGeometry(length,.2,.24).rotateZ(angle),iron,x,y,edgeZ)
+      }
+      for(let j=0;j<28;j++){
+        const seamZ=gz-gd/2+j*gd/27
+        if(!gymStandingSeam(part,x,y+.22,seamZ,length,angle))
+          part(new T.BoxGeometry(length,.065,.09).rotateZ(angle),'#49729a',x,y+.245,seamZ)
+      }
     }
     for (let i = 0; i < 9; i++) {
       const dx = 9 + i * 4.13,
@@ -2197,14 +2238,18 @@ export function campus(scene: T.Scene, editable = false) {
       for (const face of [-1, 1]) {
         const z = gz + (face * gd) / 2
         box(gymGlass, x, 1 + h / 2, z, 2.64, h, 0.24)
-        box('#31566b', x, 1 + h / 2, z + face * 0.15, 0.09, h, 0.12)
-        for (let j = 1; j < h / 2.25; j++) box('#27485e', x, j * 2.25 + 1, z + face * 0.16, 2.67, 0.1, 0.14)
+        const rows=Array.from({length:Math.max(0,Math.ceil(h/2.25)-1)},(_,j)=>(j+1)*2.25-h/2)
+        if(!gymCurtain(part,x,1+h/2,z,face>0?0:Math.PI,2.64,h,rows,true)){
+          box('#31566b', x, 1 + h / 2, z + face * 0.15, 0.09, h, 0.12)
+          for (let j=1;j<h/2.25;j++)box('#27485e',x,j*2.25+1,z+face*.16,2.67,.1,.14)
+        }
         pier(x + side * 1.86, z, 1.06, h + 1.62, 0.82)
       }
     }
     for (let j = -6; j <= 6; j++) {
       box(gymGlass, gx + side * half, 6.5, gz + j * 4.8, 0.21, 8.9, 3.53)
-      for (const h of [4.3, 7.4, 9.6]) box(iron, gx + side * (half + 0.12), h, gz + j * 4.8, 0.12, 0.12, 3.55)
+      if(!gymCurtain(part,gx+side*half,6.5,gz+j*4.8,side*Math.PI/2,3.53,8.9,[4.3-6.5,7.4-6.5,9.6-6.5],false))
+        for (const h of [4.3,7.4,9.6])box(iron,gx+side*(half+.12),h,gz+j*4.8,.12,.12,3.55)
     }
   }
   volumes.gym(gx, gz, gw, gd)
@@ -2732,7 +2777,7 @@ export function campus(scene: T.Scene, editable = false) {
   const breeze = windInLeaves(leafMat)
   leafMat.alphaTest = 0.42
   leafMat.side = T.DoubleSide
-  const crownMat = groveMaterial(understory?.canopy)
+  const contact=closeCrownState(),volume=editable?undefined:crownSurface(breeze,contact),crownMat=volume?.m??groveMaterial(understory?.canopy)
   const shrubPlan=editable ? undefined : shrubLayout()
   // The roadside boxwood kit has its origin on the soil, while the common
   // LOD system uses a pivot one third of the way up each shrub.
@@ -2740,11 +2785,12 @@ export function campus(scene: T.Scene, editable = false) {
     const r=Math.hypot(e[0],e[2])*.62,h=e[5]*.89
     return [e[12],e[13]+h*.32,e[14],r,h,r,i%5,Math.atan2(e[8],e[0])]
   }))
-  const crownShape = plantGeometry('Crown0')
+  const crownShape = (volume&&crownSection(0))??plantGeometry('Crown0')
   const crowns = new T.InstancedMesh(crownShape ?? groveGeometry(true), crownMat, 7500)
-  const variedShape = plantGeometry('Crown1')
+  const variedShape = (volume&&crownSection(1))??plantGeometry('Crown1')
   const variedCrowns = variedShape && new T.InstancedMesh(variedShape, crownMat, 7500)
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns]) {
+    if(volume)mesh.customDepthMaterial=volume.depth
     mesh.count = 0
     mesh.receiveShadow = mesh.castShadow = true
   }
@@ -2896,13 +2942,14 @@ export function campus(scene: T.Scene, editable = false) {
   }
   // Loosely interpret the outdoor museum planting in the official gallery.
   section = '南梁古树'
+  yield "种植乔木"
   const { x: ax, z: az } = ancientTree
   part(new T.CylinderGeometry(4.6, 4.72, 0.18, 40), '#c5baa4', ax, 0.1, az)
   part(new T.CylinderGeometry(4.48, 4.48, 0.14, 40), '#70813c', ax, 0.18, az)
   block(ax, az, 6.7, 6.7, 0.25)
   const bark = '#584332'
-  pole(bark, ax, 0, az, 1.04, 1.58, 0.61)
-  pole(bark, ax, 1.55, az, 0.61, 3.35, 0.51)
+  const originalPollard=plantPoplar(scene,ax,baseY,az)
+  if(!originalPollard){pole(bark, ax, 0, az, 1.04, 1.58, 0.61);pole(bark, ax, 1.55, az, 0.61, 3.35, 0.51)}
   block(ax, az, 1.5, 1.5, 5)
   for (let j = 0; j < 7; j++) {
     const a = j * 2.4,
@@ -2914,7 +2961,7 @@ export function campus(scene: T.Scene, editable = false) {
       new T.Vector3(dx * 1.75, 5.1 + 0.26 * j, dz * 1.75),
       new T.Vector3(dx * 2, 6.35 + j * 0.36, dz * 2),
     ])
-    part(new T.TubeGeometry(branch, 8, 0.215, 8), bark, ax, 0, az)
+    if(!originalPollard)part(new T.TubeGeometry(branch, 8, 0.215, 8), bark, ax, 0, az)
     if (editable)
       part(
         new T.IcosahedronGeometry(1.75, 1).scale(0.89, 1.36, 0.83),
@@ -3139,10 +3186,11 @@ export function campus(scene: T.Scene, editable = false) {
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
+  const frontLeaves=volume?foregroundCrown(scene,[crowns,variedCrowns],contact,breeze):undefined
   const groves:Array<(eye:T.Vector3,quality:number)=>void>=[]
   if(!editable)for(const [i,source]of [crowns,variedCrowns].entries()){
     if(!source||!source.count)continue
-    const distant=plantGeometry('CrownFar'+i)
+    const distant=(volume&&crownSection(i,true))??plantGeometry('CrownFar'+i)
     if(distant)groves.push(crownCells(source,distant,scene))
     else{
       const cells=spatialInstances(source)
@@ -3152,6 +3200,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
   }
   scene.userData.blenderPlanting = greenery
+  yield "装配树池与绿化"
   const updateTreeWells=treeWells(scene,roots,editable)
   // Reserve room for the circular soil collars in the planting islands.
   if(shrubPlan)for(const [key,samples] of shrubPlan.sets){
@@ -3187,6 +3236,7 @@ export function campus(scene: T.Scene, editable = false) {
     }
     sprays.clear()
   }
+  yield "计算校园环境"
   const updateSeason=editable?undefined:season(scene)
   const atlas=editable ? undefined : siteLight(blocks,lamps,shrubPlan?.sets)
   if (atlas) {
@@ -3245,6 +3295,7 @@ export function campus(scene: T.Scene, editable = false) {
   }
   const groups = new Map<string, T.Group>()
   for (const [m, geos] of batches) {
+    yield "整理空间网格"
     const parts = new Map<string, T.BufferGeometry[]>()
     const split = !editable && (geos.length > 950 || m === roofMat || m === petals || m === grassMaterial)
     for (const g of geos) {
@@ -3255,10 +3306,11 @@ export function campus(scene: T.Scene, editable = false) {
         name += Math.floor((p.getX(0) + 290) / 143) + '/' + Math.floor((p.getZ(0) + 260) / 132)
       }
       if (!parts.has(name)) parts.set(name, [])
-      parts.get(name)!.push(g.index ? g.toNonIndexed() : g)
+      parts.get(name)!.push(g)
     }
     for (const [name, items] of parts) {
-      const mesh = new T.Mesh(mergeGeometries(items), m)
+      const geometry=staticBatch(items);if(!editable)packNormals(geometry)
+      const mesh = new T.Mesh(geometry, m);if(!editable){mesh.matrixAutoUpdate=false;solidCells.track(mesh)}
       mesh.castShadow = mesh.receiveShadow = m !== lampLight
       if (m === cord) mesh.castShadow = false
       if (m === petals || m === grassMaterial) {
@@ -3269,12 +3321,14 @@ export function campus(scene: T.Scene, editable = false) {
       if (!groups.has(name)) {
         const group = new T.Group()
         group.name = name
+        if(!editable)group.matrixAutoUpdate=false
         groups.set(name, group)
         scene.add(group)
       }
       groups.get(name)!.add(mesh)
     }
   }
+  batches.clear()
   groups.get(editable ? flagCourt.name : '校园')!.add(ceremony.flag)
   for (const gate of gates) groups.get(editable ? gate.section : '校园')!.add(gate.foldingGate)
   kit.mount(scene, groups, editable)
@@ -3288,7 +3342,8 @@ export function campus(scene: T.Scene, editable = false) {
   const canGrass=(x:number,z:number)=>survey.meadow(x,z)&&!(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)&&!noEdge(x,z)&&!onYellowPath(x,z,.28)
   lawnMesh.coverExposed(grounds,(x,z)=>groundLevel(x,z)-.014,canGrass)
   lawnMesh.mount(scene,editable,atlas,roots)
-  mountEdges(scene,survey.trace(grounds,(x,z)=>(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)||noEdge(x,z)||onYellowPath(x,z,.21)),editable)
+  yield "铺设道路边缘"
+  const edgeDistance=mountEdges(scene,survey.trace(grounds,(x,z)=>(z>93 && z<155 && Math.abs(x-79-eastShift(z))<3.3)||noEdge(x,z)||onYellowPath(x,z,.21)),editable,solidCells)
   if (editable) {
     // Keep inscriptions attached when their parent is moved in a DCC.
     for (const child of [...scene.children]) {
@@ -3343,13 +3398,17 @@ export function campus(scene: T.Scene, editable = false) {
     pines.update(eye,detail.value)
     shrubs?.(detail.value,eye)
     updateTurf?.(eye,detail.value)
+    edgeDistance?.(eye,detail.value)
     if (!editable) lawnMesh.animate(t, eye, detail.value)
     if (eye.distanceTo(ceremony.flag.position) < 190) ceremony.wind(t)
     kit.update(eye, detail.value)
     street.update(eye,detail.value)
+    textiles.update(eye,detail.value)
     fittings.update(eye,detail.value)
+    shadowChanged=roofLOD.update(eye,detail.value)||shadowChanged
+    shadowChanged=hallLOD.update(eye,detail.value)||shadowChanged
     pavement.waterClock.value = t
-    breeze.value = t
+    breeze.value = t;frontLeaves?.(t,eye,detail.value)
     for (const row of flowerRows)
       row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)
     const range = [0, 30, 70][detail.value]
@@ -3379,5 +3438,5 @@ export function campus(scene: T.Scene, editable = false) {
     detail.value = level
     // Grove LOD follows the camera in animate().
   }
-  return { blocks, seats, animate, illuminate, quality, pavement }
+  return { blocks, seats, animate, illuminate, quality, pavement, solidCells, audioTrees:roots }
 }

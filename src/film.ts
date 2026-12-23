@@ -1,3 +1,4 @@
+import type {SolidCells} from './solid-cells.ts'
 import * as T from 'three'
 import type { wetPavement } from './reflections.ts'
 
@@ -8,6 +9,7 @@ export function film(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
   pavement: ReturnType<typeof wetPavement>,
+  cells?:SolidCells,
 ) {
   const supported = renderer.extensions.has('EXT_color_buffer_float')
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2))
@@ -154,22 +156,27 @@ export function film(
       }`,
   })
   let enabled = false
+  let coldFrames=0,wantedWidth=1,wantedHeight=1
+  function targets(active:boolean){const w=active?wantedWidth:1,h=active?wantedHeight:1;if(hdr.width===w&&hdr.height===h)return;hdr.setSize(w,h);ping.setSize(Math.ceil(w/4),Math.ceil(h/4));pong.setSize(ping.width,ping.height)}
   function resize(quality: number) {
     const { width, height } = renderer.domElement
-    enabled = supported && quality === 2
-    hdr.setSize(enabled ? width : 1, enabled ? height : 1)
-    ping.setSize(Math.ceil(hdr.width / 4), Math.ceil(hdr.height / 4))
-    pong.setSize(ping.width, ping.height)
-    composite.uniforms.pixel.value.set(1 / width, 1 / height)
+    enabled=supported&&quality===2;wantedWidth=width;wantedHeight=height
+    if(!enabled)targets(false)
+    composite.uniforms.pixel.value.set(1/width,1/height)
+  }
+  function drawCampus(){
+    if(!cells || renderer.shadowMap.enabled&&(renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate))return renderer.render(scene,camera)
+    cells.begin(camera);try{return renderer.render(scene,camera)}finally{cells.end()}
   }
   function render(cinematic = true) {
     // Exploration is one scene pass, even with the Film preset selected.
     // Full HDR, depth effects and reflections are kept for photos and tours.
     const effects = enabled && cinematic
     pavement.update(renderer, scene, camera, effects)
-    if (!effects) return renderer.render(scene, camera)
+    if (!effects){if(++coldFrames===90)targets(false);return drawCampus()}
+    coldFrames=0;targets(true)
     renderer.setRenderTarget(hdr)
-    renderer.render(scene, camera)
+    drawCampus()
     quad.material = blur
     blur.uniforms.source.value = hdr.texture
     blur.uniforms.delta.value.set(1 / ping.width, 0)
