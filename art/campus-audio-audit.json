@@ -1,0 +1,73 @@
+{
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36",
+  "conditions": "Two actual production Footsteps.play() paths, .55 master, identical fixed-time, unnormalized, 4 surfaces/21 contacts, no ambience in A/B, headless desktop audio subsystem + independent live gesture/loop/near/far/mute/suspend test; not microphone or hardware-speaker test.",
+  "gameplay": {
+    "loops": [
+      {
+        "loop": true,
+        "rate": 16000,
+        "dur": 21.71
+      },
+      {
+        "loop": true,
+        "rate": 16000,
+        "dur": 15.83
+      }
+    ],
+    "own": 1,
+    "outOfRange": 0,
+    "companion": 1,
+    "muted": 0,
+    "state": "suspended"
+  },
+  "decoder": [
+    {
+      "file": "campus-air.wav",
+      "frames": 347360,
+      "rate": 16000,
+      "maxAbsolutePcm16Difference": 0,
+      "nonIdenticalSamples": 0
+    },
+    {
+      "file": "campus-leaves.wav",
+      "frames": 253280,
+      "rate": 16000,
+      "maxAbsolutePcm16Difference": 0,
+      "nonIdenticalSamples": 0
+    }
+  ],
+  "renders": [
+    {
+      "label": "v1.20.1",
+      "n": 21,
+      "rate": 24000,
+      "channels": 2,
+      "seconds": 12,
+      "surfaces": [
+        "石板路",
+        "跑道",
+        "柏油路",
+        "草地"
+      ],
+      "peakDb": -16.312359311825784,
+      "rmsDb": -42.631494943401556,
+      "median10pctMs": 20.333333333333332
+    },
+    {
+      "label": "rebuilt",
+      "n": 21,
+      "rate": 24000,
+      "channels": 2,
+      "seconds": 12,
+      "surfaces": [
+        "石板路",
+        "跑道",
+        "柏油路",
+        "草地"
+      ],
+      "peakDb": -18.799106134187046,
+      "rmsDb": -48.188302021824974,
+      "median10pctMs": 9.75
+    }
+  ]
+}
