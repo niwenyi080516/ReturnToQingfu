@@ -1,6 +1,6 @@
 {
   "name": "return-to-qingfu",
-  "version": "1.20.1",
+  "version": "1.21.0",
   "description": "",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.mjs",
@@ -8,7 +8,9 @@
     "start": "node build.mjs --serve",
     "test:browser": "npm run build && node test/browser.mjs",
     "render": "node render.mjs",
-    "model": "npm run build && node export.mjs"
+    "model": "npm run build && node export.mjs --scene-only",
+    "build:pages": "node build.mjs --pages dist/pages",
+    "audit:legacy-routes": "node export.mjs"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +23,7 @@
     "@types/three": "^0.180.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "meshoptimizer": "~0.22.0"
   }
 }

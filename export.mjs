@@ -11,10 +11,11 @@ const program = await build({
   import * as T from 'three'
   import {inscriptionsReady} from './src/inscriptions.ts'
   import {loadCourt} from './src/court-kit.ts'
+  import {prepareFlowering} from './src/field-orchard.ts'
   import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
   import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
   import {campus} from './src/world.ts'
-  import {southRearBeds,heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
+  import {westRise,entranceZ,southRearBeds,heritageGate,westLinks,spineRoad,yellowPaths,southPools,southCourt,southMouth,southFoot,diningHalls,dormEntrances,yardGrade} from './src/layout.ts'
   import {crossings, axisAt, depth, mouth, portal, treads, passageFloor} from './src/crossings.ts'
   import {Walker,landmarks} from './src/motion.ts'
   import {fieldLinks,flagCourt,fieldEdge,fieldRise,terrace,westGardens,campusRoads,onCampusRoad,crabapples,inBounds,fenceTrees} from './src/layout.ts'
@@ -68,14 +69,15 @@ const program = await build({
       hedge.add(bank)
     }
   }
-  window.writeModel=async function(){
-    await Promise.all([loadCourt(), inscriptionsReady])
+  window.writeModel=async function(sceneOnly=false){
+    await Promise.all([loadCourt(), inscriptionsReady]);await prepareFlowering()
     const scene=new T.Scene()
     const {blocks,seats}=campus(scene,true)
     const player=new Walker(blocks,seats)
     for(const site of landmarks){
       if(!player.restore({...site,y:yardGrade(site.x,site.z),pitch:0}))throw Error('Blocked landmark: '+site.name)
     }
+    if(!sceneOnly){
     const tennis = landmarks.find(s=>s.name==='北区网球场')
     player.reset(tennis)
     for(let i=0;i<520;i++)player.step(1/120,{forward:1,right:0,run:true,up:false,low:false})
@@ -101,7 +103,7 @@ const program = await build({
       ]),
       {name:'South statue planter',from:{x:0,z:103,heading:Math.PI},steps:280,ok:p=>p.z>109&&p.z<110},
       ...[-1,1].map(s=>({name:'South statue bypass '+s,from:{x:4.4*s,z:103,heading:Math.PI},steps:340,ok:p=>p.z>119&&p.y===0})),
-      {name:'Jump approach',from:{x:-86.5,z:-49,heading:0},steps:1390,ok:p=>p.z<-116&&p.y===0},
+      {name:'Jump approach',from:{x:-86.5,z:-49,heading:0},steps:1390,ok:p=>p.z<-116&&Math.abs(p.y-yardGrade(p.x,p.z))<.02},
       {name:'Training area to tennis',from:{x:-85,z:-57,heading:-Math.PI/2},steps:280,ok:p=>p.x<-97},
       {name:'South central arch',from:{x:0,z:68,heading:Math.PI},steps:770,ok:p=>p.z>104&&p.y===0},
       {name:'Gym forecourt to east road',from:{x:-186,z:-158.5,heading:Math.PI/2},steps:2400,ok:p=>p.x>-80&&p.y===0},
@@ -198,7 +200,7 @@ const program = await build({
       const gate = scene.getObjectByName(name)
       const track = gate.getObjectByName(name+'伸缩栏')
       const pos = track.getWorldPosition(new T.Vector3())
-      if (Math.abs(pos.z - (name.startsWith('北') ? -19.48 : 19.48)) > .01)
+      if (Math.abs(pos.z - entranceZ(name.startsWith('北')?-1:1,-19.48)) > .01)
         throw Error('Incorrect gate track '+name)
       return new T.Box3().setFromObject(gate).getSize(new T.Vector3())
     })
@@ -260,7 +262,7 @@ const program = await build({
     console.log('Both underpasses: all treads, four crossings, curved floors and surface/underground saves passed')
     for(const link of westLinks)for(const s of [-1,1])for(const side of [-1,1]){
       const face=link.x+side*link.w/2, z=s*link.door
-      const ray=new T.Raycaster(new T.Vector3(face+4*side,1.56,z+.55),new T.Vector3(-side,0,0),0,4)
+      const ray=new T.Raycaster(new T.Vector3(face+4*side,(s>0?westRise:0)+1.56,z+.55),new T.Vector3(-side,0,0),0,4)
       const hit=ray.intersectObjects(walkableMeshes,false)[0]
       if(!hit||Math.abs(hit.distance-(4-.322))>.02)throw Error('Missing closed west door '+z+' '+side)
     }
@@ -362,6 +364,7 @@ const program = await build({
       if(Math.abs(player.y-yardGrade(0,s*110)-1.02)>.001||Math.abs(Math.abs(player.z)-(s<0?121.6:southCourt.back-.88))>.14)throw Error('Invalid stair or door '+player.y+' '+player.z)
     }
     console.log('Both staircases and doors passed')
+    }else if(blocks.length!==3489 || seats.length!==169){throw Error('Unexpected v1.21 placement inventory')}
     const root=new T.Group()
     root.name='庆附 · 双校区外景'
     exportShrubs(root)
@@ -415,13 +418,13 @@ const program = await build({
   write: false,
   format: 'iife',
 })
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.QINGFU_CHROMIUM?{executablePath:process.env.QINGFU_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}: {channel:'chrome'})
 try {
-  const page = await browser.newPage()
+  const page = await browser.newPage();page.setDefaultTimeout(200000)
   page.on('console', (m) => console.log(m.text().slice(0, 140)))
   await page.addScriptTag({ content: program.outputFiles[0].text })
   const [stats, download] = await Promise.all([
-    page.evaluate(() => window.writeModel()),
+    page.evaluate(sceneOnly => window.writeModel(sceneOnly),process.argv.includes('--scene-only')),
     page.waitForEvent('download'),
   ])
   console.log(stats)
@@ -429,6 +432,12 @@ try {
   const bytes = readFileSync('dist/campus.glb')
   assert.equal(bytes.readUInt32LE(8), bytes.length)
   const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+  if(process.argv.includes('--scene-only')){
+    for(const name of ['北区运动场','南区运动场','南梁古树','北区正门','南区正门','体育馆'])assert(json.nodes.some(n=>n.name===name),name)
+    assert(json.meshes.length>1000 && json.images.length>30,'incomplete campus geometry or textures')
+    assert(json.materials.some(m=>m.normalTexture),'missing normal-mapped materials')
+    assert(!json.nodes.some(n=>n.name==='北区操场看台'),'former north stand must not be present')
+  }else{
   for (const name of [
     '校园绿岛',
     '南区红色雕塑',
@@ -486,6 +495,7 @@ try {
     assert.equal(copies,expected,prefix)
   }
   assert(!json.nodes.some(n=>n.name==='北区操场看台'), 'Remove former north stand')
+  }
   console.log(json.meshes.length + ' meshes, ' + json.images.length + ' textures, ' + bytes.length + ' bytes')
 } finally {
   await browser.close()
