@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {frameSummary} from '../src/local-benchmark.ts'
+test('machine benchmark divides real rendered frames by their wall-clock time and reports long tails',()=>{assert.equal(frameSummary([]),null);const s=frameSummary([0,NaN,...Array(95).fill(10),...Array(5).fill(50)]);assert.equal(s.frames,100);assert.equal(s.meanFPS,1000*100/1200);assert.equal(s.p95Ms,10);assert.equal(s.p99Ms,50);assert.equal(s.framesOver33ms,5)})

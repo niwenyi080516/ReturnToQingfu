@@ -32,7 +32,7 @@ try {
       const from=Math.max(0,Math.floor(off*b.sampleRate)),to=Math.min(a.length,Math.ceil((off+len)*b.sampleRate))
       for(let i=from;i<to;i+=3){const v=a[i];rms+=v*v;peak=Math.max(peak,Math.abs(v));hash=Math.imul(hash^(Math.round(v*32767)&65535),16777619);count++}
     }
-    trace.buffers.push({sim:window.audioClock,state:this.context.state,rms:Math.sqrt(rms/Math.max(count,1)),peak,hash,bytes:count*3*4,rate:this.playbackRate.value,offset:off,duration:len,sampleRate:b?.sampleRate})
+    trace.buffers.push({loop:this.loop,sim:window.audioClock,state:this.context.state,rms:Math.sqrt(rms/Math.max(count,1)),peak,hash,bytes:count*3*4,rate:this.playbackRate.value,offset:off,duration:len,sampleRate:b?.sampleRate})
     return start.apply(this,args)
    }
    const osc=OscillatorNode.prototype.start
@@ -50,7 +50,7 @@ try {
   // Give asynchronous decoding (if used) time to complete before motion.
   await page.waitForTimeout(600)
   console.log(mobile?'phone audio unlocked':'desktop audio unlocked')
-  const trace=()=>page.evaluate(()=>({buffers:window.audioTrace.buffers.slice(),oscillators:window.audioTrace.oscillators,sim:window.audioClock}))
+  const trace=()=>page.evaluate(()=>({buffers:window.audioTrace.buffers.filter(x=>!x.loop),oscillators:window.audioTrace.oscillators,sim:window.audioClock}))
   const count=async()=>(await trace()).buffers.length
   await tick(3);assert.equal(await count(),0,'no startup/standing footfalls')
   let touch
