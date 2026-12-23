@@ -1,0 +1,264 @@
+{
+  "entry": "index.html",
+  "assets": [
+    {
+      "source": "bermuda.webp",
+      "file": "assets/bermuda-c8bb153f5e0b2492c2ec.webp",
+      "bytes": 91794,
+      "sha256": "c8bb153f5e0b2492c2ec8eb2e723ebf81a4f2e102d0f5b5dd4b50b9ccfb45260",
+      "phase": "startup"
+    },
+    {
+      "source": "campus-envelope.glb",
+      "file": "assets/campus-envelope-bb300a28b31379745e39.pglb",
+      "bytes": 195061,
+      "sha256": "bb300a28b31379745e39b809df63bb2ff482716395bca976a7f53d7a37fae819",
+      "phase": "startup"
+    },
+    {
+      "source": "campus-finish.png",
+      "file": "assets/campus-finish-0f472dddc7c5875023e8.png",
+      "bytes": 95251,
+      "sha256": "0f472dddc7c5875023e837fdf48d6f3b73195140470043f41bc9ae36a466bdbf",
+      "phase": "startup"
+    },
+    {
+      "source": "campus-optics.png",
+      "file": "assets/campus-optics-76fa6ed6666fd638a7de.png",
+      "bytes": 123919,
+      "sha256": "76fa6ed6666fd638a7de7f3080727d9f82b67466b2a1f5fb61cd8ebaabb4c2a9",
+      "phase": "startup"
+    },
+    {
+      "source": "canopy.webp",
+      "file": "assets/canopy-e42bf3bf459c7110fa51.webp",
+      "bytes": 311312,
+      "sha256": "e42bf3bf459c7110fa518d126547afbd267741902c893c6cbd08b5f2abbe8c4a",
+      "phase": "startup"
+    },
+    {
+      "source": "envelope-roof-color.png",
+      "file": "assets/envelope-roof-color-b6e998e3865cec09503e.png",
+      "bytes": 8578,
+      "sha256": "b6e998e3865cec09503e9d7722beffd2cd02096beaae7625add7a9fc1a470c73",
+      "phase": "startup"
+    },
+    {
+      "source": "envelope-roof-normal.png",
+      "file": "assets/envelope-roof-normal-9a37f022797214770d80.png",
+      "bytes": 8193,
+      "sha256": "9a37f022797214770d809d208302ce2887708d767b04e0018af1e50ef199c5f6",
+      "phase": "startup"
+    },
+    {
+      "source": "envelope-roof-orm.png",
+      "file": "assets/envelope-roof-orm-6b9b9b9cd5a81e49740b.png",
+      "bytes": 8964,
+      "sha256": "6b9b9b9cd5a81e49740b8431dea49132869c6678ffa8345f1924239f3c6030d6",
+      "phase": "startup"
+    },
+    {
+      "source": "facilities.glb",
+      "file": "assets/facilities-3d459cc89752d2e20dd5.pglb",
+      "bytes": 50876,
+      "sha256": "3d459cc89752d2e20dd5acd9fa2682df098eb30ae7e3b033022081519fb9e8ff",
+      "phase": "startup"
+    },
+    {
+      "source": "field-botany.glb",
+      "file": "assets/field-botany-9f3cda5b0084ad3e0460.pglb",
+      "bytes": 278505,
+      "sha256": "9f3cda5b0084ad3e046058f39684f36c345b2171fc2485fbc7366a76aaccf5e9",
+      "phase": "startup"
+    },
+    {
+      "source": "field-crown-atlas.webp",
+      "file": "assets/field-crown-atlas-c1198426f20258c8a66b.webp",
+      "bytes": 334378,
+      "sha256": "c1198426f20258c8a66be8ca0c87c6d6f5e5310960dcf4fda8090a5a344a2469",
+      "phase": "startup"
+    },
+    {
+      "source": "field-crown-carriers.glb",
+      "file": "assets/field-crown-carriers-64d09abce96cc964a5a1.pglb",
+      "bytes": 2280,
+      "sha256": "64d09abce96cc964a5a17a52fc46bf9d045e96c8406885477c7298e222a6abb5",
+      "phase": "startup"
+    },
+    {
+      "source": "field-crown-native.glb",
+      "file": "assets/field-crown-native-bec602fcef51ae59c6ab.pglb",
+      "bytes": 527128,
+      "sha256": "bec602fcef51ae59c6ab7c94a14427cf6da845f1b8998378591ef0d86a3577df",
+      "phase": "startup"
+    },
+    {
+      "source": "field-orchard-close.glb",
+      "file": "assets/field-orchard-close-c036c19fce3c9ff6173f.pglb",
+      "bytes": 1094960,
+      "sha256": "c036c19fce3c9ff6173f29f655c78511e0db5ba8d8e1e70f60bb012ea6bc9bba",
+      "phase": "startup"
+    },
+    {
+      "source": "field-orchard-far.glb",
+      "file": "assets/field-orchard-far-0bd19169952c2d1d4af3.pglb",
+      "bytes": 265272,
+      "sha256": "0bd19169952c2d1d4af3f35d80c7f95b96afd7303c82003328ee4c3fb13ec7a4",
+      "phase": "startup"
+    },
+    {
+      "source": "gate.webp",
+      "file": "assets/gate-037b03b996577bc2b4c5.webp",
+      "bytes": 30362,
+      "sha256": "037b03b996577bc2b4c5aa0bb5c2f57915f0d24a4e83a3d2b666453a323751be",
+      "phase": "startup"
+    },
+    {
+      "source": "kerb-distance.glb",
+      "file": "assets/kerb-distance-fb89a70e915a05f77bc9.pglb",
+      "bytes": 738,
+      "sha256": "fb89a70e915a05f77bc90cf6bb3d997466b07ca4d9a4507102f21f008a860ea4",
+      "phase": "startup"
+    },
+    {
+      "source": "leaf-spray.png",
+      "file": "assets/leaf-spray-947b5e0ae497b8d86640.png",
+      "bytes": 122215,
+      "sha256": "947b5e0ae497b8d86640be497b076e8653762aa0c9b424df314cbab819074a76",
+      "phase": "startup"
+    },
+    {
+      "source": "north.glb",
+      "file": "assets/north-9127246c25ebbd154031.pglb",
+      "bytes": 1033901,
+      "sha256": "9127246c25ebbd1540314475d2c52659bcf7cc80af660c4bb84f459948cf13cf",
+      "phase": "startup"
+    },
+    {
+      "source": "physical-surfaces.png",
+      "file": "assets/physical-surfaces-69040f04ef5acd68bab8.png",
+      "bytes": 614380,
+      "sha256": "69040f04ef5acd68bab8485d9817e78e73332832a8cfa9eeae457aa97229b260",
+      "phase": "startup"
+    },
+    {
+      "source": "pine-base.glb",
+      "file": "assets/pine-base-37360196e03aff9d6c01.pglb",
+      "bytes": 644262,
+      "sha256": "37360196e03aff9d6c01541e1aee205f8b33cc634d058c8c3b126c3ea42a53a3",
+      "phase": "startup"
+    },
+    {
+      "source": "pine-near.glb",
+      "file": "assets/pine-near-7262cb34721f93d5efeb.pglb",
+      "bytes": 1449492,
+      "sha256": "7262cb34721f93d5efeb926ca40508823f231bce187a6356ab7e938ac5da90c3",
+      "phase": "near-pine"
+    },
+    {
+      "source": "planting.glb",
+      "file": "assets/planting-bdda5727549741888487.pglb",
+      "bytes": 58317,
+      "sha256": "bdda57275497418884872241452919121b2ea3763b2fde108c180ec851a11a63",
+      "phase": "startup"
+    },
+    {
+      "source": "privet.webp",
+      "file": "assets/privet-3c5b196eb24fb6765b56.webp",
+      "bytes": 73766,
+      "sha256": "3c5b196eb24fb6765b560e424b91ae411d172963fd20cc5bf4dd3bce5d29f5e5",
+      "phase": "startup"
+    },
+    {
+      "source": "room-plates.png",
+      "file": "assets/room-plates-aaf4a130897ab750d31f.png",
+      "bytes": 11736,
+      "sha256": "aaf4a130897ab750d31f68a2f8327a5e3f86e0e5f078c881641078ec10f633fd",
+      "phase": "startup"
+    },
+    {
+      "source": "site-detail.glb",
+      "file": "assets/site-detail-a40241e7f97f0c871f07.pglb",
+      "bytes": 18766,
+      "sha256": "a40241e7f97f0c871f078df22a58405665230d5f6eed2d576448ce81e364fabb",
+      "phase": "startup"
+    },
+    {
+      "source": "sky-transport.png",
+      "file": "assets/sky-transport-91ef96011b6c8b3845f9.png",
+      "bytes": 186948,
+      "sha256": "91ef96011b6c8b3845f91622116a188d819cd38199b5a6c19f6d50173a0104ff",
+      "phase": "startup"
+    },
+    {
+      "source": "solar-depth.png",
+      "file": "assets/solar-depth-d72a5641a056e94132d3.png",
+      "bytes": 278704,
+      "sha256": "d72a5641a056e94132d3bbf27b7978c21534d797a7d389ec90b1b8fbebc14cf3",
+      "phase": "startup"
+    },
+    {
+      "source": "stone.webp",
+      "file": "assets/stone-ec197c7669a877a73749.webp",
+      "bytes": 83328,
+      "sha256": "ec197c7669a877a73749e83c28993bcdd342b4a9ad5e641f5e009103bfaffbac",
+      "phase": "startup"
+    },
+    {
+      "source": "street.glb",
+      "file": "assets/street-25d47590193b83520033.pglb",
+      "bytes": 352227,
+      "sha256": "25d47590193b8352003346a163eab5e1d5c8d9d33bf89792525435486667b2e4",
+      "phase": "startup"
+    },
+    {
+      "source": "students.glb",
+      "file": "assets/students-3bdec1580adaf25ac6f8.pglb",
+      "bytes": 2411427,
+      "sha256": "3bdec1580adaf25ac6f8918c7abc89ee925c673c2087e6139ce06b6f9544f377",
+      "phase": "startup"
+    },
+    {
+      "source": "sward.webp",
+      "file": "assets/sward-e78a8329948f7b37ef0e.webp",
+      "bytes": 279388,
+      "sha256": "e78a8329948f7b37ef0eb5a1c71750cdc56517ec6434b79141244b33244f82bb",
+      "phase": "startup"
+    },
+    {
+      "source": "understory.glb",
+      "file": "assets/understory-877f4054447df00d57a1.pglb",
+      "bytes": 159444,
+      "sha256": "877f4054447df00d57a19ff0ab079e10bf46b6f15483a8c4d87dcc620e363159",
+      "phase": "startup"
+    },
+    {
+      "source": "venus.glb",
+      "file": "assets/venus-fcc52c9b1dee3ad1544c.pglb",
+      "bytes": 1058088,
+      "sha256": "fcc52c9b1dee3ad1544c1502ecbbe51bdf65d034ef54f7894387771f1925f427",
+      "phase": "startup"
+    },
+    {
+      "source": "wang.glb",
+      "file": "assets/wang-c8272a0a013f37a5865c.pglb",
+      "bytes": 1141350,
+      "sha256": "c8272a0a013f37a5865c3d67c8afe016385e513001a0d9ef36832b179894a0b6",
+      "phase": "startup"
+    },
+    {
+      "source": "weather-slab.png",
+      "file": "assets/weather-slab-687f057956e497a3828d.png",
+      "bytes": 249175,
+      "sha256": "687f057956e497a3828d88417ecac2933d0c4fbd6ea9919fcab7ee61770035df",
+      "phase": "startup"
+    },
+    {
+      "source": "willow.webp",
+      "file": "assets/willow-5e05843d067ef5d196e2.webp",
+      "bytes": 99602,
+      "sha256": "5e05843d067ef5d196e2385841d5a34f09f5f2cd549c3139ab45301e7fe0d4b7",
+      "phase": "startup"
+    }
+  ]
+}
