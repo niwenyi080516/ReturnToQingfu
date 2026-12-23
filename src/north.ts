@@ -1,3 +1,4 @@
+import {sectionAt,envelopePiece,insetBacking} from './envelope-kit.ts'
 import * as T from 'three'
 import { courtTrees, pools, southPools, southTrees, statue, type Footprint, northPassage, yellowPaths, southPassage, southCourt, southMouth, southFoot, mainGate } from './layout.ts'
 import type { PlaceKit } from './court-kit.ts'
@@ -151,8 +152,10 @@ export function northCampus({
       panel(steel, 0.334, 1.2, leaf * 0.042, 0.074, 2.32, 0.065)
       panel('#a8b4bd', 0.335, 0.184, center, 0.048, 0.142, 1.28)
       panel('#b8c4bf', 0.329, 1.36, center, 0.012, 0.051, 1.216)
-      panel(rail, 0.454, 1.124, leaf * 0.146, 0.042, 0.76, 0.046)
-      for (const y of [0.794, 1.454]) panel(rail, 0.397, y, leaf * 0.146, 0.129, 0.033, 0.035)
+      if(!sectionAt(part,'DoorPullReturn',x+dx*.454-dz*leaf*.146,grade+1.124,z+dz*.454+dx*leaf*.146,Math.atan2(dx,dz))){
+        panel(rail, .454, 1.124, leaf*.146,.042,.76,.046)
+        for (const y of [.794,1.454]) panel(rail,.397,y,leaf*.146,.129,.033,.035)
+      }
     }
 
     block(
@@ -171,11 +174,13 @@ export function northCampus({
     const tower = floors === 5,
       h = floors * 3.84 + 0.72
     const passage = z === northPassage.z ? northPassage : undefined
+    const setback=envelopePiece('CastSpandrel')?(tower?.15:.205):0
     const clearance = 3.84
     const top = h + (tower ? 3.55 : 2)
     const solid = (cx: number, width: number, height: number) => {
       block(cx, z, width + 0.48, d + 0.48, height === h ? top : height)
-      box('#99918a', cx, height / 2, z, width, height, d)
+      const b=insetBacking(cx,width,x,w,d,setback)
+      box('#99918a',b.x,height/2,z,b.w,height,b.d)
       box(stone, cx, 0.52, z, width + 0.6, 1.04, d + 0.6)
     }
     if (!passage) solid(x, w, h)
@@ -184,7 +189,7 @@ export function northCampus({
       // side of the opening reach the ground, including their plinths.
       const { inner, outer } = passage
       block(x, z, w + 0.48, d + 0.48, top, clearance)
-      box('#99918a', x, (h + clearance) / 2, z, w, h - clearance, d)
+      box('#99918a',x,(h+clearance)/2,z,w-2*setback,h-clearance,d-2*setback)
       solid(0, 2 * inner, clearance)
       for (const s of [-1, 1]) {
         const finish = w / 2
@@ -243,13 +248,15 @@ export function northCampus({
           for (let f = open(center) ? 1 : 0; f < floors; f++) {
             const y = base + (2.24 + f * 3.84) * (1 - base / (floors * 3.84))
             const width = pitch - (tower ? 1.15 : 1.19)
-            strip(steel, center, y, 0.047, width, 2.04, 0.112)
-            strip(glass, center, y, 0.112, width - 0.15, 1.91, 0.033)
-            strip(steel, center, y + 0.56, 0.151, width, 0.074, 0.05)
-            strip(steel, center, y - 0.69, 0.151, width, 0.051, 0.05)
+            const faceAngle=end?side*Math.PI/2:side>0?0:Math.PI
+            if(setback) sectionAt(part,'CastSpandrel',px(center,.035),y-1.49,pz(center,.035),faceAngle,pitch-(tower?.76:.92),.73,.86)
+            strip(steel, center, y, 0.047-setback, width, 2.04, 0.112)
+            strip(glass, center, y, 0.112-setback, width - 0.15, 1.91, 0.033)
+            strip(steel, center, y + 0.56, 0.151-setback, width, 0.074, 0.05)
+            strip(steel, center, y - 0.69, 0.151-setback, width, 0.051, 0.05)
             if (!tower)
               for (const mullion of [-0.28, 0, 0.28])
-                strip(steel, center + mullion * width, y, 0.149, mullion === 0 ? 0.12 : 0.052, 2, 0.056)
+                strip(steel, center + mullion * width, y, 0.149-setback, mullion === 0 ? 0.12 : 0.052, 2, 0.056)
             const inside = z < 0 && (tower || (end ? side * x < 0 : side * (z + 105) < 0))
             const angle = end ? side * Math.PI / 2 : side > 0 ? 0 : Math.PI
             if (!inside || !place('Bay', px(center, 0), y, pz(center, 0), angle, width / 3)) {

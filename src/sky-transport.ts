@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { actorShadowGLSL,sunActors } from './actor-sun.ts'
 import { slabGLSL,slabUniforms,weather } from './outdoor-light.ts'
-import atlasURL from '../assets/sky-transport.png'
+import { preparePaneOptics } from './pane-optics.ts'
+import { fetchTransport, sunBasis, sunFrame, sunDepthGLSL } from './solar-depth.ts'
 
 // A single linear-data atlas: hemispherical sky access + 5 directional visibilities,
 // RGBA = receiver heights of .38, 3.3, 10.5 and 24 m. Baked in Blender from the
@@ -9,11 +10,7 @@ import atlasURL from '../assets/sky-transport.png'
 let atlas:T.Texture|undefined
 let pending:Promise<void>|undefined
 export function prepareSkyTransport() {
-  return pending??=new T.TextureLoader().loadAsync(atlasURL).then(t=>{
-    t.name='Campus daylight transport · metres';t.flipY=false;t.premultiplyAlpha=false
-    t.colorSpace=T.NoColorSpace;t.generateMipmaps=false
-    t.minFilter=t.magFilter=T.LinearFilter;atlas=t
-  })
+  return pending??=Promise.all([fetchTransport().then(t=>{t.flipY=false;atlas=t}),preparePaneOptics().catch(()=>{})]).then(()=>{})
 }
 const vert=`
   vec4 transportReceiver=vec4(transformed,1.);
@@ -26,6 +23,8 @@ const vert=`
   vTransportWorld=(modelMatrix*transportReceiver).xyz;
 `
 const sample=`
+  #define QF_METRIC_SUN
+
   ${slabGLSL}
   #ifdef ACTOR_RECEIVER
   ${actorShadowGLSL}
@@ -44,7 +43,8 @@ const sample=`
     vec2 uv=clamp((pos.xz+vec2(326.,288.))/576.,vec2(.5/256.),vec2(1.-.5/256.));
     vec4 values=texture2D(campusTransportAtlas,vec2(uv.x,(band+uv.y)/6.));
     return transportHeight(values,pos.y);
-  }`
+  }
+  ${sunDepthGLSL}`
 const shade=`
   #include <aomap_fragment>
   // Move the sample just off outward-facing walls to avoid sampling behind
@@ -76,10 +76,8 @@ const shade=`
     farMix=projectedSun.z<0.||projectedSun.z>1. ? 1. : smoothstep(.92,1.,border);
   #endif
   if(farMix>.001){
-    float sunAccess=campusAccess(recv,1.+transportLook);
-    // Porous crowns already transmit light in the bake; residual direct
-    // allowance softens coarse horizon silhouettes, not the near-map shadow.
-    float farSun=mix(1.,mix(.18,1.,sunAccess),farMix);
+    float accessSolar=solarTransmittance(metricSolar>.5?vTransportWorld+exteriorN*.035:recv,exteriorN);
+    float farSun=mix(1.,accessSolar,farMix);
     reflectedLight.directDiffuse*=farSun;
     reflectedLight.directSpecular*=farSun;
   }
@@ -88,7 +86,7 @@ export function sceneTransport(scene:T.Scene){
   const look={value:0},seen=new WeakSet<T.Material>()
   let installed=false
   return (index:number)=>{
-    look.value=index
+    look.value=index;sunFrame(index)
     if(installed || !atlas)return
     let count=0
     const people=sunActors(scene)
@@ -110,7 +108,7 @@ export function sceneTransport(scene:T.Scene){
         m.onBeforeCompile=(shader,r)=>{
           old.call(m,shader,r)
           shader.uniforms.campusTransportAtlas={value:atlas};shader.uniforms.transportLook=look
-          Object.assign(shader.uniforms,slabUniforms,{weatherSun:weather.sun})
+          Object.assign(shader.uniforms,sunBasis,slabUniforms,{weatherSun:weather.sun})
           shader.vertexShader='varying vec3 vTransportWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+vert)
           if(receives){shader.uniforms={...shader.uniforms,...people.uniforms}}
           shader.fragmentShader=(receives?'#define ACTOR_RECEIVER\n':'')+sample+'\n'+shader.fragmentShader.replace('#include <aomap_fragment>',shade)
@@ -120,7 +118,7 @@ export function sceneTransport(scene:T.Scene){
         count++
       }
     })
-    scene.userData.daylightTransport={bands:6,levels:4,materials:count}
+    scene.userData.daylightTransport={bands:6,levels:4,solarDepth:sunBasis.metricSolar.value===1,materials:count}
     installed=true
   }
 }

@@ -1,5 +1,8 @@
 import * as T from 'three'
+import {ProbeCache} from './probe-cache.ts'
 import { slabGLSL,slabUniforms,weather } from './outdoor-light.ts'
+import {opticalDay} from './pane-optics.ts'
+import skySH from '../art/sky-irradiance-sh.json'
 import { sceneTransport } from './sky-transport.ts'
 
 // Direction, sky radiance, reflections and shadows come from the same sun.
@@ -73,7 +76,7 @@ const looks = [
 export function daylight(scene: T.Scene) {
   const installTransport=sceneTransport(scene)
   const sun = new T.DirectionalLight()
-  const fill = new T.HemisphereLight()
+  const fill = new T.HemisphereLight(),angularSky=new T.LightProbe()
   const uniforms = {
     ...slabUniforms, cloudEye:weather.eye, cloudReady:weather.ready,
     direction: { value: new T.Vector3() },
@@ -181,16 +184,21 @@ export function daylight(scene: T.Scene) {
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.00018
-  scene.add(sky, sun.target, sun, fill)
+  scene.add(sky, sun.target, sun, fill, angularSky)
   const studio = new T.Scene()
   const probe = sky.clone(false)
   probe.material = sky.material.clone()
   probe.material.defines = { CAMPUS_HORIZON: 1 }
   probe.material.uniforms = uniforms
   studio.add(probe)
-  let environment: T.WebGLRenderTarget | undefined
+  const environments=new ProbeCache<T.WebGLRenderTarget>(2)
+  let owner:T.WebGLRenderer|undefined, pendingReset=false
   let look = looks[1]
   function select(renderer: T.WebGLRenderer, index: number) {
+    if(!owner){owner=renderer
+      renderer.domElement.addEventListener('webglcontextlost',()=>{pendingReset=true;environments.clear();scene.environment=null})
+      renderer.domElement.addEventListener('webglcontextrestored',()=>{if(pendingReset){pendingReset=false;select(renderer,looks.indexOf(look))}})
+    }
     look = looks[index] ?? looks[1]
     installTransport(looks.indexOf(look))
     uniforms.altitude.value = 0
@@ -210,15 +218,23 @@ export function daylight(scene: T.Scene) {
     fill.color.copy(uniforms.haze.value).lerp(uniforms.zenith.value,look.glow>.8?.29:.38).lerp(new T.Color('#c9dfff'),look.glow>.8?.17:.40)
     fill.groundColor.copy(uniforms.earth.value).lerp(sun.color,.13).multiplyScalar(.80)
     fill.intensity = look.ambient * 1.23
+    // The land and sky keep their calibrated exposure; east/west-facing
+    // façades now receive different irradiance from this actual sky. No
+    // screen-space colour adjustment or extra texture/shader pass.
+    angularSky.visible=weather.ready.value>.5
+    fill.visible=!angularSky.visible
+    if(angularSky.visible)angularSky.sh.fromArray(skySH[looks.indexOf(look)])
+    scene.userData.directionalSkylight=angularSky.visible
+    opticalDay(weather.sun.value,sun.color,look.power,uniforms.haze.value,uniforms.zenith.value,fill.color,fill.groundColor,fill.intensity)
     fog.color.set(look.haze)
     renderer.toneMappingExposure = look.exposure
     // Bake just the dome, once per change. Keep the play scene out of the cubemap.
-    const pmrem = new T.PMREMGenerator(renderer)
-    environment?.dispose()
-    environment = pmrem.fromScene(studio, 0, 0.1, sky.geometry.parameters.radius + 1)
+    const environment = environments.get(looks.indexOf(look),()=>{
+      const pmrem = new T.PMREMGenerator(renderer),time=weather.time.value
+      try{weather.time.value=0;return pmrem.fromScene(studio,0,.1,sky.geometry.parameters.radius+1)}finally{weather.time.value=time;pmrem.dispose()}
+    })
     scene.environment = environment.texture
     scene.environmentIntensity = look.env
-    pmrem.dispose()
     renderer.shadowMap.needsUpdate = true
     return look.glow
   }

@@ -1,3 +1,4 @@
+import {fieldBotany} from './field-botany.ts'
 import { eastWing } from './aerial.ts'
 import * as T from 'three'
 import {weather} from './outdoor-light.ts'
@@ -317,10 +318,12 @@ export function shrubLeaves() {
 }
 export function planting(scene: T.Scene, material: T.MeshStandardMaterial, {sets,colors}:ReturnType<typeof shrubLayout>) {
   const geometry=groveGeometry()
-  const variants=understory ? [clippedShrub(),...understory.shrubs,clippedShrub(55)] : [shrubLeaves()]
+  const solidA=fieldBotany('Hedge0'),solidB=fieldBotany('Hedge1')
+  const variants=understory ? [solidA??clippedShrub(),...understory.shrubs,solidB??clippedShrub(55)] : [shrubLeaves()]
   const loose=understory && shrubMaterial(understory.willow,false)
   const clipped=understory && shrubMaterial(understory.privet,true)
-  const materials=understory ? [clipped!,loose!,loose!,clipped!] :
+  const leaves=solidA&&solidB?new T.MeshStandardMaterial({name:'Pruned evergreen interior and folded leaves',vertexColors:true,side:T.DoubleSide,roughness:.94}):clipped
+  const materials=understory ? [leaves!,loose!,loose!,leaves!] :
     [new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91})]
   const baseTint=new T.Color(.13,.26,.13), balance=new T.Color(4.85,3.92,5.63)
   const temp = new T.Object3D(), tint = new T.Color()

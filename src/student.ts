@@ -1,3 +1,5 @@
+import { BrakeSupport } from './brake-support.ts'
+import { StanceGround,supportOffset } from './stance-ground.ts'
 import { sunActors,makeShadowRig } from './actor-sun.ts'
 import { makeFootContact } from './foot-contact.ts'
 import { blinkWeight, TravelBalance,ankle, runWeight, stepScale, jumpPose, airChannel, groundChannel, strideAngle, airPhase, clipAngle, jumpAngle, FootPlant, performanceAngle as perf, performanceChannel as pc } from './gait.ts'
@@ -63,6 +65,18 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
     return { s, thigh, calf, shoe, arm, forearm }
   })
   const bodies: T.SkinnedMesh[] = [], eyes: T.Mesh[] = []
+  function fitCloth() {
+    // Independent knee/elbow drives on the existing armature. The student
+    // face, fingers, crest and skeleton bind matrices are never morphed here.
+    for(const mesh of bodies){
+      const targets=mesh.morphTargetDictionary!,v=mesh.morphTargetInfluences!
+      if(targets.SleeveL===undefined)continue
+      v[targets.SleeveL]=T.MathUtils.smoothstep(limbs[0].forearm.rotation.x,.23,1.48)
+      v[targets.SleeveR]=T.MathUtils.smoothstep(limbs[1].forearm.rotation.x,.23,1.48)
+      v[targets.TrouserL]=T.MathUtils.smoothstep(-limbs[0].calf.rotation.x,.31,1.53)
+      v[targets.TrouserR]=T.MathUtils.smoothstep(-limbs[1].calf.rotation.x,.31,1.53)
+    }
+  }
   function expression(grip: number, blink = 0) {
     // Update both LODs so crossing a camera threshold never resets the pose.
     for (const mesh of bodies) {
@@ -162,12 +176,12 @@ function rig(scene: T.Scene, models: T.Group | undefined, face: 'NiHead' | 'Play
   const shadow = makeFootContact(limbs[0].shoe, limbs[1].shoe)
   scene.add(shadow)
   sunActors(scene).add(makeShadowRig(root,hips,chest,head,limbs))
-  return { root, hips, chest, head, limbs, shadow, expression }
+  return { root, hips, chest, head, limbs, shadow, expression, fitCloth }
 }
 
 
 export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
-  const { root, chest, head, limbs, shadow, expression } = rig(scene, models, portrait)
+  const { root, chest, head, limbs, shadow, expression, fitCloth } = rig(scene, models, portrait)
   const { x, z } = wang
   root.name = wang.name
   root.traverse(part=>{part.castShadow=false})
@@ -214,11 +228,12 @@ export function wangZhinan(scene: T.Scene, models: T.Group, portrait: T.Group) {
       forearm.rotation.x=sample(i+2)*.8
       forearm.rotation.y=sample(i+3)
     }
+    fitCloth()
   }
 }
 
 export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'PlayerHead' = 'PlayerHead') {
-  const { root, hips, chest, head, limbs, shadow, expression } = rig(scene, models, face)
+  const { root, hips, chest, head, limbs, shadow, expression, fitCloth } = rig(scene, models, face)
   // Moving characters use a soft contact shadow; never bake them into the map.
   if (face === 'NiHead') root.traverse(object => { object.castShadow = false })
   let pace = 0,
@@ -232,7 +247,10 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     jumpPhase = 0,
     travel = 0, seated = 0, talkBlend = 0, photoBlend=0, turnStep=0, turnCarry=0, facingReady=false
   const travelBalance=new TravelBalance()
+  let brakeDip=0
+  const brake=new BrakeSupport(),shoes=limbs.map(l=>l.shoe)
   const plants=limbs.map(()=>new FootPlant())
+  const ground=new StanceGround(),soles=limbs.map(()=>({offset:0,pitch:0,bank:0})),axisZ=new T.Vector3(0,0,1)
   const twistOrientation=new T.Quaternion(), calfOrientation=new T.Quaternion(), soleOrientation=new T.Quaternion()
   const axisX=new T.Vector3(1,0,0),axisY=new T.Vector3(0,1,0)
   function pose(p: Walker, t: number, dt: number, footY: number, point: Point = p, floor = p.y, lookAt?: Point, gesture = 0, talking=false, photo=false) {
@@ -288,6 +306,7 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     const legAir = air ? inAir : inAir*Math.exp(-p.landingTime*16)
     const tuck = poseY * inAir
     const impact = sit || p.fly ? 0 : jump.impact
+    brake.update(p.speed,dt,angle,activeMotion&&!air&&seatWeight<.01&&inAir<.15&&!talking&&!photo,shoes)
     root.rotation.y = -angle
     root.position.set(p.seat?.x ?? point.x, p.seat ? yardGrade(p.seat.x, p.seat.z) : footY, p.seat?.z ?? point.z)
     const height = Math.max(0, footY - floor)
@@ -318,15 +337,14 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     const high=T.MathUtils.clamp(1-gesture/1.35,0,1)
     const handBlend=activeMotion&&!air&&gesture>.001?
       T.MathUtils.smoothstep(high,0,.13)*(1-T.MathUtils.smoothstep(high,.84,1)):0
-    const posture=(channel:number,groundValue:number,lowValue:number=perf('CrouchWalk',cycle,channel))=>{
-      let v=T.MathUtils.lerp(perf('Idle',idle,channel),groundValue,pace*(1-seatWeight))
-      v=T.MathUtils.lerp(v,lowValue,low*(1-seatWeight))
-      v=T.MathUtils.lerp(v,perf('Talk',talk,channel),talkBlend*(1-low))
-      v=T.MathUtils.lerp(v,perf('Photo',1,channel),photoBlend)
-      v=T.MathUtils.lerp(v,perf('HighFive',high,channel),handBlend)
-      // The Blender profile includes the forward torso dip during sit-down
-      // and a restrained asymmetric seated pose, sampled as stand-up in reverse.
-      return T.MathUtils.lerp(v,perf('Sit',seated,channel),Math.min(1,seated*4))
+    const gaitW=pace*(1-seatWeight),lowW=low*(1-seatWeight),talkW=talkBlend*(1-low)
+    const posture=(channel:number,groundValue:number)=>{
+      let v=gaitW>=1?groundValue:T.MathUtils.lerp(perf('Idle',idle,channel),groundValue,gaitW)
+      if(lowW>1e-6)v=T.MathUtils.lerp(v,perf('CrouchWalk',cycle,channel),lowW)
+      if(talkW>1e-6)v=T.MathUtils.lerp(v,perf('Talk',talk,channel),talkW)
+      if(photoBlend>1e-6)v=T.MathUtils.lerp(v,perf('Photo',1,channel),photoBlend)
+      if(handBlend>1e-6)v=T.MathUtils.lerp(v,perf('HighFive',high,channel),handBlend)
+      return seated>1e-6?T.MathUtils.lerp(v,perf('Sit',seated,channel),Math.min(1,seated*4)):v
     }
     const grip = .25 + .58*jog*pace + .11*low + .10*impact
     expression(Math.min(1,grip)*(1-handBlend)*(1-.57*talkBlend)*(1-.4*photoBlend)*(1-.65*inAir),
@@ -348,6 +366,33 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
     head.rotation.x+=accelLean*.52+.093*impact
     head.rotation.y = posture(pc.headYaw,strideAngle(cycle,groundChannel.headYaw,jog)) - (!talking&&!photo ? turn*carry*.43:0)
     head.rotation.z = posture(pc.headRoll,strideAngle(cycle,groundChannel.headRoll,jog)) + turn*carry*.65
+    const grounded=activeMotion&&p.grounded&&seatWeight<.01&&inAir<.16
+    let lower=0
+    if(grounded)ground.prepare(p.blocks,point.x,point.z)
+    for(let j=0;j<limbs.length;j++) {
+      const s=limbs[j].s,t=s<0?left:right,o=soles[j]
+      if(!grounded){o.offset=o.pitch=o.bank=0;continue}
+      const lateral=.095*s
+      // Probe the planted sole pivot, not the centre of the capsule which
+      // may already be one tread above or below the trailing heel.
+      const u=ground.sole(point.x+lateral*Math.cos(angle)+t.anchor*Math.sin(angle),
+        point.z+lateral*Math.sin(angle)-t.anchor*Math.cos(angle),p.y,angle)
+      const alpha=1-Math.exp(-40*dt)
+      o.offset+=alpha*(supportOffset(u.height,footY)-o.offset)
+      o.pitch+=alpha*(u.pitch-o.pitch);o.bank+=alpha*(u.bank-o.bank)
+      lower=Math.min(lower,o.offset*(1-weight+weight*t.contact))
+    }
+    hips.position.y+=Math.max(-.25,lower)
+    const braking=limbs.map(({s},j)=>brake.sample(j,root.position,angle,s,(s<0?left:right).pitch+soles[j].pitch,root.position.y+soles[j].offset))
+    let dip=0
+    for(const b of braking)if(b){
+      const horiz=Math.hypot(b.reach+hips.position.z,b.lateral)
+      const maxHip=b.y+Math.sqrt(Math.max(.20,.792**2-horiz**2))
+      dip=Math.max(dip,Math.min(.20,Math.max(0,hips.position.y-maxHip))*b.weight)
+    }
+    brakeDip+=T.MathUtils.clamp(dip-brakeDip,-dt*1.45,dt*1.85)
+    if(!grounded)brakeDip=0
+    hips.position.y-=brakeDip
     for (let index=0;index<limbs.length;index++) {
       const { s, thigh, calf, shoe, arm, forearm }=limbs[index]
       const target = s < 0 ? left : right
@@ -358,16 +403,17 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       const pivotPhase=(turnStep+(index===1?.5:0))%1
       const pivotLift=Math.sin(Math.PI*T.MathUtils.clamp((pivotPhase-.52)/.48,0,1))*turnCarry*.045
       const pivotReach=Math.sin(Math.PI*2*pivotPhase)*turnCarry*.055
-      const baseReach = T.MathUtils.lerp(target.reach,.405,seatWeight) + hips.position.z + pivotReach
-      const desired = Math.max(.03,hips.position.y - T.MathUtils.lerp(target.height,.083,seatWeight) - pivotLift)
-      const lateral = lock.lateral - hips.position.x
+      const b=braking[index],bw=b?.weight??0
+      const baseReach = T.MathUtils.lerp(T.MathUtils.lerp(target.reach,.405,seatWeight) + hips.position.z + pivotReach,(b?.reach??0)+hips.position.z,bw)
+      const desired = Math.max(.03,hips.position.y - T.MathUtils.lerp(T.MathUtils.lerp(target.height+soles[index].offset,.083,seatWeight),b?.y??0,bw) - pivotLift - (b?.lift??0))
+      const lateral = T.MathUtils.lerp(lock.lateral,b?.lateral??0,bw) - hips.position.x
       // Keep the knee flexed as the swing foot passes under the body.
       const maxLength = 0.798 - weight * (0.003 + 0.012 * jog)
       // Do not stretch the leg to chase an unreachable world anchor. Keep
       // at least the authored sagittal range, then allow only feasible pin correction.
       const feasible=Math.sqrt(Math.max(0,maxLength**2-desired**2-lateral**2))
       const limit=Math.max(Math.abs(baseReach),feasible)
-      const reach=T.MathUtils.clamp(baseReach + lock.forward,-limit,limit)
+      const reach=T.MathUtils.clamp(baseReach + lock.forward*(1-bw),-limit,limit)
       const maxDrop = Math.sqrt(Math.max(0, maxLength ** 2 - reach ** 2))
       const roll = Math.atan2(lateral,desired)*(1-legAir)
       const projectedDrop = Math.hypot(desired,lateral)
@@ -394,7 +440,8 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       const footPitch=T.MathUtils.lerp(T.MathUtils.lerp(target.pitch,0,seatWeight),
         (inAir>.0001 ? jumpAngle(jumpPhase,airChannel.foot,bias):0)+airborneHip+airborneKnee, legAir)
       calfOrientation.copy(calf.quaternion)
-      soleOrientation.setFromAxisAngle(axisX,footPitch)
+      soleOrientation.setFromAxisAngle(axisX,footPitch+soles[index].pitch)
+      if(Math.abs(soles[index].bank)>1e-5)soleOrientation.premultiply(twistOrientation.setFromAxisAngle(axisZ,soles[index].bank))
       // Slight toe-out in standing poses gives a more natural base.
       if(weight<.1&&seatWeight<.2)soleOrientation.premultiply(twistOrientation.setFromAxisAngle(axisY,-s*.075*(1-weight/.1)*(1-seatWeight)*(1-inAir)))
       shoe.quaternion.copy(thigh.quaternion).multiply(calfOrientation).invert().multiply(soleOrientation)
@@ -409,6 +456,7 @@ export function student(scene: T.Scene, models?: T.Group, face: 'NiHead' | 'Play
       forearm.rotation.x=(inAir>.0001 ? T.MathUtils.lerp(elbow,jumpAngle(jumpPhase,airChannel.elbow,bias),inAir) : elbow)+.21*impact
       forearm.rotation.y=posture(channel+3,-s*strideAngle(armPhase,groundChannel.pronation,jog))*(1-inAir)
     }
+    fitCloth()
   }
   return { root, pose, shadow }
 }

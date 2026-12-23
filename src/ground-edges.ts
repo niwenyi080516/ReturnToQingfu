@@ -97,14 +97,18 @@ export function groundSurvey() {
   return {add,meadow,has,trace,replaceFlatEdge}
 }
 
-export function mountEdges(scene:T.Scene,edges:Edge[],editable:boolean) {
+let distant:T.BufferGeometry|undefined
+export function registerKerbDistance(root:T.Group){const m=root.getObjectByName('FarKerb');if(m instanceof T.Mesh&&m.geometry.hasAttribute('color')&&m.geometry.index?.count===36)distant=m.geometry}
+export function mountEdges(scene:T.Scene,edges:Edge[],editable:boolean,cellIndex?:{trackInstance(m:T.InstancedMesh,b:T.Box3):void}) {
   const part=plantGeometry('Kerb')
   if(!part)return
   const metrics={north:0,south:0,flush:0,bed:0,walk:0,road:0}
+  const far=editable?undefined:distant, cellSize=far?64:24
+  const lod:{mesh:T.InstancedMesh,box:T.Box3,near:boolean}[]=[]
   const cells=new Map<string,Edge[]>()
   for(const e of edges){
     const x=(e.ax+e.bx)/2,z=(e.az+e.bz)/2
-    const k=Math.floor(x/24)+'_'+Math.floor(z/24)
+    const k=Math.floor(x/cellSize)+'_'+Math.floor(z/cellSize)
     if(!cells.has(k))cells.set(k,[])
     cells.get(k)!.push(e)
     metrics[z<0?'north':'south']++
@@ -129,8 +133,15 @@ export function mountEdges(scene:T.Scene,edges:Edge[],editable:boolean) {
       batch.setColorAt(i,c.setScalar(v))
     })
     batch.computeBoundingSphere()
+    batch.computeBoundingBox()
+    if(batch.boundingBox){const box=batch.boundingBox.clone().expandByScalar(.04);if(far)lod.push({mesh:batch,box,near:true});if(!editable)cellIndex?.trackInstance(batch,box)}
     if(editable)batch.userData.module='ConcreteKerb'
     scene.add(batch)
   }
   scene.userData.groundEdges=metrics
+  const last=new T.Vector3(Infinity,Infinity,Infinity);let prev=-1
+  return (eye:T.Vector3,q:number)=>{if(!far||(q===prev&&last.distanceToSquared(eye)<1))return;last.copy(eye);prev=q
+    const cut=[34,62,95][q]??62
+    for(const l of lod){const near=l.box.distanceToPoint(eye)<cut+(l.near?4:-4);if(l.near!==near){l.mesh.geometry=near?part:far;l.near=near}}
+  }
 }

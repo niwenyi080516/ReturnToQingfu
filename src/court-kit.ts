@@ -1,5 +1,10 @@
+import floweringForms from '../assets/field-orchard-far.glb'
+import {registerFlowering} from './field-orchard.ts'
 import * as T from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import kerbLod from '../assets/kerb-distance.glb'
+import { registerKerbDistance } from './ground-edges.ts'
 import students from '../assets/students.glb'
 import wangAsset from '../assets/wang.glb'
 import venusAsset from '../assets/venus.glb'
@@ -7,9 +12,17 @@ import { venus } from './layout.ts'
 import archive from '../assets/north.glb'
 import streetAsset from '../assets/street.glb'
 import { registerStreetModels } from './street.ts'
+import {loadRoofChannels} from './envelope-roof.ts'
+import envelopeArchive from '../assets/campus-envelope.glb'
+import {registerEnvelope} from './envelope-kit.ts'
 import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
+import fieldBotanyAsset from '../assets/field-botany.glb'
+import canopyLayers from '../assets/field-crown-carriers.glb'
+import canopyPigment from '../assets/field-crown-atlas.webp'
+import {registerCrownLayers} from './field-canopy.ts'
+import {registerFieldBotany} from './field-botany.ts'
 import finishTile from '../assets/campus-finish.png'
 import { installFinishTile, installPhysicalSurfaces, installSward } from './surfaces.ts'
 import swardAsset from '../assets/sward.webp'
@@ -24,7 +37,7 @@ import facilitiesAsset from '../assets/facilities.glb'
 import { registerFacilities } from './facilities.ts'
 import { registerPlanting } from './planting.ts'
 import PineAsset from '../assets/cinematic-pine.glb'
-import { registerPine } from './cinematic-models.ts'
+import { registerPine, deferPineDetail } from './cinematic-models.ts'
 
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 const names = ['Figure', 'Bridge', 'Rock', 'Bay'] as const
@@ -55,11 +68,15 @@ export async function loadStudents() {
   wangPortrait = portrait
 }
 
-export async function decode(archive: Uint8Array<ArrayBuffer>) {
-  const buffer = await new Response(
-    new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip')),
-  ).arrayBuffer()
-  return (await new GLTFLoader().parseAsync(buffer, '')).scene
+export async function decode(archive: Uint8Array<ArrayBuffer>|string) {
+  let stream:ReadableStream<Uint8Array<ArrayBuffer>>
+  if(typeof archive==='string'){
+    const res=await fetch(archive)
+    if(!res.ok||!res.body)throw Error('HTTP '+res.status+' '+archive)
+    stream=res.body
+  }else stream=new Blob([archive]).stream()
+  const buffer=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')).scene
 }
 
 export async function loadCourt() {
@@ -71,11 +88,21 @@ export async function loadCourt() {
       loader.loadAsync(bermuda),loader.loadAsync(canopy)]).then(parts=>registerUnderstory(...parts))
       .catch(error=>console.warn('未加载灌木和草丛',error)),
     new T.TextureLoader().loadAsync(physicalSurfaceAsset).then(installPhysicalSurfaces).catch(error=>console.warn('未加载物理表面样板',error)),
+    decode(kerbLod).then(registerKerbDistance).catch(error=>console.warn('使用近景路沿',error)),
     decode(facilitiesAsset).then(registerFacilities).catch(error=>console.warn('未加载设施模型',error)),
+    loadRoofChannels(loader).catch(error=>console.warn('保留兼容屋面',error)),
+    decode(envelopeArchive).then(registerEnvelope).catch(error=>console.warn('未加载建筑实物截面',error)),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
     new T.TextureLoader().loadAsync(finishTile).then(installFinishTile).catch(error=>console.warn('未加载饰面样板',error)),
+    decode(floweringForms).then(g=>registerFlowering(g,()=>import('../assets/field-orchard-close.glb').then(({default:asset})=>decode(asset)))).catch(error=>console.warn('未加载海棠枝系',error)),
+    Promise.all([decode(canopyLayers),loader.loadAsync(canopyPigment)]).then(([g,t])=>registerCrownLayers(g,t,()=>import('../assets/field-crown-native.glb').then(({default:asset})=>decode(asset)))).catch(error=>console.warn('未加载深度树冠',error)),
+    decode(fieldBotanyAsset).then(registerFieldBotany).catch(error=>console.warn('未加载精细植物',error)),
     decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),
-    decode(PineAsset).then(registerPine).catch(error=>console.warn('未加载针叶树模型',error)),
+    (async()=>{
+      const asset=PineAsset as Uint8Array<ArrayBuffer>|{core:string,close:string}
+      if('core' in asset){registerPine(await decode(asset.core));deferPineDetail(()=>decode(asset.close))}
+      else registerPine(await decode(asset))
+    })().catch(error=>console.warn('未加载针叶树模型',error)),
   ])
   registerStreetModels(street)
   function model(name: string): Piece {

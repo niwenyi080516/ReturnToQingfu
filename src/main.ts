@@ -32,7 +32,9 @@ import {
   statue, venus, training, classmate, wang, schoolmates, schoolmatePhoto,
 } from './layout.ts'
 import * as T from 'three'
-import { campus } from './world.ts'
+import {localBenchmark} from './local-benchmark.ts'
+import { campusInteractive } from './world.ts'
+import { BoomSpring, boomFraction, lensRadius } from './camera-boom.ts'
 import { Walker, armFraction, clamp, landmarks, locationName, surface } from './motion.ts'
 import { models, wangPortrait } from './court-kit.ts'
 import { student, wangZhinan } from './student.ts'
@@ -42,6 +44,7 @@ import { Footsteps } from './audio.ts'
 import { footContact } from './footstep-model.ts'
 import { el, icon, defaults, keyLabel, load, store, toast, touchControls } from './ui.ts'
 
+export async function startGame(){
 const canvas = el('game') as HTMLCanvasElement
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(62, 1, 0.045, 2000)
@@ -61,7 +64,8 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const lighting = daylight(scene)
-const world = campus(scene),
+scene.matrixAutoUpdate=false
+const world = await campusInteractive(scene,phase=>{el('loading').textContent=phase+'…'}),
   hero = student(scene, models),
   ni = student(scene, models, 'NiHead'),
   updateWang = wangZhinan(scene, models, wangPortrait),
@@ -74,16 +78,18 @@ canvas.dataset.blenderPlanting = JSON.stringify(scene.userData.blenderPlanting)
 canvas.dataset.lawnGeometry = JSON.stringify(scene.userData.lawnGeometry)
 canvas.dataset.groundEdges=JSON.stringify(scene.userData.groundEdges)
 canvas.dataset.campusPolish=JSON.stringify({crownCells:scene.userData.crownCells,shrubCells:scene.userData.shrubCells,seasonLeaves:scene.userData.seasonLeaves,cinematicPines:scene.userData.cinematicPines})
-const picture = film(renderer, scene, camera, world.pavement)
+const picture = film(renderer, scene, camera, world.pavement,world.solidCells)
 canvas.dataset.filmHDR=String(picture.supported)
 backdrop(scene)
-const audio = new Footsteps()
+const audio = new Footsteps(world.audioTrees)
 const mobile = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1050)
 document.body.classList.toggle('mobile', mobile)
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const prefs = {
   sensitivity: 100,
   volume: 55,
+  ambience:75,
+  lastVolume:55,
   fov: 62,
   bob: !reduced,
   light: 1,
@@ -157,6 +163,7 @@ let home = true,
   binding = '',
   wasLocked = false,
   pointerReady = 0
+const cameraBoom=new BoomSpring()
 let footY = 0,
   eye = 1.59,
   arm = 3.65,
@@ -190,6 +197,7 @@ function resize() {
 }
 function setVolume() {
   audio.volume = prefs.volume / 100
+  audio.ambience=prefs.ambience/100
   el('sound').innerHTML = icon(audio.volume ? 'sound' : 'mute')
   el('sound').title = audio.volume ? '关闭声音' : '开启声音'
 }
@@ -200,7 +208,7 @@ function fullscreen() {
   else toast('当前浏览器不支持全屏')
 }
 el('sound').onclick = () => {
-  prefs.volume = prefs.volume ? 0 : 55
+  if(prefs.volume){prefs.lastVolume=prefs.volume;prefs.volume=0}else prefs.volume=Math.max(1,Math.min(100,Number(prefs.lastVolume)||55))
   setVolume()
   store('settings', prefs)
   audio.unlock()
@@ -236,6 +244,7 @@ function updateStart() {
   el('start').querySelector('span')!.textContent = saved ? '继续探索' : '进入校园'
 }
 function showHome() {
+  audio.scene('off')
   home = true
   playing = false
   dialog = ''
@@ -285,6 +294,7 @@ function resume() {
     showHints = 11
   }
   audio.unlock()
+  audio.scene('explore')
   menu.hidden = el('home').hidden = el('tools').hidden = true
   dialog = ''
   home = false
@@ -296,6 +306,7 @@ function resume() {
   if (mobile && showHints > 10 && !canChat()) toast('左侧摇杆移动，右侧滑动转向')
 }
 function teleport(i: number) {
+  audio.stopShoes()
   accumulator = 0
   touch.reset()
   if (companion.mode !== 'idle') toast('这段同行已结束，倪文一回校训石旁了。')
@@ -310,6 +321,7 @@ function teleport(i: number) {
   footY = player.y
   eye = 1.59
   arm = zoom
+  cameraBoom.reset()
   renderer.shadowMap.needsUpdate = true
   save()
 }
@@ -441,7 +453,8 @@ function settings() {
   body.innerHTML =
     range('视角灵敏度', 'sensitivity', 25, 200, '%') +
     range('视野角度', 'fov', 48, 90, '°') +
-    range('脚步音量', 'volume', 0, 100, '%') +
+    range('游戏音量', 'volume', 0, 100, '%') +
+    range('风声与树叶声','ambience',0,100,'%') +
     '<label class="row">第一人称走路晃动<input data-pref="bob" type="checkbox" ' +
     (prefs.bob ? 'checked' : '') +
     '></label>' +
@@ -791,6 +804,7 @@ function journal() {
   button('打开校园地图',()=>openMenu('map'))
 }
 function openMenu(name: string) {
+  audio.scene('off')
   if (playing) {
     save()
     resetInput()
@@ -1062,10 +1076,11 @@ window.addEventListener('blur', () => {
   if (playing) openMenu('pause')
 })
 document.addEventListener('visibilitychange', () => {
+  if(document.hidden)audio.sleep()
   if (document.hidden && touring) pauseTour(true)
   if (document.hidden && playing) openMenu('pause')
 })
-window.addEventListener('pagehide', save)
+window.addEventListener('pagehide',()=>{audio.sleep();save()})
 function updateHUD() {
   hud.hidden = hideUI || !playing
   if (hud.hidden) return
@@ -1142,13 +1157,16 @@ function simulate(dt: number) {
     northWestGate.laneCenters.some(x=>Math.abs(player.x-x)<.45)
   if(cardNear&&!westCardNear)toast('校园卡感应成功 · 请通行')
   westCardNear=cardNear
+  const peer=companion.walker,oldPeer=Math.floor(peer.stride/Math.PI),wasGrounded=peer.grounded
   companion.step(player,dt)
   if(companion.separation) {
     companion.takeNotice()
     toast('倪文一：我在原地等你，地图上找金点。')
   }
   const contact=footContact(player,step)
-  if(contact)audio.play(surface(player.x,player.z,player.y),contact,{speed:player.speed,crouching:player.crouch,impact:player.landingForce})
+  if(contact)audio.play(contact,{speed:player.speed,crouching:player.crouch,impact:player.landingForce},player)
+  const peerContact=footContact(peer,oldPeer)
+  if(!player.fly&&peerContact&&(peerContact!=='land'||!wasGrounded))audio.play(peerContact,{speed:peer.speed,crouching:peer.crouch,impact:peer.landingForce},peer,false)
   saveTimer += dt
   if (saveTimer >= 3) {
     saveTimer = 0
@@ -1253,8 +1271,8 @@ function view(dt: number) {
     } else {
       anchor.y -= 0.16
       end.copy(anchor).addScaledVector(forward, -zoom)
-      const limit = zoom * armFraction(anchor, end, blocks)
-      arm = Math.min(limit, T.MathUtils.damp(arm, limit, 10, dt))
+      const limit = zoom * boomFraction(anchor,end,blocks,p.y,lensRadius(camera.fov,camera.aspect))
+      arm = cameraBoom.update(arm,limit,dt)
       camera.position.copy(anchor).addScaledVector(forward, -arm)
       const {x, z} = camera.position
       const floor = passageFloor(x, z, p.y) ?? yardGrade(x, z)
@@ -1277,6 +1295,7 @@ function view(dt: number) {
 }
 let sprintLens=0
 let last = 0, lastHud = -1, projectedFov = NaN, projectedNear = NaN
+const bench=localBenchmark(canvas,()=>({version:document.querySelector('footer span')?.textContent,quality:['低','中','高'][prefs.quality],mode:playing?'walk':touring?'tour':'other'}))
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (!playing && !touring && dialog !== 'talk' && now - last < 1000 / (home && !dialog && !reduced ? 30 : 8)) return
@@ -1300,9 +1319,14 @@ function frame(now: number) {
     projectedFov = NaN
     tourFrame(dt)
   } else view(dt)
+  audio.scene(document.hidden?'off':playing?'explore':dialog==='talk'?'talk':touring&&!paused?'tour':'off')
+  audio.listen(camera.position,camera.quaternion,touring||player.fly?camera.position:player)
   sunActors(scene).update(lighting.sunDir,camera.position,prefs.quality)
   picture.render(!playing)
+  bench?.(performance.now())
   el('loading').hidden = true
 }
 showHome()
 requestAnimationFrame(frame)
+
+}

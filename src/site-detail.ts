@@ -1,3 +1,4 @@
+import {envelopePiece} from './envelope-kit.ts'
 import * as T from 'three'
 import { detailParts, siteDetails, type DetailPart, type DetailSite } from './detail-sites.ts'
 
@@ -37,7 +38,10 @@ export function siteDetail() {
     const m = new T.Matrix4()
     for (const sites of groups.values()) {
       const name = sites[0].part
-      models.get(name)!.forEach((source, part) => {
+      const replace=({RoadDrain:'RoadGrid',CourtDrain:'CourtGrid',TrackDrain:'TrackGrid',GardenCoping:'CopingCourse',Downpipe:''} as const)[name]
+      const detail=replace&&envelopePiece(replace)
+      const pieces=detail?[{geometry:detail.geometry,material:detail.material}]:models.get(name)!
+      pieces.forEach((source, part) => {
         const mesh = new T.InstancedMesh(source.geometry, source.material, sites.length)
         sites.forEach(({x,y,z,angle=0,sx=1,sy=1},i) => {
           m.makeRotationY(angle).scale(new T.Vector3(sx,sy,1)).setPosition(x,y,z)

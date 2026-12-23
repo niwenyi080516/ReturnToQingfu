@@ -9,15 +9,15 @@ export function footContact(p:Feet,priorHalfStride:number):StepContact|undefined
 }
 
 export type Clip={offset:number,length:number}
-export type StepGroups={hard:Clip[],grass:Clip[],land?:Clip[]}
+export type Group='hard'|'grass'|'land'|'grassLand'|'rubber'|'asphalt'|'hardRun'|'grassRun'
+export type StepGroups=Record<Group,Clip[]>
 export type StepMode={speed:number,crouching:boolean,impact:number}
 const clamp=(x:number)=>Math.max(0,Math.min(1,x))
 export function soundProfile(surface:string,contact:StepContact,mode:StepMode,hasLand:boolean){
   const grass=surface==='草地',rubber=surface==='跑道',asphalt=surface==='柏油路'
-  // Grass is a separate field recording. Asphalt and EPDM are close/damped
-  // perspectives of the hard-surface shoe recording, not recordings made here.
-  const group: keyof StepGroups=grass?'grass':(contact==='land'&&hasLand?'land':'hard')
-  const run=clamp((mode.speed-2.75)/3.25)
+  const run=clamp((mode.speed-2.75)/3.25),fast=mode.speed>=4.35&&!mode.crouching
+  const group:Group=contact==='land'?(grass?'grassLand':rubber?'rubber':hasLand?'land':'hard'):
+    grass?(fast?'grassRun':'grass'):rubber?'rubber':asphalt?'asphalt':fast?'hardRun':'hard'
   const strength=contact==='land'?.66+.17*clamp(mode.impact):mode.crouching?.26:
     (.43+.12*clamp(mode.speed/2.75)+.14*run)
   // Footfall mix trim (-6.02 dB); keep the saved volume and material balance intact.

@@ -259,15 +259,15 @@ export class Walker {
 }
 
 // Shorten the third-person camera arm against padded scene obstacles.
-export function armFraction(a: Point, b: Point, blocks: Block[]) {
+export function armFraction(a: Point, b: Point, blocks: Block[], pad=.13) {
   let fraction = 1
-  for (const box of nearbyBlocks(blocks, Math.min(a.x, b.x) - .13, Math.max(a.x, b.x) + .13,
-    Math.min(a.z, b.z) - .13, Math.max(a.z, b.z) + .13)) {
+  for (const box of nearbyBlocks(blocks, Math.min(a.x, b.x) - pad, Math.max(a.x, b.x) + pad,
+    Math.min(a.z, b.z) - pad, Math.max(a.z, b.z) + pad)) {
     let start = 0,
       end = fraction
     for (const k of ['x', 'y', 'z'] as const) {
       const center = k === 'y' ? (box.top + box.bottom) / 2 : box[k]
-      const half = (k === 'y' ? box.top - box.bottom : k === 'x' ? box.w : box.d) / 2 + 0.13
+      const half = (k === 'y' ? box.top - box.bottom : k === 'x' ? box.w : box.d) / 2 + pad
       const delta = b[k] - a[k]
       if (Math.abs(delta) < 1e-7) {
         if (Math.abs(a[k] - center) > half) end = -1

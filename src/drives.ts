@@ -1,3 +1,4 @@
+import {floweringLod} from './field-orchard.ts'
 import type { Bounds } from './ground-edges.ts'
 import * as T from 'three'
 import type { lawnKit } from './lawn.ts'
@@ -205,6 +206,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
     }
     border(-263.25, -231.75, g.bed, true)
   }
+  const bloomLods:((eye:T.Vector3,q:number)=>void)[]=[]
   for (const k of [0, 1, 2]) {
     const trees: T.Matrix4[] = []
     crabapples.forEach(({ x, z }, i) => {
@@ -213,7 +215,8 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
       block(x, z, 0.28, 0.28, 3.4)
       roots.push({ x, y: 0, z })
     })
-    instances(scene, '西府海棠花枝' + (k + 1), crabapple(590 + k * 17), trees)
+    const mature=floweringLod(scene,k,trees,editable);if(mature)bloomLods.push(mature)
+    else instances(scene, '西府海棠花枝' + (k + 1), crabapple(590 + k * 17), trees)
   }
   const rows: T.InstancedMesh[] = []
   function planting(name: string, g: T.BufferGeometry, list: T.Matrix4[]) {
@@ -232,6 +235,7 @@ export function buildDrives({ scene, part, box, block, section, paint, grain, ro
   if(editable)planting('常青黄杨', boxwood(), green)
   flowers.forEach((list, i) => planting('花境宿根花卉' + (i + 1), flowerGeometry(i), list))
   function updatePlanting(eye: T.Vector3, level: number) {
+    for(const lod of bloomLods)lod(eye,level)
     for (const row of rows) row.visible = row.boundingSphere!.distanceToPoint(eye) < [40, 85, 140][level]
   }
   return { granite, updatePlanting,green }
