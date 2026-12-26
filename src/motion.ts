@@ -10,6 +10,7 @@ import { passageFloor } from './crossings.ts'
 const floorAt = (p: Point) => passageFloor(p.x, p.z, p.y) ?? walkGrade(p.x,p.z)
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const radius = 0.29
+const stepHeight = 0.221
 const cellSize = 8
 const cellAt = (v: number) => Math.floor(v / cellSize)
 // Immutable block arrays are shared by the camera and walker. Buckets retain
@@ -107,7 +108,16 @@ export class Walker {
       facing: p.heading,
     })
   }
-  restore(p: Point & { heading: number; pitch: number }) {
+  // The walker's footprint can already touch the next step even when its
+  // centre is still on the lower tread. Use the same limit as horizontal travel.
+  supportHeight(x:number,z:number,base:number) {
+    let height=base
+    for(const b of nearbyBlocks(this.blocks,x-radius,x+radius,z-radius,z+radius)){
+      if(b.top>height && b.top-base<=stepHeight && overlaps(x,z,b)) height=b.top
+    }
+    return height
+  }
+  canRestore(p: Point & { heading: number; pitch: number }) {
     if (
       ![p.x, p.y, p.z, p.heading, p.pitch].every(Number.isFinite) ||
       !inBounds(p.x, p.z) ||
@@ -115,12 +125,17 @@ export class Walker {
       p.y > 4
     )
       return false
-    const under = this.blocks.filter((b) => overlaps(p.x, p.z, b))
+    const under = nearbyBlocks(this.blocks,p.x-radius,p.x+radius,p.z-radius,p.z+radius)
+      .filter((b) => overlaps(p.x, p.z, b))
     if (
       under.some((b) => b.top > p.y + 0.001 && b.bottom < p.y + 1.79) ||
       (p.y > floorAt(p) + 0.001 && !under.some((b) => Math.abs(b.top - p.y) < 0.001))
     )
       return false
+    return true
+  }
+  restore(p: Point & { heading: number; pitch: number }) {
+    if (!this.canRestore(p)) return false
     this.reset()
     this.x = p.x
     this.z = p.z
@@ -206,7 +221,7 @@ export class Walker {
       let stepTop = this.y
       for (const b of blocks) {
         if (b.bottom >= this.y + this.height || b.top <= this.y || !overlaps(this.x, this.z, b)) continue
-        if (this.grounded && b.top - this.y <= 0.221) stepTop = Math.max(stepTop, b.top)
+        if (this.grounded && b.top - this.y <= stepHeight) stepTop = Math.max(stepTop, b.top)
         else {
           this[axis] = old
           stepTop = this.y

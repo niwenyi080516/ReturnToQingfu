@@ -7,13 +7,14 @@ import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const program=await build({stdin:{resolveDir:process.cwd(),contents:`
  import * as T from 'three';import {loadCourt} from './src/court-kit.ts';import {campus} from './src/world.ts';import {inscriptionsReady} from './src/inscriptions.ts'
- import {fields,courts,training,groundLevel,northDeckPieces,northApronTrees,trackRoadAprons} from './src/layout.ts';import {fieldBotany} from './src/field-botany.ts'
+ import {fields,courts,training,groundLevel,northDeckPieces,northApronTrees,trackRoadAprons} from './src/layout.ts';import {plantGeometry} from './src/planting.ts'
  window.readout=Promise.all([loadCourt(),inscriptionsReady]).then(()=>{const scene=new T.Scene(),w=campus(scene);w.quality(2);const parent=scene.getObjectByName('Campus lawn'),stats=scene.userData.lawnGeometry
  const found=new Set,m=new T.Matrix4(),v=new T.Vector3(),e=new T.Vector3(),problems=[],diagnostics={total:0,near:0,tips:0,roots:0,tipEncroach:0}
  const zones=[...northDeckPieces(),...[...trackRoadAprons.filter(p=>p.z>0),...fields,...courts,training].map(p=>({l:p.x-p.w/2,r:p.x+p.w/2,n:p.z-p.d/2,s:p.z+p.d/2}))]
  const contains=(x,z,rect,tol)=>x>=rect.l-tol&&x<=rect.r+tol&&z>=rect.n-tol&&z<=rect.s+tol
  for(let z=-275;z<=265;z+=15)for(let x=-300;x<235;x+=15){w.animate(0,e.set(x,groundLevel(x,z)+1.61,z))
-  for(const o of parent.children){if(!o.visible||!o.isInstancedMesh||found.has(o.name))continue;found.add(o.name);const k=Number(o.name.split('_').at(-1));const neo=fieldBotany('LawnN'+k),mid=fieldBotany('LawnM'+k)
+  for(const o of parent.children){if(!o.visible||!o.isInstancedMesh||found.has(o.name))continue;found.add(o.name);const k=Number(o.name.split('_').at(-1));const neo=plantGeometry('Lawn'+k),mid=plantGeometry('LawnMid'+k)
+   if(o.geometry!==neo&&o.geometry!==mid) throw Error('Unexpected lawn geometry '+o.name)
    if(!neo||!mid)throw Error('Missing live Blender lawn assets '+k)
    for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);const b=m.elements,xx=b[12],yy=b[13],zz=b[14];diagnostics.total++
     const nears=zones.filter(r=>contains(xx,zz,r,.75));if(!nears.length)continue;diagnostics.near++

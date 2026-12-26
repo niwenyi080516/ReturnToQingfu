@@ -187,6 +187,12 @@ export const southPassage = {
 }
 export const southMouth = southPassage.z + southPassage.d / 2
 export const southFoot = southMouth + southPassage.steps * southPassage.tread
+// Actual entry treads, shared by the collision boxes and legacy save recovery.
+export function entranceTreads(edge:number,sign:number) {
+  return Array.from({length:6},(_,i)=>({
+    z:edge-sign*(4.2-.4*i),w:10,d:.4,h:.17*(i+1),
+  }))
+}
 // The gate, front arch and water gardens share one level. Only the side lanes
 // descend in the open. Under the court, a level slab spans the lower ground.
 export const sideGrade = { start: 92, end: southCourt.back, inner: 82, west: 94.5, east: 119 }

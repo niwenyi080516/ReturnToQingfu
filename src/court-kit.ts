@@ -1,5 +1,3 @@
-import floweringForms from '../assets/field-orchard-far.glb'
-import {registerFlowering} from './field-orchard.ts'
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -18,11 +16,6 @@ import {registerEnvelope} from './envelope-kit.ts'
 import detailAsset from '../assets/site-detail.glb'
 import { registerSiteDetail } from './site-detail.ts'
 import plantingAsset from '../assets/planting.glb'
-import fieldBotanyAsset from '../assets/field-botany.glb'
-import canopyLayers from '../assets/field-crown-carriers.glb'
-import canopyPigment from '../assets/field-crown-atlas.webp'
-import {registerCrownLayers} from './field-canopy.ts'
-import {registerFieldBotany} from './field-botany.ts'
 import finishTile from '../assets/campus-finish.png'
 import { installFinishTile, installPhysicalSurfaces, installSward } from './surfaces.ts'
 import swardAsset from '../assets/sward.webp'
@@ -94,9 +87,6 @@ export async function loadCourt() {
     decode(envelopeArchive).then(registerEnvelope).catch(error=>console.warn('未加载建筑实物截面',error)),
     decode(detailAsset).then(registerSiteDetail).catch(error=>console.warn('未加载场地细节',error)),
     new T.TextureLoader().loadAsync(finishTile).then(installFinishTile).catch(error=>console.warn('未加载饰面样板',error)),
-    decode(floweringForms).then(g=>registerFlowering(g,()=>import('../assets/field-orchard-close.glb').then(({default:asset})=>decode(asset)))).catch(error=>console.warn('未加载海棠枝系',error)),
-    Promise.all([decode(canopyLayers),loader.loadAsync(canopyPigment)]).then(([g,t])=>registerCrownLayers(g,t,()=>import('../assets/field-crown-native.glb').then(({default:asset})=>decode(asset)))).catch(error=>console.warn('未加载深度树冠',error)),
-    decode(fieldBotanyAsset).then(registerFieldBotany).catch(error=>console.warn('未加载精细植物',error)),
     decode(plantingAsset).then(registerPlanting).catch(error=>console.warn('未加载植被细节',error)),
     (async()=>{
       const asset=PineAsset as Uint8Array<ArrayBuffer>|{core:string,close:string}

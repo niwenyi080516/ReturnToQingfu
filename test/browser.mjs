@@ -18,7 +18,7 @@ async function launch(mobile) {
     hasTouch: mobile,
     isMobile: mobile,
   })
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(Number(process.env.QINGFU_ACTION_TIMEOUT || 18000))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().includes('题字贴图加载失败')) errors.push(m.text())
@@ -217,12 +217,15 @@ try {
     [-45, -187, 0, -45, 0, -198.5],
     [-64, -19, 0, -64, 0, -(mouth+2.4)],
     [43.3, 19, 0, 43.3, 0, mouth+2.4],
+    [43.3, -19, 0, 43.3, 0, -(mouth+2.4)],
+    [-64, 19, 0, -64, 0, mouth+2.4],
     [-62.81, 0, -3.84, -62.81, -3.84],
     [42.11, 0, -3.84, 42.11, -3.84],
     [79, 104, 0, 79, yardGrade(79,104)],
     [33.25, 123, southCourt.height, 33.25, 0],
     [33.25, 157, 0, 33.25, -southCourt.height],
-    [-225, 82, 0, -217.5, 0],
+    [-225, 82, 0, -217.5, yardGrade(-217.5,82)],
+    [-225, -82, 0, -217.5, yardGrade(-217.5,-82)],
     [32, 77, 0, 32, 0, 65.8],
     [-151, -112, 0,  -151, yardGrade(-151,-112)],
     [-241, -18.3, 0, -241, yardGrade(-241,-18.3)],
@@ -256,7 +259,7 @@ try {
   await m.getByRole('button', { name: '关闭', exact: true }).tap()
   await m.tap('#tour')
   await m.tap('#next')
-  await m.getByText('守正出新', { exact: false }).waitFor()
+  await m.locator('#shotName').filter({hasText:'守正出新'}).waitFor()
   await m.tap('#endTour')
   await m.tap('#start')
   await m.waitForSelector('#stick')

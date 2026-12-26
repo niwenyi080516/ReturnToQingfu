@@ -1,5 +1,3 @@
-import {closeCrownState,crownSection,crownSurface,foregroundCrown} from './field-canopy.ts'
-import {plantPoplar} from './field-botany.ts'
 import { aerialDetails } from './aerial-model.ts'
 import { eastStreet, eastShift, eastWing, onNewPaving } from './aerial.ts'
 import {reflectiveGlazing} from './pane-optics.ts'
@@ -39,7 +37,7 @@ import {
   northRoads, campusRoads, onCampusRoad, rearBank, fenceTrees, fieldRise, terrace, onTerrace, inWestGarden,
   groundLevel, gradeX, gradeZ, westRise, westAisles, northDeck, eastEntries, southEntries, entryWidth, fieldVerge,
   northApronTrees, northFieldAccessAt, northFieldAccesses, northDeckPieces, fieldAccessRect, fieldStairTreads, trackRailSegments,
-  southFoot,
+  southFoot, entranceTreads,
   southTrees,
   northPassage,
   yardGrade,
@@ -2311,10 +2309,7 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
     section = s < 0 ? '北区台阶' : '南区台阶'
     const edge = rear - s * 6.5
     atGrade(0, edge, () => {
-      for (let j = 0; j < 6; j++) {
-        const h = 0.17 * (j + 1)
-        box('#e2d6be', 0, h / 2, edge - s * (4.2 - 0.4 * j), 10, h, 0.4, true)
-      }
+      for (const {z,w,h,d} of entranceTreads(edge,s)) box('#e2d6be',0,h/2,z,w,h,d,true)
       box(cream, 0, 0.51, edge - s, 10, 1.02, 2, true)
       for (const dx of [-3, -1, 1, 3]) {
         box(iron, dx, 2.95, edge - s * 0.28, 1.97, 3.87, 0.61, true)
@@ -2777,7 +2772,7 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
   const breeze = windInLeaves(leafMat)
   leafMat.alphaTest = 0.42
   leafMat.side = T.DoubleSide
-  const contact=closeCrownState(),volume=editable?undefined:crownSurface(breeze,contact),crownMat=volume?.m??groveMaterial(understory?.canopy)
+  const crownMat = groveMaterial(understory?.canopy)
   const shrubPlan=editable ? undefined : shrubLayout()
   // The roadside boxwood kit has its origin on the soil, while the common
   // LOD system uses a pivot one third of the way up each shrub.
@@ -2785,12 +2780,11 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
     const r=Math.hypot(e[0],e[2])*.62,h=e[5]*.89
     return [e[12],e[13]+h*.32,e[14],r,h,r,i%5,Math.atan2(e[8],e[0])]
   }))
-  const crownShape = (volume&&crownSection(0))??plantGeometry('Crown0')
+  const crownShape = plantGeometry('Crown0')
   const crowns = new T.InstancedMesh(crownShape ?? groveGeometry(true), crownMat, 7500)
-  const variedShape = (volume&&crownSection(1))??plantGeometry('Crown1')
+  const variedShape = plantGeometry('Crown1')
   const variedCrowns = variedShape && new T.InstancedMesh(variedShape, crownMat, 7500)
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns]) {
-    if(volume)mesh.customDepthMaterial=volume.depth
     mesh.count = 0
     mesh.receiveShadow = mesh.castShadow = true
   }
@@ -2948,8 +2942,8 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
   part(new T.CylinderGeometry(4.48, 4.48, 0.14, 40), '#70813c', ax, 0.18, az)
   block(ax, az, 6.7, 6.7, 0.25)
   const bark = '#584332'
-  const originalPollard=plantPoplar(scene,ax,baseY,az)
-  if(!originalPollard){pole(bark, ax, 0, az, 1.04, 1.58, 0.61);pole(bark, ax, 1.55, az, 0.61, 3.35, 0.51)}
+  pole(bark, ax, 0, az, 1.04, 1.58, 0.61)
+  pole(bark, ax, 1.55, az, 0.61, 3.35, 0.51)
   block(ax, az, 1.5, 1.5, 5)
   for (let j = 0; j < 7; j++) {
     const a = j * 2.4,
@@ -2961,7 +2955,7 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
       new T.Vector3(dx * 1.75, 5.1 + 0.26 * j, dz * 1.75),
       new T.Vector3(dx * 2, 6.35 + j * 0.36, dz * 2),
     ])
-    if(!originalPollard)part(new T.TubeGeometry(branch, 8, 0.215, 8), bark, ax, 0, az)
+    part(new T.TubeGeometry(branch, 8, 0.215, 8), bark, ax, 0, az)
     if (editable)
       part(
         new T.IcosahedronGeometry(1.75, 1).scale(0.89, 1.36, 0.83),
@@ -3186,11 +3180,10 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
   for (const mesh of variedCrowns ? [crowns, variedCrowns] : [crowns])
     if (mesh.count > mesh.instanceMatrix.count) throw Error('Tree crown instance capacity exceeded')
   greenery.crowns = editable || !crownShape ? 0 : crowns.count + (variedCrowns?.count ?? 0)
-  const frontLeaves=volume?foregroundCrown(scene,[crowns,variedCrowns],contact,breeze):undefined
   const groves:Array<(eye:T.Vector3,quality:number)=>void>=[]
   if(!editable)for(const [i,source]of [crowns,variedCrowns].entries()){
     if(!source||!source.count)continue
-    const distant=(volume&&crownSection(i,true))??plantGeometry('CrownFar'+i)
+    const distant=plantGeometry('CrownFar'+i)
     if(distant)groves.push(crownCells(source,distant,scene))
     else{
       const cells=spatialInstances(source)
@@ -3408,7 +3401,7 @@ function* assembleCampus(scene:T.Scene,editable:boolean){
     shadowChanged=roofLOD.update(eye,detail.value)||shadowChanged
     shadowChanged=hallLOD.update(eye,detail.value)||shadowChanged
     pavement.waterClock.value = t
-    breeze.value = t;frontLeaves?.(t,eye,detail.value)
+    breeze.value = t
     for (const row of flowerRows)
       row.visible = row.geometry.boundingSphere!.distanceToPoint(eye) < (detail.value === 0 ? 27 : 76)
     const range = [0, 30, 70][detail.value]

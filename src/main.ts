@@ -4,12 +4,13 @@ import { sunActors } from './actor-sun.ts'
 import { weather } from './outdoor-light.ts'
 import { daylight } from './light.ts'
 import { shots, seconds, compose } from './tour.ts'
-import { crossings, axisAt, mouth, nearOpening, passageFloor } from './crossings.ts'
+import { recoverPosition } from './saved-position.ts'
+import { crossings, axisAt, passageFloor } from './crossings.ts'
 import { film } from './film.ts'
 import {
-  bleachers, westAisles, northDeck, northFieldAccesses, fieldAccessRect, fieldStairTreads, fieldRise,
-  campusRoads, westGardens, crabapples, fenceTrees, onPitch, onTerrace,
-  flagCourt, oldFlagCourt, oldFlagTrees,
+  bleachers, westAisles, northDeck, northFieldAccesses, fieldAccessRect, fieldStairTreads,
+  campusRoads, westGardens, crabapples, fenceTrees,
+  flagCourt, oldFlagTrees,
   fieldLinks,
   fieldEdge,
   buildings,
@@ -17,7 +18,7 @@ import {
   courts,
   fields,
   gym,
-  gardens, southRearBeds,
+  gardens,
   terraces,
   yellowPaths,
   campuses, mainGate, entranceZ, roadsideFenceZ, frontFenceSpans, northWestGate, northRearGate,
@@ -110,51 +111,7 @@ const custom = load('keys')
 if (custom && Object.keys(defaults).every((action) => validCode.test(custom[action]))) {
   for (const action of Object.keys(binds)) binds[action] = custom[action]
 }
-let saved = load('position-layout')
-if (saved && !player.restore(saved)) {
-  if (nearOpening(saved.x, saved.z, 0.5) && saved.y === 0)
-    saved = { ...saved, z: Math.sign(saved.z)*(mouth+2.4) }
-  if ((onPitch(saved.x, saved.z) || onTerrace(saved.x, saved.z) || yardGrade(saved.x,saved.z)>0) && (saved.y===0 || saved.y===.15))
-    saved = { ...saved, y: yardGrade(saved.x, saved.z) }
-  // Saves on the previous 0.9 m deck, flag dais and climbing roads retain
-  // their location at the new ground level when it is still unobstructed.
-  if(saved.x>-209&&saved.x<-70&&saved.z>=-184&&saved.z<=-19.1&&saved.y>=0&&saved.y<yardGrade(saved.x,saved.z))
-    saved={...saved,y:yardGrade(saved.x,saved.z)}
-  if(Math.abs(saved.x-oldFlagCourt.x)<oldFlagCourt.w/2+1&&Math.abs(saved.z-oldFlagCourt.z)<oldFlagCourt.d/2+1)
-    saved={...saved,x:oldFlagCourt.x,z:oldFlagCourt.z,y:yardGrade(oldFlagCourt.x,oldFlagCourt.z)}
-  if(Math.abs(saved.x-flagCourt.x)<flagCourt.w/2+.5&&Math.abs(saved.z-flagCourt.z)<flagCourt.d/2+.5)
-    saved={...saved,x:flagCourt.x+flagCourt.w/2+2.2,z:flagCourt.z,y:fieldRise}
-  const npc = schoolmates.find(site => Math.hypot(saved.x-site.x, saved.z-site.z) < .8)
-  if (npc) saved = { ...saved, z: npc.z + 2, y: 0 }
-  // The former lane along the northern dining room is now inside a dorm.
-  if (saved.y === 0 && saved.z >= -193 && saved.z < -184 && saved.x >= -67 && saved.x <= 72)
-    saved = { ...saved, z: -198.5 }
-  // Only migrate a formerly valid elevation within the rebuilt south precinct.
-  if (saved.z > 83 && saved.z <= 245 && Math.abs(saved.x) <= 120 && saved.y >= -2.48 && saved.y <= 4)
-    saved = { ...saved, y: yardGrade(saved.x, saved.z) }
-  // A save made beneath an old open link resumes on the nearer doorstep.
-  for (const link of westLinks) {
-    const dx = saved.x - link.x
-    if (Math.abs(dx) < link.w / 2 + 0.75 && Math.abs(Math.abs(saved.z) - link.z) < link.d / 2)
-      saved = { ...saved, x: link.x + (dx < 0 ? -1 : 1) * (link.w / 2 + 2), z: Math.sign(saved.z) * link.door, y: 0 }
-  }
-  if(saved.x>=northWestGate.westJoin-.5&&saved.x<=northWestGate.eastJoin+.5&&saved.z>=-15&&saved.z<=-8.5)
-    saved={...saved,x:northWestGate.carCenter,z:-15.6,y:yardGrade(northWestGate.carCenter,-15.6)}
-  // Move legacy saves out of the new gate piers, gables and equipment.
-  if (Math.abs(saved.z) > roadsideFenceZ-.8 && Math.abs(saved.z) < 28.4 && Math.abs(saved.x)<mainGate.fenceJoinX+.9) saved={...saved,x:0,z:Math.sign(saved.z)*12,y:0}
-  if (saved.z > 121 && saved.z < 130 && Math.abs(saved.x) < 21) saved={...saved,z:117,y:0}
-  if (saved.z < -45 && saved.z > -153 && Math.abs(saved.x-training.x)<6) saved={...saved,x:training.x,z:-75,y:fieldRise}
-  if (Math.hypot(saved.x - venus.x, saved.z - venus.z) < venus.radius+1)
-    saved = { ...saved, z: venus.z - 6, y: 0 }
-  // The front wings now cover part of the old open plaza.
-  if (saved.z >= 72 && saved.z <= 91 && Math.abs(saved.x) <= 67)
-    saved = { ...saved, z: 65.8, y: 0 }
-  // A tree may now occupy a previously walkable patch. Keep a valid save in
-  // place, or step out to the parallel drive on the same side of the stairs.
-  if (southRearBeds.some(b => Math.abs(saved.x-b.x) <= b.w/2 && Math.abs(saved.z-b.z) <= b.d/2))
-    saved = { ...saved, z: 157, y: yardGrade(saved.x, 157) }
-  if (!player.restore(saved)) saved = null
-}
+let saved = recoverPosition(player, load('position-layout'))
 player.reset()
 let home = true,
   playing = false,
