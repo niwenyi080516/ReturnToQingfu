@@ -65,48 +65,6 @@
       "phase": "startup"
     },
     {
-      "source": "field-botany.glb",
-      "file": "assets/field-botany-9f3cda5b0084ad3e0460.pglb",
-      "bytes": 278505,
-      "sha256": "9f3cda5b0084ad3e046058f39684f36c345b2171fc2485fbc7366a76aaccf5e9",
-      "phase": "startup"
-    },
-    {
-      "source": "field-crown-atlas.webp",
-      "file": "assets/field-crown-atlas-c1198426f20258c8a66b.webp",
-      "bytes": 334378,
-      "sha256": "c1198426f20258c8a66be8ca0c87c6d6f5e5310960dcf4fda8090a5a344a2469",
-      "phase": "startup"
-    },
-    {
-      "source": "field-crown-carriers.glb",
-      "file": "assets/field-crown-carriers-64d09abce96cc964a5a1.pglb",
-      "bytes": 2280,
-      "sha256": "64d09abce96cc964a5a17a52fc46bf9d045e96c8406885477c7298e222a6abb5",
-      "phase": "startup"
-    },
-    {
-      "source": "field-crown-native.glb",
-      "file": "assets/field-crown-native-bec602fcef51ae59c6ab.pglb",
-      "bytes": 527128,
-      "sha256": "bec602fcef51ae59c6ab7c94a14427cf6da845f1b8998378591ef0d86a3577df",
-      "phase": "startup"
-    },
-    {
-      "source": "field-orchard-close.glb",
-      "file": "assets/field-orchard-close-c036c19fce3c9ff6173f.pglb",
-      "bytes": 1094960,
-      "sha256": "c036c19fce3c9ff6173f29f655c78511e0db5ba8d8e1e70f60bb012ea6bc9bba",
-      "phase": "startup"
-    },
-    {
-      "source": "field-orchard-far.glb",
-      "file": "assets/field-orchard-far-0bd19169952c2d1d4af3.pglb",
-      "bytes": 265272,
-      "sha256": "0bd19169952c2d1d4af3f35d80c7f95b96afd7303c82003328ee4c3fb13ec7a4",
-      "phase": "startup"
-    },
-    {
       "source": "gate.webp",
       "file": "assets/gate-037b03b996577bc2b4c5.webp",
       "bytes": 30362,
